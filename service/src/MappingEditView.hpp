@@ -555,7 +555,7 @@ private:
     std::vector<std::size_t> otherFolders_;            // folders with no known game in them
     std::uint64_t gameFoldersReadMs_ = 0;
     std::size_t gameFoldersCount_ = 0;
-    // The Mapping page's button groups shown although nothing in them is mapped (their Show), until the app closes.
+    // The Mapping page's button groups shown although nothing in them is mapped (Unhide), until the app closes.
     std::vector<std::string> shownGroups_;
     std::filesystem::path selectedFolderOnly_;         // the Games page shows that folder (its game is not known)
     std::string selectedGame_;   // the Games page's game (a profile id); empty: the first

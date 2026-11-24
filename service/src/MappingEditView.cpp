@@ -1167,32 +1167,19 @@ float MappingEditView::drawMappingBody(const float top, const std::string& targe
         }, false, !locked_, gotItW);
         tip(gotItX, y - 4, gotItW, 16, "The numbers are checked: the amber marks go.");
     }
-    // Related buttons together (the profile's groups: FACE, PADDLES, STICKS, SYSTEM; the SHIFTER below both columns).
-    // A group with nothing mapped is one line with Show (a G920 without a shifter: no Gear rows).
+    // Related buttons together (the profile's groups, by where they sit on the wheel; the SHIFTER below both columns).
+    // The groups with nothing mapped are left out, named on one line under the grid with Unhide (a G920 without a
+    // shifter: no Gear rows).
     const ButtonLayout layout = layoutButtons(*profile_, [this](const ButtonGroup& group) {
         if (std::find(shownGroups_.begin(), shownGroups_.end(), group.name) != shownGroups_.end()) return false;
         return std::none_of(group.buttons.begin(), group.buttons.end(), [this](const std::size_t b) {
             return b < edit_.buttons.size() && (edit_.buttons[b].mapped() || !edit_.secondaries[b].empty());
         });
     });
-    const std::vector<ButtonGroup> groups = profile_->buttonGroups();
     const float gridTop = y + 16;
     for (const ButtonCell& cell : layout.cells) {
         const float x = 4 + static_cast<float>(cell.column) * (478 + half);   // two columns across the canvas
         const float row = gridTop + cell.y;
-        if (cell.folded) {
-            const bool below = std::any_of(groups.begin(), groups.end(), [&cell](const ButtonGroup& group) {
-                return group.name == cell.text && group.place == ButtonGroup::Place::Below;
-            });
-            const float w = below ? canvasW() - 8 : 470 + half;
-            window_.outline(x, row, w, 18, kPanel);
-            window_.text(x + 6, row + 5, cell.text, kDim);
-            window_.text(x + 6 + static_cast<float>(cell.text.size() + 2) * ui::kCharWidth, row + 5, "nothing mapped",
-                         kDim);
-            const std::string name = cell.text;
-            button(x + w - 62, row + 1, "Show", [this, name] { shownGroups_.push_back(name); }, false, true, 58);
-            continue;
-        }
         if (cell.heading) {
             window_.text(x, row + 3, cell.text, kDim);
             continue;
@@ -1221,7 +1208,22 @@ float MappingEditView::drawMappingBody(const float top, const std::string& targe
         drawSource(fieldX, row, end - kPlusW - 4 - fieldX, Slot::Button, index);
         drawPlus(end - kPlusW, row, index);
     }
-    const float gridEnd = gridTop + layout.height - 4;
+    float gridEnd = gridTop + layout.height - 4;
+    if (!layout.hidden.empty()) {
+        // One line for every group left out: their names, and Unhide shows them all (until the app closes).
+        const float row = gridEnd + 6;
+        const float w = canvasW() - 8;
+        window_.outline(4, row, w, 18, kPanel);
+        std::string names;
+        for (const std::string& name : layout.hidden) names += (names.empty() ? "" : ", ") + name;
+        const std::string text = "Hidden, nothing mapped: " + names;
+        window_.text(10, row + 5, fit(text, static_cast<std::size_t>(std::max(0.0F, w - 84) / ui::kCharWidth)), kDim);
+        const std::vector<std::string> hidden = layout.hidden;
+        button(4 + w - 66, row + 1, "Unhide", [this, hidden] {
+            shownGroups_.insert(shownGroups_.end(), hidden.begin(), hidden.end());
+        }, false, true, 62);
+        gridEnd = row + 18;
+    }
 
     return drawRotation(gridEnd + 14);
 }

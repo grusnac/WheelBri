@@ -63,7 +63,7 @@ TEST(DeviceIdentity, DirectInputProductGuidForG920) {
 TEST(DeviceProfile, G920ButtonNames) {
     const DeviceProfile profile(g920Spec());
     EXPECT_EQ(profile.buttonName(0), "A");
-    EXPECT_EQ(profile.buttonName(10), "Xbox");
+    EXPECT_TRUE(profile.buttonName(10).empty());       // joy.cpl 11, the Xbox button: left out
     EXPECT_TRUE(profile.buttonName(11).empty());       // joy.cpl 12: there, but nothing presses it
     EXPECT_EQ(profile.buttonName(12), "Gear 1");       // joy.cpl 13, Logitech's shifter FAQ
     EXPECT_EQ(profile.buttonName(17), "Gear 6");
@@ -78,7 +78,8 @@ TEST(DeviceProfile, OnlyTheG920sOwnButtonsReachTheGame) {
     WheelState state;
     state.buttons = 0xFFFFFFFFU;
     const std::uint32_t buttons = profile.encode(state).buttons;
-    EXPECT_EQ(buttons, 0x7F7FFU);            // 0-10 and 12-18
+    EXPECT_EQ(buttons, 0x7F3FFU);            // 0-9 and 12-18
+    EXPECT_EQ(buttons & (1U << 10), 0U);     // Xbox: left out (it only powers an Xbox on)
     EXPECT_EQ(buttons & (1U << 11), 0U);     // the unused 12th
     EXPECT_EQ(buttons >> 19, 0U);            // nothing above the shifter
 }
@@ -183,7 +184,7 @@ TEST(DeviceProfile, G923IsTheG920WithFiveMoreButtons) {
     const TargetReport wheelReport = g920.encode(state);
     EXPECT_EQ(g923Report.steering, wheelReport.steering);
     EXPECT_EQ(g923Report.throttle, wheelReport.throttle);
-    EXPECT_EQ(g923Report.buttons, ((1U << kG923Buttons) - 1U) & ~(1U << 11));   // all 24 but the unused 12th
+    EXPECT_EQ(g923Report.buttons, ((1U << kG923Buttons) - 1U) & ~(1U << 10) & ~(1U << 11));   // all but Xbox, 12th
 }
 
 // The Mapping tab's button groups: every named button once, related ones together.
@@ -206,7 +207,7 @@ TEST(ButtonLayout, EveryNamedButtonOnceInGroups) {
     }
 }
 
-TEST(ButtonLayout, G920FaceButtonsInOneColumnAndTheShifterBelow) {
+TEST(ButtonLayout, G920FaceButtonsOnTheRightAndTheShifterBelow) {
     const DeviceProfile profile(g920Spec());
     const ButtonLayout layout = layoutButtons(profile);
     const auto find = [&](const std::size_t b) {
@@ -215,22 +216,24 @@ TEST(ButtonLayout, G920FaceButtonsInOneColumnAndTheShifterBelow) {
         }
         return ButtonCell{-1, 0.0F, false, {}, 0};
     };
-    // A, B, X, Y: the left column, one under the other, under FACE.
-    ASSERT_EQ(layout.cells.front(), (ButtonCell{0, 0.0F, true, "FACE", 0}));
+    // A, B, X, Y: the right column, one under the other, under FACE, as on the rim's right spoke.
+    ASSERT_EQ(layout.cells.front(), (ButtonCell{0, 0.0F, true, "PADDLES", 0}));
     for (std::size_t b = 0; b < 4; ++b) {
-        EXPECT_EQ(find(b).column, 0);
+        EXPECT_EQ(find(b).column, 1);
         EXPECT_FLOAT_EQ(find(b).y, kButtonHeadingH + static_cast<float>(b) * kButtonRowH);
     }
-    EXPECT_EQ(find(9).column, 1);   // LSB, RSB: right
-    EXPECT_EQ(find(8).column, 1);
+    EXPECT_EQ(find(9).column, 0);   // LSB with View: the left spoke
+    EXPECT_EQ(find(7).column, 0);
+    EXPECT_EQ(find(8).column, 1);   // RSB with Menu: the right spoke
+    EXPECT_EQ(find(6).column, 1);
     // The gears below both columns, two a row: Gear 1 left, Gear 2 right on one row.
     const ButtonCell gear1 = find(kG920FirstGear);
     const ButtonCell gear2 = find(kG920FirstGear + 1);
     EXPECT_EQ(gear1.column, 0);
     EXPECT_EQ(gear2.column, 1);
     EXPECT_FLOAT_EQ(gear1.y, gear2.y);
-    EXPECT_GT(gear1.y, find(5).y);   // below both paddles, the left column's last
-    EXPECT_GT(gear1.y, find(4).y);
+    EXPECT_GT(gear1.y, find(9).y);    // below LSB, the left column's last
+    EXPECT_GT(gear1.y, find(8).y);    // and RSB, the right column's
     EXPECT_FLOAT_EQ(layout.height, find(kG920FirstGear + 6).y + kButtonRowH);
 }
 
@@ -370,9 +373,9 @@ TEST(ButtonLayout, BadGroupEntriesAreDroppedAndTheRestGoUnderOther) {
     EXPECT_FLOAT_EQ(layout.height, 2.0F * kButtonHeadingH + 2.0F * kButtonRowH);
 }
 
-// A folded group is its heading alone, one button row tall, in its column (a Below group's in column 0); the groups
-// after it move up; a group without a name never folds.
-TEST(ButtonLayout, AFoldedGroupIsOneRow) {
+// A hidden group has no cells and the groups after it move up; its name is in `hidden`; a group without a name never
+// hides.
+TEST(ButtonLayout, AHiddenGroupIsLeftOut) {
     DeviceProfileSpec spec;
     spec.buttonNames = {"A", "B", "C", "D", "E", "F"};
     using Place = ButtonGroup::Place;
@@ -385,15 +388,15 @@ TEST(ButtonLayout, AFoldedGroupIsOneRow) {
     const DeviceProfile profile(spec);
     const ButtonLayout layout = layoutButtons(profile, [](const ButtonGroup& group) { return group.name != "TWO"; });
     const std::vector<ButtonCell> expected = {
-        {0, 0.0F, true, "ONE", 0, true},
-        {0, kButtonRowH, true, "TWO", 0},
-        {0, kButtonRowH + kButtonHeadingH, false, {}, 2},
+        {0, 0.0F, true, "TWO", 0},
+        {0, kButtonHeadingH, false, {}, 2},
         {1, 0.0F, false, {}, 3},
-        {0, 2.0F * kButtonRowH + kButtonHeadingH, true, "LOW", 0, true},
     };
     EXPECT_EQ(layout.cells, expected);
-    EXPECT_FLOAT_EQ(layout.height, 3.0F * kButtonRowH + kButtonHeadingH);
-    EXPECT_EQ(layoutButtons(profile, {}).cells, layoutButtons(profile).cells);   // null: nothing folds
+    EXPECT_FLOAT_EQ(layout.height, kButtonRowH + kButtonHeadingH);
+    EXPECT_EQ(layout.hidden, (std::vector<std::string>{"ONE", "LOW"}));
+    EXPECT_EQ(layoutButtons(profile, {}).cells, layoutButtons(profile).cells);   // null: nothing hides
+    EXPECT_TRUE(layoutButtons(profile).hidden.empty());
 }
 
 // A target without any named button (a bare profile): nothing to lay out.
@@ -423,7 +426,6 @@ TEST(DeviceProfile, ReportsAndCellsCompareEveryField) {
     EXPECT_FALSE(cell == (ButtonCell{1, 2.0F, true, "x", 3}));
     EXPECT_FALSE(cell == (ButtonCell{1, 2.0F, false, "y", 3}));
     EXPECT_FALSE(cell == (ButtonCell{1, 2.0F, false, "x", 4}));
-    EXPECT_FALSE(cell == (ButtonCell{1, 2.0F, false, "x", 3, true}));
 
     const Guid a = DeviceIdentity{"G920", 0x046D, 0xC262, "", 900.0F}.directInputProductGuid();
     EXPECT_EQ(toString(a), "{C262046D-0000-0000-0000-504944564944}");
@@ -477,10 +479,12 @@ TEST(DeviceProfile, TmxIsThrustmastersName) {
     EXPECT_FLOAT_EQ(tmx->identity().rotationDeg, 900.0F);
     EXPECT_EQ(tmx->buttonCount(), kTmxButtons);
     EXPECT_FALSE(tmx->hasNativeButtonOrder());
-    EXPECT_EQ(tmx->coreButton(CoreButton::A), 4);   // DiRT Rally 2.0's menu select
-    EXPECT_EQ(tmx->coreButton(CoreButton::B), 8);   // and menu back
-    EXPECT_EQ(tmx->coreButton(CoreButton::X), -1);
-    EXPECT_EQ(tmx->coreButton(CoreButton::Y), -1);
+    EXPECT_EQ(tmx->coreButton(CoreButton::A), 4);   // the games' presets: UI_OK, menu select
+    EXPECT_EQ(tmx->coreButton(CoreButton::B), 8);
+    EXPECT_EQ(tmx->coreButton(CoreButton::X), 2);
+    EXPECT_EQ(tmx->coreButton(CoreButton::Y), 9);
+    EXPECT_EQ(tmx->buttonName(3), "LB");
+    EXPECT_EQ(tmx->buttonName(11), "RB");
     EXPECT_EQ(tmx->coreButton(CoreButton::LPaddle), 0);
     EXPECT_EQ(tmx->coreButton(CoreButton::RPaddle), 1);
     // Pedals released at the top, as a real TMX's (1023 of 0..1023 at rest).

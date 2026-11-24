@@ -663,17 +663,17 @@ TEST_F(EditView, ThePickerFitsTheCanvas) {
     EXPECT_TRUE(window_.hasPart("Shifter  1234:0003"));
 }
 
-// Invert, the folded button groups (Show) and the steering rotation: slider (press, drag, let go), presets, typed.
+// Invert, the hidden button groups (Unhide) and the steering rotation: slider (press, drag, let go), presets, typed.
 TEST_F(EditView, InvertShowAndTheRotation) {
     useOlderDefault();
     useRig(testRig());
     open();
     frame();
-    ASSERT_TRUE(window_.hasPart("SHIFTER"));
-    ASSERT_TRUE(window_.has("nothing mapped"));
-    ASSERT_TRUE(click("Show"));
+    ASSERT_TRUE(window_.hasPart("SHIFTER"));   // named on the hidden line
+    ASSERT_TRUE(window_.hasPart("Hidden, nothing mapped"));
+    ASSERT_TRUE(click("Unhide"));
     frame();
-    EXPECT_FALSE(window_.has("nothing mapped"));
+    EXPECT_FALSE(window_.hasPart("Hidden, nothing mapped"));
     EXPECT_TRUE(window_.hasPart("Gear 1"));
 
     ASSERT_TRUE(click("Invert", 1));   // the throttle
@@ -2660,7 +2660,7 @@ TEST_F(EditView, TheSecondaryPickerFitsTheCanvas) {
     }
     useRig(rig);
     open();
-    ASSERT_TRUE(click("Show"));   // a group with nothing mapped is folded: open it for its rows
+    ASSERT_TRUE(click("Unhide"));   // the groups with nothing mapped are hidden: show them for their rows
     ASSERT_TRUE(click("+"));
     frame();
     EXPECT_TRUE(window_.hasPart("What else presses"));
@@ -2984,8 +2984,8 @@ TEST_F(EditView, AnUnsavedChangeAfterATypingComplaint) {
     EXPECT_TRUE(window_.hasPart("Could not write"));
 }
 
-// A group with only a secondary mapped is shown (not folded); a folded group in a column (the paddles, nothing on
-// them) is as wide as its column.
+// A group with only a secondary mapped is shown (not hidden); a group with nothing mapped (the paddles) is left out and
+// named on the hidden line.
 TEST_F(EditView, FoldedAndShownGroups) {
     useOlderDefault();
     useRig(testRig());
@@ -2996,9 +2996,31 @@ TEST_F(EditView, FoldedAndShownGroups) {
     write(userConfigFolder() / "my-g920.ini", text);
     open();
     frame();
-    EXPECT_TRUE(window_.has("PADDLES"));
+    EXPECT_FALSE(window_.has("PADDLES"));   // no heading of its own
+    EXPECT_TRUE(window_.has("Hidden, nothing mapped: PADDLES"));
     EXPECT_TRUE(window_.hasPart("Gear 1"));
-    EXPECT_EQ(window_.count("nothing mapped"), 1U);
+}
+
+// One Unhide shows every hidden group: a G920 with nothing on its paddles, View, LSB, Menu and RSB hides
+// PADDLES, LEFT SPOKE and RIGHT SPOKE, named on one line; one click on Unhide and none is hidden.
+TEST_F(EditView, OneUnhideShowsEveryHiddenGroup) {
+    useOlderDefault();
+    useRig(testRig());
+    std::string text = read(dir_ / "config" / "g920.ini");
+    for (const char* line : {"target_4 = 13", "target_5 = 12", "target_6 = 35", "target_7 = 22", "target_8 = 34",
+                             "target_9 = 21"}) {
+        const std::string unmapped = std::string(line).substr(0, std::string(line).find('=')) + "= -1";
+        text.replace(text.find(line), std::string(line).size(), unmapped);
+    }
+    write(userConfigFolder() / "my-g920.ini", text);
+    open();
+    frame();
+    EXPECT_TRUE(window_.hasPart("Hidden, nothing mapped: PADDLES, LEFT SPOKE, RIGHT SPOKE"));
+    ASSERT_TRUE(click("Unhide"));
+    frame();
+    EXPECT_FALSE(window_.hasPart("Hidden, nothing mapped"));
+    EXPECT_TRUE(window_.has("PADDLES"));
+    EXPECT_TRUE(window_.has("LEFT SPOKE"));
 }
 
 // One control used by three: the tip names the two others; in a picker for a fourth, it says where it is used twice.

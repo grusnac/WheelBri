@@ -345,7 +345,7 @@ TEST_F(LiveView, ShadowViewHasEveryRgtButton) {
     EXPECT_EQ(onPicture("?"), 0);
 }
 
-// The TMX's picture: the game's number on every one of its 13 buttons, Y X A B printed over theirs, LB and RB under
+// The TMX's picture: the game's number on each of its 12 buttons (not the Xbox button, left out), Y X A B printed over theirs, LB and RB under
 // the lower pods; the rig's labels beside the mapped ones, the TMX's own names beside the rest.
 TEST_F(LiveView, ShadowViewHasEveryTmxButton) {
     profile_ = makeProfile("tm_tmx");
@@ -358,12 +358,12 @@ TEST_F(LiveView, ShadowViewHasEveryTmxButton) {
         for (const auto& t : window_.last.texts) n += t.value == value && t.y > 60 ? 1 : 0;
         return n;
     };
-    for (std::size_t b = 0; b < kTmxButtons; ++b) {
+    for (std::size_t b = 0; b < kTmxButtons - 1; ++b) {
         const std::string number = std::to_string(gameButtonNumber(*profile_, ButtonOrder::Driver, b));
         EXPECT_GE(onPicture(number), 1) << "button " << b << " (" << number << ")\n" << window_.dump();
     }
     for (const char* print : {"LB", "RB", "TM"}) EXPECT_GE(onPicture(print), 1) << print << "\n" << window_.dump();
-    for (const char* label : {"View", "Menu", "Xbox", "LSB", "RSB"}) {
+    for (const char* label : {"View", "Menu", "LSB", "RSB"}) {
         EXPECT_TRUE(hasIn(window_, label, style::kFaint)) << label << "\n" << window_.dump();
     }
     EXPECT_TRUE(hasIn(window_, "D-pad", style::kDim));

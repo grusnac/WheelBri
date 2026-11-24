@@ -56,7 +56,6 @@ inline constexpr ui::Colour kActiveDeep{28, 104, 52};   // holes in a lit pedal
 inline constexpr ui::Colour kShadowConsole{48, 52, 61}; // the G920's black wings
 inline constexpr ui::Colour kAluminium{84, 90, 102};    // the G920's brushed plate and spokes
 inline constexpr ui::Colour kShadowKey{150, 155, 166};  // the G920's light keycaps (View, Menu, LSB, RSB)
-inline constexpr ui::Colour kShadowLamp{220, 220, 220}; // the little light over its Xbox button
 // The letters on the G920's black A B X Y: Xbox's green, red, blue and yellow.
 inline constexpr ui::Colour kLetterA{120, 190, 70};
 inline constexpr ui::Colour kLetterB{205, 70, 70};

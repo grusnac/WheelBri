@@ -63,8 +63,8 @@ constexpr float kRgtWheelY = 238.0F;
 constexpr float kRgtWheelR = 140.0F;
 
 // The TMX's (tmxSpec): the paddles 0 and 1, X 2, the lower left pod's outer and inner 3 and 5, A 4, View and Menu 6
-// and 7, B 8, Y 9, the lower right pod's inner and outer 10 and 11, the base's Xbox button 12 (Thrustmaster's TMX PRO
-// manual, "PC mapping": 1-13).
+// and 7, B 8, Y 9, the lower right pod's inner and outer 10 and 11 (Thrustmaster's TMX PRO manual, "PC mapping":
+// 1-12). 12, the base's Xbox button, is left out (tmxSpec): not drawn.
 constexpr std::size_t kTmxLPaddle = 0;
 constexpr std::size_t kTmxRPaddle = 1;
 constexpr std::size_t kTmxX = 2;
@@ -77,7 +77,6 @@ constexpr std::size_t kTmxB = 8;
 constexpr std::size_t kTmxY = 9;
 constexpr std::size_t kTmxRightInner = 10;
 constexpr std::size_t kTmxRightOuter = 11;
-constexpr std::size_t kTmxXbox = 12;
 // The TMX's wheel: a little bigger than the RGT's, its face (pods, buttons, hub) the RGT's size, so the paddles fit
 // between the pods and the rim with room either side; a little lower, its steering line clear of the heading.
 constexpr float kTmxWheelY = 250.0F;
@@ -825,8 +824,9 @@ void ShadowView::drawRgtWheel(const WheelState& state, const std::uint32_t press
 // The TMX (Thrustmaster's front view of the TMX, its TMX PRO manual's PC mapping for the numbers): the long paddles
 // behind the side spokes, the black plate under the rim, the raised pods (Y X and A B over the hub's sides, two
 // buttons each lower down, "LB" and "RB" printed under them), the D-pad left of the hub, View and Menu at the top of
-// the bottom spoke, and the base's Xbox button where it shows through the wheel, lower right. The same size as the
-// RGT's wheel (Thrustmaster's, both 28 cm). The face buttons in their own colours, the game's number on each button.
+// the bottom spoke. The face the RGT's size
+// in a slightly bigger rim (kTmxWheelR), so the curved paddles fit between them. The face buttons in their own colours,
+// the game's number on each button.
 void ShadowView::drawTmxWheel(const WheelState& state, const std::uint32_t pressed, const std::int8_t hat) {
     const float cx = kWheelX;
     const float cy = Y(kTmxWheelY);
@@ -977,11 +977,6 @@ void ShadowView::drawTmxWheel(const WheelState& state, const std::uint32_t press
     button(menu, kTmxMenu, kSmallR * F, style::kShadowBlack, style::kText);
     beside(view.y - 4, kTmxView, true);
     beside(menu.y - 4, kTmxMenu, false);
-
-    // The base's Xbox button, where it shows through the wheel (between the bottom spoke and the rim, lower right).
-    const ShapePoint xboxButton = at(0.51F, 0.60F);
-    button(xboxButton, kTmxXbox, kFaceR * F, style::kShadowKey, style::kDark);
-    beside(xboxButton.y - 4, kTmxXbox, false);
 }
 
 // The RGT's sequential shifter on its base, the base's bottom level with the pedals': the knob leans to the side the

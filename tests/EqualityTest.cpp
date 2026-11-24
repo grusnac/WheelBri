@@ -119,7 +119,7 @@ TEST(Equality, DevicesAndReports) {
                     [](Guid& v) { v.data4[7] = 1; });
     eachFieldCounts(ButtonCell{}, [](ButtonCell& v) { v.column = 1; }, [](ButtonCell& v) { v.y = 1.0F; },
                     [](ButtonCell& v) { v.heading = true; }, [](ButtonCell& v) { v.text = "x"; },
-                    [](ButtonCell& v) { v.button = 1; }, [](ButtonCell& v) { v.folded = true; });
+                    [](ButtonCell& v) { v.button = 1; });
     eachFieldCounts(InputReport{}, [](InputReport& v) { v.bytes[0] = 1; }, [](InputReport& v) { v.size = 1; });
     eachFieldCounts(DeviceLabels{}, [](DeviceLabels& v) { v.name = "x"; }, [](DeviceLabels& v) { v.vendorId = 1; },
                     [](DeviceLabels& v) { v.productId = 1; }, [](DeviceLabels& v) { v.kind = DeviceKind::Wheel; },
