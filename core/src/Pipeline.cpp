@@ -4,6 +4,8 @@
 #include "wheelbri/AntiDeadZone.hpp"
 #include "wheelbri/Logging.hpp"
 
+#include <utility>
+
 namespace wheelbri {
 
 namespace {
@@ -44,10 +46,13 @@ bool Pipeline::tick(const std::uint64_t nowNs) {
     state_ = (game != nullptr ? *game : *mapper_.load(std::memory_order_acquire)).map(inputs_);
     report_ = profile_.encode(state_);
     TargetReport published = report_;
-    if (const float antiDeadZonePercent = antiDeadZone(); antiDeadZonePercent > 0.0F) {
-        WheelState steered = state_;
-        steered.steering = withAntiDeadZone(state_.steering, antiDeadZonePercent);
-        published = profile_.encode(steered);
+    const float antiDeadZonePercent = antiDeadZone();
+    const bool swapped = pedalsSwapped();
+    if (antiDeadZonePercent > 0.0F || swapped) {
+        WheelState shown = state_;
+        if (antiDeadZonePercent > 0.0F) shown.steering = withAntiDeadZone(state_.steering, antiDeadZonePercent);
+        if (swapped) std::swap(shown.throttle, shown.clutch);
+        published = profile_.encode(shown);
     }
     if (const std::optional<RgtMode> rgt = rgtMode()) {
         packet_.report = withRgtMode(published, *rgt);

@@ -1246,6 +1246,12 @@ int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const 
         WE_LOG_INFO(log(), "{} at Start",
                     wheelbri::pedalsLogLine(config.combinedPedals, "the Mapping tab's [pedals] combined"));
     }
+    if (profile->identity().shortName == "TMX") {
+        // The TMX's MODE button ([tm_tmx] pedals): throttle and clutch swapped, as the real wheel with its LED green.
+        pipeline.setPedalsSwapped(config.tmxPedalsSwapped);
+        WE_LOG_INFO(log(), "pedals: the TMX's throttle and clutch {} at Start ([tm_tmx] pedals)",
+                    config.tmxPedalsSwapped ? "swapped" : "as they are");
+    }
     pipeline.setAntiDeadZone(config.antiDeadZonePercent);
     WE_LOG_INFO(log(), "{} at Start",
                 wheelbri::antiDeadZoneLogLine(config.antiDeadZonePercent, "the Mapping tab's [steering] anti_deadzone"));

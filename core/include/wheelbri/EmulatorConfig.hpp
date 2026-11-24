@@ -48,6 +48,10 @@ struct EmulatorConfig {
     // [tm_rgt] axes = 2 | 3 | 5, pedal_set = levers | clutch: the RGT's axis mode and pedal set (RgtMode, DeviceProfile.hpp);
     // other targets ignore it. The clutch always means 5 axes, as the real wheel.
     RgtMode rgt;
+    // [tm_tmx] pedals = normal | swapped: the TMX's MODE button (held 2 s on the real wheel, its LED green when
+    // swapped): throttle and clutch swap places before anything else (Pipeline::setPedalsSwapped); other targets
+    // ignore it.
+    bool tmxPedalsSwapped = false;
     // [steering] anti_deadzone = 0..50: the anti-dead zone in percent for every game, 0 = off (AntiDeadZone.hpp); a
     // game's profile or the user's values for it ([game_tuning] <game>.anti_deadzone) may say otherwise while it runs.
     float antiDeadZonePercent = 0.0F;

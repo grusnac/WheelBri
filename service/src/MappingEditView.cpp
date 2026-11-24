@@ -1331,7 +1331,9 @@ float MappingEditView::drawLowerGrid(const float top) {
     const bool trueForce = ConfigPicker::hasTrueForce(picker_.target());
     // The RGT: AXES and PEDAL SET instead of PEDALS (its combining follows its mode, as on the real wheel).
     const bool rgt = picker_.target() == ConfigPicker::Target::RGT;
-    const std::size_t count = order || trueForce || rgt ? 3 : 2;
+    // The TMX: PEDAL MODE (its MODE button) after PEDALS.
+    const bool tmx = picker_.target() == ConfigPicker::Target::TMX;
+    const std::size_t count = order || trueForce || rgt || tmx ? 3 : 2;
     const bool twoColumns = canvasW() >= kTwoColumnsMinW;
     const float w = twoColumns ? (canvasW() - kGridGap) / 2 : canvasW();
     const auto tipSink = [this](const float x, const float y, const float w, const float h, std::string text) {
@@ -1341,6 +1343,7 @@ float MappingEditView::drawLowerGrid(const float top) {
         if (i == 0) return drawAntiDeadZone(x, y, w);
         if (i == 1) return rgt ? drawRgtAxes(x, y, w) : drawCombinedPedals(x, y, w);
         if (rgt) return drawRgtPedalSet(x, y, w);
+        if (tmx) return drawTmxPedalMode(x, y, w);
         if (order) return picker_.drawOrder(x + 4, x + kSliderX, cellSection(x, y, w, "BUTTON ORDER"), !locked_, tipSink);
         return picker_.drawTrueForce(x + 4, x + kSliderX, cellSection(x, y, w, "TRUEFORCE"), !locked_, tipSink);
     };
@@ -1444,6 +1447,25 @@ float MappingEditView::drawRgtPedalSet(const float left, const float top, const 
     return y + 32;
 }
 
+float MappingEditView::drawTmxPedalMode(const float left, const float top, const float w) {
+    // As the real TMX's MODE button (held 2 s; its LED red when normal, green when swapped): throttle and clutch swap
+    // places. Takes effect at the next Start.
+    tip(left + 4, top - 2, w - 8, 12,
+        "As the TMX's MODE button (held 2 seconds on the real wheel: its light red when normal, green when swapped): "
+        "the throttle and clutch swap places. Normal for most games. Takes effect at the next Start.");
+    const float y = cellSection(left, top, w, "PEDAL MODE");
+    window_.text(left + 4, y + 4, "Throttle", kText);
+    const float x = left + kSliderX;
+    const bool swapped = edit_.tmxPedalsSwapped;
+    button(x, y, "Normal", [this] { edit_.tmxPedalsSwapped = false; }, !swapped, !locked_, kSwitchWidth);
+    button(x + kSwitchWidth - 1, y, "Swapped", [this] { edit_.tmxPedalsSwapped = true; }, swapped, !locked_,
+           kSwitchWidth);
+    tip(x, y, kSwitchWidth, 16, "Normal: throttle and clutch as they are (the real wheel's red light).");
+    tip(x + kSwitchWidth - 1, y, kSwitchWidth, 16,
+        "Swapped: the game gets the clutch as the throttle and the throttle as the clutch (green light).");
+    return y + 16;
+}
+
 float MappingEditView::drawAntiDeadZone(const float left, const float top, const float w) {
     // For games with a steering dead zone of their own (AntiDeadZone.hpp). A game's own value (the Games tab, or its
     // profile) wins while it runs. Changes reach a running session at once, so it stays editable while running.
@@ -1478,10 +1500,11 @@ float MappingEditView::drawCentringSpring(const float top) {
     // game's forces. 0 is off (the checkbox unticked). Laid out as the rotation: slider, typed value, presets.
     const std::string target(profile_->identity().shortName);
     const bool force = profile_->forceButton().has_value();   // the RGT's Force button switches it
+    const bool thrustmaster = profile_->identity().vendorId == 0x044F;   // the RGT's and TMX's Control Panel
     tip(4, top - 2, 600, 12,
-        (force ? "As Thrustmaster's Control Panel for the " + target + " had it (auto-centre \"By the wheel\", "
-               : "As Logitech's software for the " + target + " had it (\"Enable Centering Spring in Force Feedback "
-                 "Games\", ") +
+        (thrustmaster ? "As Thrustmaster's Control Panel for the " + target + " had it (auto-centre \"By the wheel\", "
+                      : "As Logitech's software for the " + target + " had it (\"Enable Centering Spring in Force "
+                        "Feedback Games\", ") +
             "0 to 100%): a spring around the centre on top of the game's forces, whatever the game sends (Race Driver: "
             "GRID sends none, so the wheel stays where it was left). 0 = off. Takes effect at the next Start." +
             (force ? " While running, the Force button (Buttons, FORCE) switches it off and on; on again at each Start."

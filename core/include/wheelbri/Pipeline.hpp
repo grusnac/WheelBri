@@ -63,6 +63,11 @@ public:
         return RgtMode{static_cast<RgtAxes>(packed & 0x0FU),
                        (packed & 0x10U) != 0 ? RgtPedalSet::Clutch : RgtPedalSet::Levers};
     }
+    // The TMX's throttle and clutch swapped ([tm_tmx] pedals, its MODE button): they swap places in the mapped state
+    // before it is encoded, as the real wheel swaps them before anything reads them. lastState() and lastReport() stay
+    // as mapped. Safe from another thread; the next tick uses it.
+    void setPedalsSwapped(const bool on) { pedalsSwapped_.store(on, std::memory_order_relaxed); }
+    [[nodiscard]] bool pedalsSwapped() const { return pedalsSwapped_.load(std::memory_order_relaxed); }
     // The anti-dead zone in percent ([steering] anti_deadzone, or the running game's: AntiDeadZone.hpp), 0 = off:
     // applied to the published steering only; lastState() and lastReport() stay as mapped. Safe from another thread;
     // the next tick uses it.
@@ -126,6 +131,7 @@ private:
     std::atomic<const Mapper*> gameMapper_{nullptr};
     std::atomic<bool> nativeButtons_{false};
     std::atomic<bool> combinedPedals_{false};
+    std::atomic<bool> pedalsSwapped_{false};
     std::atomic<std::uint8_t> rgtMode_{0};   // 0: not the RGT; else its axes | 0x10 for the clutch
     std::atomic<float> antiDeadZone_{0.0F};
     std::atomic<std::uint32_t> pedalRoute_{0x00020100U};   // PedalRoute packed: straight through

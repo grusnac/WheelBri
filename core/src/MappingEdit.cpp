@@ -203,6 +203,7 @@ MappingModel mappingModel(const EmulatorConfig& config) {
     model.invert = {mapper.steering.invert, mapper.throttle.invert,  mapper.brake.invert,
                     mapper.clutch.invert,   mapper.leftLever.invert, mapper.rightLever.invert};
     model.rgt = config.rgt;
+    model.tmxPedalsSwapped = config.tmxPedalsSwapped;
     for (std::size_t target = 0; target < model.buttons.size(); ++target) {
         model.buttons[target] = sourceOf(mapper, mapper.buttonDevice[target], mapper.buttonMap[target]);
         for (const ButtonSource& alt : mapper.buttonSecondary[target]) {
@@ -435,6 +436,14 @@ MappingWriteResult writeMapping(const std::string_view base, const MappingModel&
         const std::string set = model.rgt.pedalSet == RgtPedalSet::Clutch ? "clutch" : "levers";
         if (axesLine ? *axesLine != axes : model.rgt.axes != defaults.axes) ini.set("tm_rgt", "axes", axes);
         if (setLine ? *setLine != set : model.rgt.pedalSet != defaults.pedalSet) ini.set("tm_rgt", "pedal_set", set);
+    }
+    // [tm_tmx] pedals: the same way.
+    {
+        const std::optional<std::string> line = before.get("tm_tmx", "pedals");
+        const std::string pedals = model.tmxPedalsSwapped ? "swapped" : "normal";
+        if (line ? *line != pedals : model.tmxPedalsSwapped != EmulatorConfig{}.tmxPedalsSwapped) {
+            ini.set("tm_tmx", "pedals", pedals);
+        }
     }
     // [pedals] combined: the same way.
     {

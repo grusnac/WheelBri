@@ -411,6 +411,8 @@ private:
     // the clutch, the pedal base's switch).
     float drawRgtAxes(float x, float top, float w);
     float drawRgtPedalSet(float x, float top, float w);
+    // The TMX's MODE button ([tm_tmx] pedals): PEDAL MODE, throttle and clutch as they are or swapped.
+    float drawTmxPedalMode(float x, float top, float w);
     // The RGT with its levers and one of them not mapped (Start waits: leversProblem).
     [[nodiscard]] bool leverMissing() const;
     // The anti-dead zone while `game` runs: the user's value for it, else its profile's (when it fits the target),

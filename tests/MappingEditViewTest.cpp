@@ -232,7 +232,7 @@ protected:
         dir_ = std::filesystem::temp_directory_path() /
                ("wheelbri-editview-" + std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
         std::filesystem::remove_all(dir_);
-        for (const char* name : {"g920.ini", "g25.ini", "g27.ini", "g923.ini", "tm_rgt.ini"}) {
+        for (const char* name : {"g920.ini", "g25.ini", "g27.ini", "g923.ini", "tm_rgt.ini", "tm_tmx.ini"}) {
             std::filesystem::create_directories(dir_ / "config");
             std::filesystem::copy_file(std::filesystem::path(WHEELBRI_CONFIG_DIR) / name, dir_ / "config" / name);
         }
@@ -3218,6 +3218,27 @@ TEST_F(EditView, EachTargetShowsOnlyItsOwnOptions) {
     EXPECT_FALSE(window_.has("PEDALS"));
     EXPECT_FALSE(window_.has("BUTTON ORDER"));
     EXPECT_TRUE(window_.has("ANTI-DEAD ZONE"));
+    picker_->useTarget(ConfigPicker::Target::TMX);   // PEDALS and PEDAL MODE, its centring spring; no order
+    frame();
+    EXPECT_TRUE(window_.has("PEDALS"));
+    EXPECT_TRUE(window_.has("PEDAL MODE"));
+    EXPECT_TRUE(window_.has("CENTRING SPRING"));
+    EXPECT_FALSE(window_.has("BUTTON ORDER"));
+    EXPECT_FALSE(window_.has("PEDAL SET"));
+}
+
+// The TMX's MODE button: Swapped saves [tm_tmx] pedals = swapped, Normal takes it back.
+TEST_F(EditView, TheTmxsPedalMode) {
+    useRig(testRig());
+    open();
+    picker_->useTarget(ConfigPicker::Target::TMX);
+    frame();
+    ASSERT_TRUE(click("Swapped"));
+    frame();
+    EXPECT_NE(own().find("pedals = swapped"), std::string::npos) << own();
+    ASSERT_TRUE(click("Normal"));
+    frame();
+    EXPECT_EQ(own().find("pedals = swapped"), std::string::npos) << own();
 }
 
 // The RGT: its levers' rows under the clutch, greyed with the clutch (the default), as are 2 and 3 axes; Levers

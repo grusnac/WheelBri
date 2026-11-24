@@ -328,6 +328,17 @@ EmulatorConfigResult loadEmulatorConfig(const IniDocument& ini, const std::span<
         reader.reportUnknownKeys();
     }
     {
+        SectionReader reader(ini, "tm_tmx", errors);
+        std::string pedals = config.tmxPedalsSwapped ? "swapped" : "normal";
+        reader.readString("pedals", pedals);
+        if (pedals == "normal" || pedals == "swapped") {
+            config.tmxPedalsSwapped = pedals == "swapped";
+        } else {
+            errors.push_back("[tm_tmx] pedals = '" + pedals + "': expected normal or swapped");
+        }
+        reader.reportUnknownKeys();
+    }
+    {
         SectionReader reader(ini, "ffb", errors);
         // The force's strength and a cap of WheelBri's own (until 2026-11-02): the wheel's own app sets how strong,
         // WheelBri passes all the game asks (gain 1, cap 1). Older configs load, the keys are ignored.
@@ -480,7 +491,7 @@ EmulatorConfigResult loadEmulatorConfig(const IniDocument& ini, const std::span<
     static const std::set<std::string> kKnownSections = {"",         "emulator",      "steering",    "throttle",
                                                          "brake",    "clutch",        "buttons",     "button_labels",
                                                          "axis_labels", "hat",        "pedals",      "ffb",
-                                                         "tm_rgt",   "left_lever",    "right_lever",
+                                                         "tm_rgt",   "left_lever",    "right_lever", "tm_tmx",
                                                          "logging",
                                                          "telemetry", "retention",    "game_rotation",
                                                          "game_settings", "game_ffb_gain", "game_tuning"};

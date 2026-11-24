@@ -582,6 +582,17 @@ TEST(MappingEdit, TheRgtModeAndLeversAreWrittenWhenTheyChange) {
     EXPECT_EQ(mappingModel(back).axes[MappingModel::kLeftLever], model.axes[MappingModel::kLeftLever]);
 }
 
+// [tm_tmx] pedals: no line while normal (every other target keeps its file as it was); written when swapped, read back.
+TEST(MappingEdit, TheTmxPedalModeIsWrittenWhenItChanges) {
+    MappingModel model = mappingModel(load(kConfig));
+    EXPECT_FALSE(model.tmxPedalsSwapped);
+    EXPECT_EQ(writeMapping(kConfig, model).text.find("[tm_tmx]"), std::string::npos);
+    model.tmxPedalsSwapped = true;
+    const std::string text = writeMapping(kConfig, model).text;
+    EXPECT_TRUE(load(text).tmxPedalsSwapped) << text;
+    EXPECT_TRUE(mappingModel(load(text)).tmxPedalsSwapped);
+}
+
 TEST(MappingEdit, TheAntiDeadZoneIsWrittenWhenItChanges) {
     MappingModel model = mappingModel(load(kConfig));
     EXPECT_EQ(model.antiDeadZonePercent, 0.0F);

@@ -608,6 +608,18 @@ TEST(EmulatorConfig, ReadsTheRgtModeAndLevers) {
     EXPECT_EQ(load("").config.mapper.leftLever.sourceAxis, kUnmapped);
 }
 
+// [tm_tmx] pedals: normal by default, swapped as written; anything else reported and normal kept.
+TEST(EmulatorConfig, ReadsTheTmxPedalMode) {
+    EXPECT_FALSE(load("").config.tmxPedalsSwapped);
+    EXPECT_TRUE(load("[tm_tmx]\npedals = swapped\n").config.tmxPedalsSwapped);
+    EXPECT_FALSE(load("[tm_tmx]\npedals = normal\n").config.tmxPedalsSwapped);
+    for (const char* bad : {"[tm_tmx]\npedals = inverted\n", "[tm_tmx]\nmode = swapped\n"}) {
+        const auto result = load(bad);
+        EXPECT_FALSE(result.errors.empty()) << bad;
+        EXPECT_FALSE(result.config.tmxPedalsSwapped) << bad;
+    }
+}
+
 // [pedals] combined: off by default; on, and anything else is reported and off kept.
 TEST(EmulatorConfig, ReadsCombinedPedals) {
     EXPECT_FALSE(load("").config.combinedPedals);
