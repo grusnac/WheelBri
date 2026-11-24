@@ -1,7 +1,7 @@
 # Target RGT
 
 The **Thrustmaster RGT Force Feedback Pro Clutch Edition** (about 2008): 270 degrees, three pedals, two analog levers
-behind the rim, a sequential stick. For games of its era that have a preset for it, such as Race Driver: GRID.
+behind the rim, a sequential shifter. For games of its era that have a preset for it, such as Race Driver: GRID.
 All Targets: [targets.md](targets.md).
 
 | | |
@@ -66,8 +66,8 @@ the one Thrustmaster's driver gives.
 | 5 | Button 5 | B |
 | 6 | Button 6 | A |
 | 7, 8 | Button 7, Button 8 | |
-| 9 | Stick + (up a gear) | |
-| 10 | Stick - (down a gear) | |
+| 9 | Shifter + (up a gear) | |
+| 10 | Shifter - (down a gear) | |
 | 11, 12 | Button 11, Button 12 (the stick's base) | |
 | | Force | |
 | hat | D-pad | D-pad |
@@ -97,7 +97,7 @@ to switch while it is 0%). Its Mapping row has no number.
 
 ## Shadow view
 
-The RGT from the front: DOWN and UP on the paddles, the D-pad, the rim's buttons by number, the sequential stick
+The RGT from the front: DOWN and UP on the paddles, the D-pad, the rim's buttons by number, the sequential shifter
 with + and -, the three pedals. The rim's buttons are placed as a guess: four on the right (Button 3 to 6), two on
 the bottom spoke (7, 8). Under them the Force button, "F", with "Force: on" or "Force: off" beside it (the centring
 spring); Button 11 and 12 on the stick's base.

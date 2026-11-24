@@ -173,18 +173,18 @@ struct ButtonCell {
     bool heading = false;
     std::string text;               // a heading's name
     std::size_t button = 0;         // a button's index
-    bool folded = false;            // a heading standing for its whole group (folded: one kButtonRowH row)
 
     friend bool operator==(const ButtonCell&, const ButtonCell&) = default;
 };
 struct ButtonLayout {
     std::vector<ButtonCell> cells;
-    float height = 0.0F;            // of the whole grid
+    float height = 0.0F;               // of the whole grid
+    std::vector<std::string> hidden;   // the groups `hide` left out, in the profile's order
 };
-// `fold` says which named groups show as their heading alone (one kButtonRowH row, `folded`, in its column; a Below
-// group's in column 0): the Mapping tab folds a group with nothing mapped. Null: none.
+// `hide` says which named groups are left out (no cells; the groups after them move up), their names in `hidden`: the
+// Mapping tab hides the groups with nothing mapped behind one Unhide line. Null: none. A group without a name never is.
 [[nodiscard]] ButtonLayout layoutButtons(const IDeviceProfile& profile,
-                                         const std::function<bool(const ButtonGroup&)>& fold = {});
+                                         const std::function<bool(const ButtonGroup&)>& hide = {});
 
 struct DeviceProfileSpec {
     DeviceIdentity identity;
@@ -289,7 +289,7 @@ inline constexpr std::size_t kG923FirstGear = kG920FirstGear;
 // The RGT's buttons (Thrustmaster RGT Force Feedback Pro Clutch Edition, 044F:B653, docs/target-rgt.md): the real
 // wheel reports 10 (its report descriptor, linux-input 2008), as Thrustmaster's driver registers them and Race Driver:
 // GRID's RGT preset reads them: 0 and 1 the paddles (gear down, gear up), 2-7 the rim's buttons, 8 and 9 the
-// sequential stick (up a gear, down a gear). WheelBri's RGT reports 12: 10 and 11 the two on the stick's base, which
+// sequential shifter (up a gear, down a gear). WheelBri's RGT reports 12: 10 and 11 the two on the shifter's base, which
 // a real one does not report (its maker's identity, VirtualWheel::makerIdentity, keeps the real 10).
 inline constexpr std::size_t kRgtRealButtons = 10;
 inline constexpr std::size_t kRgtButtons = 12;
@@ -303,8 +303,8 @@ inline constexpr std::size_t kRgtForceButton = kRgtButtons;
 [[nodiscard]] DeviceProfileSpec rgtSpec();
 
 // The TMX's buttons (Thrustmaster TMX PRO Force Feedback, 044F:B67F, docs/target-tmx.md): 13, as the real wheel's
-// HID report has them (captures/tmx). DiRT Rally 2.0's TMX preset reads 0 and 1 as the paddles (gear down, gear up);
-// which printed rim button each other number is: not known yet.
+// HID report has them (captures/tmx): 0 L Paddle, 1 R Paddle, 2 X, 3 LB, 4 A, 5 LSB, 6 View, 7 Menu, 8 B, 9 Y,
+// 10 RSB, 11 RB (two games' TMX presets; LSB, RSB from one: tmxSpec); 12, the Xbox button, never pressed.
 inline constexpr std::size_t kTmxButtons = 13;
 // Thrustmaster TMX PRO Force Feedback (the TMX with its three T3PA pedals; 044F:B67F), as games see it with
 // Thrustmaster's driver: named "Thrustmaster TMX Racing Wheel" (the product string and the name Thrustmaster's

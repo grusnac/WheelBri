@@ -37,12 +37,11 @@ constexpr std::size_t kLWheel3 = 22;
 constexpr std::size_t kG25Buttons = 19;
 constexpr std::size_t kG27Buttons = 23;
 
-// The G920's (g920Spec): A B X Y 0..3, the paddles as above, Menu, View, RSB, LSB, Xbox 6..10, gears 1-6 and R 12..18.
+// The G920's (g920Spec): A B X Y 0..3, the paddles as above, Menu, View, RSB, LSB 6..9, gears 1-6 and R 12..18.
 constexpr std::size_t kMenu = 6;
 constexpr std::size_t kView = 7;
 constexpr std::size_t kRsb = 8;
 constexpr std::size_t kLsb = 9;
-constexpr std::size_t kXbox = 10;
 constexpr std::size_t kG920Gear1 = 12;
 constexpr std::size_t kG920Buttons = 19;
 // The G923 (Xbox and PC): the G920's 0..18, then its Plus / Minus rocker and the dial (g923Spec).
@@ -222,7 +221,7 @@ ShadowView::ShadowView(ui::UiWindow& window, const IDeviceProfile& profile, cons
     if (name == "G27") picture_ = Picture::G27;
     if (name == "RGT") {
         picture_ = Picture::RGT;
-        gear1_ = MapperConfig::kMaxTargetButtons;   // no gears: Stick + and - are buttons 8 and 9
+        gear1_ = MapperConfig::kMaxTargetButtons;   // no gears: Shifter + and - are buttons 8 and 9
     }
     if (name == "G920" || name == "G923") {
         picture_ = name == "G920" ? Picture::G920 : Picture::G923;
@@ -291,7 +290,7 @@ std::string ShadowView::printed(const std::size_t target) const {
     if (picture_ == Picture::G923 && target == kPlus) return "+";
     if (picture_ == Picture::G923 && target == kMinus) return "-";
     if (target >= gear1_ && target <= gear1_ + 6) return target == gear1_ + 6 ? "R" : std::to_string(target - gear1_ + 1);
-    return {};   // View, Menu, Xbox: symbols; the paddles: nothing
+    return {};   // View, Menu: symbols; the paddles: nothing
 }
 
 std::string ShadowView::axisLabel(const PedalConfig& pedal, const char* const fallback) const {
@@ -411,14 +410,6 @@ void ShadowView::printedOn(const float x, const float y, const std::size_t targe
         window_.fill(x, y, 4, 3, under);
     } else if (target == kMenu) {   // three lines
         for (const float k : {-3.0F, 0.0F, 3.0F}) window_.fill(x - 4, y + k - 1, 9, 1.6F, ink);
-    } else if (target == kXbox) {   // the sphere with its X
-        window_.fillEllipse(x, y, 6, 6, ink);
-        for (const float d : {1.0F, -1.0F}) {
-            constexpr float kW = 0.7F;
-            polygon({{x - 4 - kW, y - d * (4 - kW)}, {x - 4 + kW, y - d * (4 + kW)}, {x + 4 + kW, y + d * (4 - kW)},
-                     {x + 4 - kW, y + d * (4 + kW)}},
-                    under);
-        }
     } else {
         const std::string text = printed(target);
         if (!text.empty()) textCentred(x, y - 4, text, ink);
@@ -781,7 +772,7 @@ void ShadowView::drawRgtWheel(const WheelState& state, const std::uint32_t press
     window_.text(rightX, force.y - 4, cut(label(kRgtForceButton), 12), labelColour(kRgtForceButton, pressed));
 }
 
-// The RGT's sequential stick on its base, the base's bottom level with the pedals': the knob leans to the side the
+// The RGT's sequential shifter on its base, the base's bottom level with the pedals': the knob leans to the side the
 // game sees pressed (- away, + towards you, as printed on the base); the base's two buttons "?" (not reported).
 void ShadowView::drawRgtShifter(const std::uint32_t pressed) {
     constexpr float kBaseX = 470.0F;
@@ -1152,14 +1143,6 @@ void ShadowView::drawG920Buttons(const float cx, const float cy, const float r, 
         }
     }
 
-    // The Xbox button on the bottom spoke, its little light above it; its label under it.
-    const ShapePoint xb = at(0, 0.57F);
-    window_.fillEllipse(xb.x, xb.y - 0.10F * r, 1.2F, 1.2F, style::kShadowLamp);
-    const Colour colour = controlColour(kXbox, pressed, style::kShadowBlack);
-    window_.fillEllipse(xb.x, xb.y, 0.065F * r + 1, 0.065F * r + 1, style::kShadowEdge);
-    window_.fillEllipse(xb.x, xb.y, 0.065F * r, 0.065F * r, colour);
-    printedOn(xb.x, xb.y, kXbox, inkOn(kXbox, pressed), colour);
-    textCentred(xb.x, xb.y + 0.09F * r, cut(label(kXbox), 12), labelColour(kXbox, pressed));
     if (g923) drawG923Extras(at, r, leftX, rightX, pressed);
 }
 

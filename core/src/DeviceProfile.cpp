@@ -148,7 +148,7 @@ TargetReport withRgtMode(TargetReport report, const RgtMode mode) {
     return report;
 }
 
-ButtonLayout layoutButtons(const IDeviceProfile& profile, const std::function<bool(const ButtonGroup&)>& fold) {
+ButtonLayout layoutButtons(const IDeviceProfile& profile, const std::function<bool(const ButtonGroup&)>& hide) {
     ButtonLayout layout;
     std::vector<ButtonGroup> groups = profile.buttonGroups();
     // Named buttons no group has (and every one, without groups): Below, in number order.
@@ -166,7 +166,10 @@ ButtonLayout layoutButtons(const IDeviceProfile& profile, const std::function<bo
     }
     if (!rest.buttons.empty()) groups.push_back(std::move(rest));
 
-    const auto folded = [&fold](const ButtonGroup& group) { return !group.name.empty() && fold && fold(group); };
+    const auto hidden = [&hide](const ButtonGroup& group) { return !group.name.empty() && hide && hide(group); };
+    for (const ButtonGroup& group : groups) {
+        if (!group.buttons.empty() && hidden(group)) layout.hidden.push_back(group.name);
+    }
     float columnY[2] = {0.0F, 0.0F};
     const auto heading = [&](const int column, const float y, const std::string& name) {
         if (name.empty()) return 0.0F;
@@ -177,11 +180,7 @@ ButtonLayout layoutButtons(const IDeviceProfile& profile, const std::function<bo
         if (group.place == ButtonGroup::Place::Below || group.buttons.empty()) continue;
         const int column = group.place == ButtonGroup::Place::Left ? 0 : 1;
         float& y = columnY[column];
-        if (folded(group)) {
-            layout.cells.push_back({column, y, true, group.name, 0, true});
-            y += kButtonRowH;
-            continue;
-        }
+        if (hidden(group)) continue;
         y += heading(column, y, group.name);
         for (const std::size_t b : group.buttons) {
             layout.cells.push_back({column, y, false, {}, b});
@@ -190,12 +189,7 @@ ButtonLayout layoutButtons(const IDeviceProfile& profile, const std::function<bo
     }
     float y = std::max(columnY[0], columnY[1]);
     for (const ButtonGroup& group : groups) {   // then below both, two a row
-        if (group.place != ButtonGroup::Place::Below || group.buttons.empty()) continue;
-        if (folded(group)) {
-            layout.cells.push_back({0, y, true, group.name, 0, true});
-            y += kButtonRowH;
-            continue;
-        }
+        if (group.place != ButtonGroup::Place::Below || group.buttons.empty() || hidden(group)) continue;
         y += heading(0, y, group.name);
         for (std::size_t i = 0; i < group.buttons.size(); ++i) {
             layout.cells.push_back({static_cast<int>(i % 2), y, false, {}, group.buttons[i]});
@@ -238,17 +232,21 @@ DeviceProfileSpec g920Spec() {
     spec.pedalsReleasedAtMax = true;
     // DirectInput button order in PC mode (joy.cpl buttons 1..11), then the Driving Force Shifter on the wheel's
     // shifter port: joy.cpl 13..18 for gears 1..6 and 19 for reverse (Logitech's Driving Force Shifter FAQ). joy.cpl
-    // 12 exists on the G920 but nothing presses it.
+    // 12 exists on the G920 but nothing presses it. joy.cpl 11, the Xbox button, is left out (it only powers an Xbox
+    // on): never pressed, so every other button keeps its number.
     spec.buttonNames = {
         "A",      "B",      "X",      "Y",      "R Paddle", "L Paddle", "Menu", "View", "RSB", "LSB",
-        "Xbox",   "",       "Gear 1", "Gear 2", "Gear 3",   "Gear 4",   "Gear 5", "Gear 6", "Gear R",
+        "",       "",       "Gear 1", "Gear 2", "Gear 3",   "Gear 4",   "Gear 5", "Gear 6", "Gear R",
     };
+    // By where they sit on the rim (Logitech's guide's callouts; TechSpot and Techaeris reviews): the left spoke has
+    // the D-pad (the hat), View and LSB under it; the right spoke A, B, X, Y, Menu and RSB under them; the paddles
+    // behind.
     using Place = ButtonGroup::Place;
     spec.buttonGroups = {
-        {"FACE", {0, 1, 2, 3}, Place::Left},             // A, B, X, Y
         {"PADDLES", {5, 4}, Place::Left},                // L Paddle, R Paddle
-        {"STICKS", {9, 8}, Place::Right},                // LSB, RSB
-        {"SYSTEM", {6, 7, 10}, Place::Right},            // Menu, View, Xbox
+        {"LEFT SPOKE", {7, 9}, Place::Left},             // View, LSB
+        {"FACE", {0, 1, 2, 3}, Place::Right},            // A, B, X, Y
+        {"RIGHT SPOKE", {6, 8}, Place::Right},           // Menu, RSB
         {"SHIFTER", {12, 13, 14, 15, 16, 17, 18}, Place::Below},
     };
     spec.coreButtons = {0, 1, 2, 3, 5, 4};   // A, B, X, Y, L Paddle, R Paddle
@@ -278,10 +276,11 @@ DeviceProfileSpec g25Spec() {
         "Blk top", "Blk left", "Blk bottom", "Blk right",
     };
     using Place = ButtonGroup::Place;
+    // The wheel's on the left, the shifter unit's on the right, as the G27's.
     spec.buttonGroups = {
-        {"RED", {0, 1, 2, 3}, Place::Left},              // the shifter's red buttons, left to right
         {"PADDLES", {5, 4}, Place::Left},                // L Paddle, R Paddle
-        {"WHEEL", {7, 6}, Place::Right},                 // L Wheel, R Wheel
+        {"WHEEL", {7, 6}, Place::Left},                  // L Wheel, R Wheel
+        {"RED", {0, 1, 2, 3}, Place::Right},             // the shifter's red buttons, left to right
         {"BLACK", {15, 16, 17, 18}, Place::Right},       // the shifter's black diamond
         {"SHIFTER", {8, 9, 10, 11, 12, 13, 14}, Place::Below},
     };
@@ -332,12 +331,14 @@ DeviceProfileSpec g923Spec() {
     // kG923Buttons: the G920's, then the 5 the G920 lacks; the order is unverified (docs/target-g923.md).
     spec.buttonNames.insert(spec.buttonNames.end(), {"Plus", "Minus", "Dial Right", "Dial Left", "Dial Enter"});
     using Place = ButtonGroup::Place;
+    // As the G920's, with Plus and Minus on the left and the dial on the right (the order of Logitech's guide's
+    // callouts; which side each is on: not confirmed).
     spec.buttonGroups = {
-        {"FACE", {0, 1, 2, 3}, Place::Left},             // A, B, X, Y
         {"PADDLES", {5, 4}, Place::Left},                // L Paddle, R Paddle
-        {"PLUS MINUS", {19, 20}, Place::Left},           // Plus, Minus
-        {"STICKS", {9, 8}, Place::Right},                // LSB, RSB
-        {"SYSTEM", {6, 7, 10}, Place::Right},            // Menu, View, Xbox
+        {"LEFT SPOKE", {7, 9}, Place::Left},             // View, LSB
+        {"ROCKER", {19, 20}, Place::Left},               // Plus, Minus
+        {"FACE", {0, 1, 2, 3}, Place::Right},            // A, B, X, Y
+        {"RIGHT SPOKE", {6, 8}, Place::Right},           // Menu, RSB
         {"DIAL", {22, 21, 23}, Place::Right},            // Dial Left, Dial Right, Dial Enter
         {"SHIFTER", {12, 13, 14, 15, 16, 17, 18}, Place::Below},
     };
@@ -355,17 +356,20 @@ DeviceProfileSpec rgtSpec() {
     spec.steeringRange = {0, 65535};
     spec.pedalRange = {0, 65535};
     spec.pedalsReleasedAtMax = true;   // a real RGT's pedals rest at 255 (linux-input 2008, evtest)
-    // As printed on the real wheel (Thrustmaster's front view): the paddles say DOWN and UP, the stick's base + and -;
-    // the rim's buttons carry nothing, so their number.
+    // As printed on the real wheel (Thrustmaster's front view): the paddles say DOWN and UP, the sequential
+    // shifter's base + and -; the rim's buttons carry nothing, so their number.
     spec.buttonNames = {"Down",     "Up",       "Button 3", "Button 4", "Button 5",  "Button 6", "Button 7",
-                        "Button 8", "Stick +",  "Stick -",  "Button 11", "Button 12", "Force"};
+                        "Button 8", "Shifter +", "Shifter -", "Button 11", "Button 12", "Force"};
     spec.forceButton = true;   // the last: WheelBri's own, never reported (kRgtForceButton)
     using Place = ButtonGroup::Place;
+    // The rim has four buttons on its right and three on its bottom spoke, the Force button among them (a 2009 review,
+    // lanoc.org, and the user). Which of Button 3-8 is where: not known (no document gives it); placed as the Shadow
+    // picture has them.
     spec.buttonGroups = {
-        {"PADDLES", {0, 1}, Place::Left},               // DOWN, UP
-        {"RIM", {2, 3, 4, 5, 6, 7}, Place::Right},      // which is which on the rim: not known yet
-        {"STICK", {8, 9, 10, 11}, Place::Below},        // the sequential stick (up, down a gear) and its base's two
-        {"FORCE", {kRgtForceButton}, Place::Below},     // centring spring off / on
+        {"PADDLES", {0, 1}, Place::Left},                          // DOWN, UP
+        {"RIM RIGHT", {2, 3, 4, 5}, Place::Right},                 // Button 3-6
+        {"RIM BOTTOM", {6, 7, kRgtForceButton}, Place::Below},     // Button 7, 8, Force (centring spring off / on)
+        {"SHIFTER", {8, 9, 10, 11}, Place::Below},                 // Shifter +, -; Button 11, 12 (not reported)
     };
     // An Xbox-style rim's A, B, X, Y where Race Driver: GRID's RGT preset has Select (6), Back (5), Boost (4) and
     // Look back (3); the paddles on the paddles.
@@ -384,17 +388,21 @@ DeviceProfileSpec tmxSpec() {
     spec.steeringRange = {0, 65535};
     spec.pedalRange = {0, 65535};
     spec.pedalsReleasedAtMax = true;   // a real TMX's pedals rest at 1023 of 0..1023 (captures/tmx)
-    // The paddles as DiRT Rally 2.0's preset uses them; the rim's buttons by number until their printed names are
-    // known.
-    spec.buttonNames = {"Down",      "Up",        "Button 3",  "Button 4",  "Button 5",  "Button 6", "Button 7",
-                        "Button 8",  "Button 9",  "Button 10", "Button 11", "Button 12", "Button 13"};
+    // As two games' TMX presets (044F:B67F) name them: Project Motor Racing's Thrustmaster_TMX.xml (each button's
+    // label) and Forza Horizon 5's TMX profile (UI_OK 4, UI_CANCEL 8, UI_X 2, UI_Y 9, UI_BACK 6, UI_START 7, shift
+    // down 0, up 1); DiRT Rally 2.0's agrees. LSB and RSB (5, 10): Project Motor Racing's only. 12, the Xbox
+    // button, is left out (it only powers an Xbox on): never pressed.
+    spec.buttonNames = {"L Paddle", "R Paddle", "X", "LB", "A", "LSB", "View",
+                        "Menu",     "B",        "Y", "RSB", "RB", ""};
     using Place = ButtonGroup::Place;
     spec.buttonGroups = {
-        {"PADDLES", {0, 1}, Place::Left},
-        {"RIM", {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}, Place::Right},   // which is which: not known yet
+        {"PADDLES", {0, 1}, Place::Left},                // L Paddle, R Paddle
+        {"BUMPERS", {3, 11}, Place::Left},               // LB, RB
+        {"FACE", {9, 2, 8, 4}, Place::Right},            // Y, X, B, A: the diamond top, left, right, bottom
+        {"VIEW MENU", {6, 7}, Place::Below},
+        {"STICK CLICKS", {5, 10}, Place::Below},         // LSB, RSB
     };
-    // A and B where DiRT Rally 2.0's TMX preset has menu select (4) and menu back (8); X and Y: not known yet.
-    spec.coreButtons = {4, 8, -1, -1, 0, 1};
+    spec.coreButtons = {4, 8, 2, 9, 0, 1};   // A, B, X, Y, L Paddle, R Paddle
     return spec;
 }
 
