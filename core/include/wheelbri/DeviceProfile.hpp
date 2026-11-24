@@ -337,10 +337,10 @@ struct RgtMode {
 
 // Config names of the built-in profiles, for messages: the wheels WheelBri emulates (a virtual device and the shim both
 // present them). A new target is a new profile here plus its support (driver, shim) first.
-inline constexpr std::string_view kKnownProfiles = "g25, g27, g920, g923, tm_rgt, tmx";
+inline constexpr std::string_view kKnownProfiles = "g25, g27, g920, g923, tm_rgt, tm_tmx";
 
-// Looks up a built-in profile by its config name ("g920", "g25", "g27", "g923", "tm_rgt", "tmx"). Returns nullptr for
-// unknown names.
+// Looks up a built-in profile by its config name ("g920", "g25", "g27", "g923", "tm_rgt", "tm_tmx"). Returns nullptr
+// for unknown names.
 [[nodiscard]] std::unique_ptr<IDeviceProfile> makeProfile(std::string_view name);
 
 

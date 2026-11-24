@@ -223,7 +223,7 @@ void removeClassicEntry(HKEY root, const VirtualWheel& wheel);   // below
 bool setMark(HKEY key);                                          // below
 bool hasMark(HKEY root, const std::wstring& path);               // below
 
-// Whether the OEM key in `root` is the maker's own (VirtualWheel::makerDriver): an OEMName WheelBri did not mark, next
+// Whether the OEM key in `root` is the maker's own (sharesMakersOemKey): an OEMName WheelBri did not mark, next
 // to what only the maker's installer writes there (its OEMForceFeedback entry, its "Thrustmaster" key). An unmarked
 // OEMName alone is WheelBri's, from before it marked them: that one it takes over.
 bool makersOwnOemEntry(HKEY root, const std::wstring& path) {
@@ -248,7 +248,7 @@ void writeDirectInputEntries(const bool on, const std::vector<HKEY>& hives, cons
         const char* hive = root == HKEY_CURRENT_USER ? "HKCU" : "HKLM";
         // A maker's own entry (the same OEMName as WheelBri's) is never written over nor cleared: DirectInput already
         // gives the wheel that name from it.
-        if (wheel.makerDriver && makersOwnOemEntry(root, path)) {
+        if (sharesMakersOemKey(wheel) && makersOwnOemEntry(root, path)) {
             if (on) {
                 WE_LOG_INFO(log(), "DirectInput: the {}'s maker's own entry is in {}: WheelBri leaves it as it is",
                             wheel.instancePrefix, hive);
@@ -265,8 +265,8 @@ void writeDirectInputEntries(const bool on, const std::vector<HKEY>& hives, cons
             RegSetValueExW(key, L"OEMName", 0, REG_SZ, reinterpret_cast<const BYTE*>(name.c_str()),
                            static_cast<DWORD>((name.size() + 1) * sizeof(wchar_t)));
             RegSetValueExW(key, L"OEMData", 0, REG_BINARY, data.data(), static_cast<DWORD>(data.size()));
-            if (wheel.makerDriver) setMark(key);   // these values are WheelBri's (the uninstaller, clean-pc.ps1)
-        } else if (!wheel.makerDriver || hasMark(root, path)) {
+            if (sharesMakersOemKey(wheel)) setMark(key);   // WheelBri's values (the uninstaller, clean-pc.ps1)
+        } else if (!sharesMakersOemKey(wheel) || hasMark(root, path)) {
             RegDeleteValueW(key, L"OEMData");
         }
         RegCloseKey(key);
@@ -828,7 +828,7 @@ DirectInputUserEntries::~DirectInputUserEntries() {
 }
 
 bool makerFfbDriverInstalled(const VirtualWheel& wheel) {
-    if (!wheel.makerDriver && !wheel.hidpp) return false;
+    if (!sharesMakersOemKey(wheel) && !wheel.hidpp) return false;
     const std::wstring path = oemKey(wheel) + L"\\OEMForceFeedback";
     for (HKEY root : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {
         const FfbEntry entry = readFfbEntry(root, path);

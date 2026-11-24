@@ -145,12 +145,15 @@ std::vector<std::pair<std::uint8_t, std::uint32_t>> itemsOf(const std::span<cons
 // The TMX: four axes (X, brake Y, throttle Rz, clutch Slider; no Z) and 13 buttons, as DiRT Rally 2.0's TMX preset
 // reads them; Thrustmaster's force feedback driver keeps its entry (makerPidDriver); a car controller for DirectInput.
 TEST(VirtualWheel, TheTmxHasBrakeOnYThrottleOnRzAnd13Buttons) {
-    const VirtualWheel* tmx = virtualWheel("tmx");
+    const VirtualWheel* tmx = virtualWheel("tm_tmx");
     ASSERT_NE(tmx, nullptr);
-    EXPECT_EQ(tmx->hardwareId, "wheelbri\\TMX");
+    EXPECT_EQ(tmx->hardwareId, "wheelbri\\TM_TMX");
     EXPECT_EQ(tmx->buttons, kTmxButtons);
     EXPECT_TRUE(tmx->brakeOnY);
     EXPECT_TRUE(tmx->makerPidDriver);
+    EXPECT_TRUE(sharesMakersOemKey(*tmx));                       // Thrustmaster writes the same OEM key
+    EXPECT_TRUE(sharesMakersOemKey(*virtualWheel("tm_rgt")));
+    EXPECT_FALSE(sharesMakersOemKey(*virtualWheel("g920")));
     EXPECT_FALSE(tmx->hidpp);
     EXPECT_FALSE(tmx->combinedPedals);
     std::vector<std::uint32_t> usages;
@@ -230,7 +233,7 @@ TEST(VirtualWheel, TheRgtHasAMakersIdentity) {
     EXPECT_EQ(virtualWheelForRequestName("tm_rgt-tm"), maker);
     EXPECT_EQ(virtualWheelForRequestName("tm_rgt"), &plain);
     EXPECT_EQ(makerVirtualWheel("g25"), nullptr);
-    EXPECT_EQ(makerVirtualWheel("tmx"), nullptr);
+    EXPECT_EQ(makerVirtualWheel("tm_tmx"), nullptr);
     EXPECT_EQ(virtualWheelForRequestName("g920-tm"), nullptr);
     EXPECT_EQ(virtualWheelForRequestName("-tm"), nullptr);
 }

@@ -556,7 +556,7 @@ TEST(EmulatedJoystick, RgtLeverLeftOutWhenAPedalTakesSlider1) {
 
 // The TMX: brake Y, gas Rz, clutch Slider 0, as DiRT Rally 2.0's TMX preset reads them; four axes.
 TEST(EmulatedJoystick, TmxLayoutIsBrakeYGasRzClutchSlider0) {
-    const JoystickLayout layout = layoutFor("tmx", 13);
+    const JoystickLayout layout = layoutFor("tm_tmx", 13);
     EXPECT_TRUE(isValid(layout));
     EXPECT_EQ(layout.throttle, ObjectGuid::RzAxis);
     EXPECT_EQ(layout.brake, ObjectGuid::YAxis);

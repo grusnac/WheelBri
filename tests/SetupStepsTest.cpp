@@ -51,7 +51,7 @@ protected:
             {L"ucrt\\Windows8.1-KB2999226-x64.msu", "msu81"},
         };
         for (const auto& [name, bytes] : files) s.addFile(joinPath(kPackage, name), bytes);
-        for (const wchar_t* t : {L"g25", L"g27", L"g920", L"g923", L"tm_rgt", L"tmx"}) {
+        for (const wchar_t* t : {L"g25", L"g27", L"g920", L"g923", L"tm_rgt", L"tm_tmx"}) {
             s.addFile(kPackage + L"\\config\\" + t + L".ini", defaultConfig(t));
         }
         for (const wchar_t* d : {L"driver\\x64\\Release\\wheelbri-wheel\\wheelbri-wheel",
@@ -897,6 +897,25 @@ TEST_F(UninstallTest, RemovesTheRgtEntryOnlyWithWheelBrisMark) {
     EXPECT_EQ(*s.regText(Hive::Machine, theirs, L"OEMData"), L"x");
     EXPECT_TRUE(s.regKeyExists(Hive::Machine, theirs + L"\\OEMForceFeedback"));
     EXPECT_TRUE(s.regKeyExists(Hive::Machine, theirs + L"\\Thrustmaster\\InternalParams"));
+}
+
+// The TMX's the same way: Thrustmaster's installer writes "Thrustmaster TMX Racing Wheel" and its tmpid.dll entry there
+// (captures/tmx); only WheelBri's marked values go.
+TEST_F(UninstallTest, RemovesTheTmxEntryOnlyWithWheelBrisMark) {
+    const std::wstring oem = L"CurrentControlSet\\Control\\MediaProperties\\PrivateProperties\\Joystick\\OEM\\";
+    const std::wstring ours = L"System\\" + oem + L"VID_044F&PID_B67F";
+    s.regSetText(Hive::CurrentUser, ours, L"OEMName", L"Thrustmaster TMX Racing Wheel");
+    s.regSetText(Hive::CurrentUser, ours, L"OEMData", L"x");
+    s.regSetDword(Hive::CurrentUser, ours, L"WheelBri", 1);
+    const std::wstring theirs = L"SYSTEM\\" + oem + L"VID_044F&PID_B67F";
+    s.regSetText(Hive::Machine, theirs, L"OEMName", L"Thrustmaster TMX Racing Wheel");
+    s.regSetText(Hive::Machine, theirs, L"OEMData", L"x");
+    s.regSetText(Hive::Machine, theirs + L"\\OEMForceFeedback", L"CLSID", L"{7EC33D90-19CE-434e-8061-E2F879E204DE}");
+    ASSERT_EQ(run(), 0);
+    EXPECT_FALSE(s.regKeyExists(Hive::CurrentUser, ours));
+    EXPECT_EQ(*s.regText(Hive::Machine, theirs, L"OEMName"), L"Thrustmaster TMX Racing Wheel");
+    EXPECT_EQ(*s.regText(Hive::Machine, theirs, L"OEMData"), L"x");
+    EXPECT_TRUE(s.regKeyExists(Hive::Machine, theirs + L"\\OEMForceFeedback"));
 }
 
 TEST_F(UninstallTest, FirefoxKeysGoWhenNothingElseIsInThem) {

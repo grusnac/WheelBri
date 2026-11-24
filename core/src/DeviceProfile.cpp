@@ -379,7 +379,8 @@ DeviceProfileSpec tmxSpec() {
     spec.identity.vendorId = 0x044F;
     spec.identity.productId = 0xB67F;
     spec.identity.productName = "Thrustmaster TMX Racing Wheel";
-    spec.identity.rotationDeg = 900.0F;   // 270-900 (Thrustmaster's product page)
+    spec.identity.rotationDeg = 900.0F;   // 140-900 (Thrustmaster's help center, KB 1829)
+    spec.identity.centringSpring = true;   // Thrustmaster's Control Panel: Auto-Center "by the wheel"
     spec.steeringRange = {0, 65535};
     spec.pedalRange = {0, 65535};
     spec.pedalsReleasedAtMax = true;   // a real TMX's pedals rest at 1023 of 0..1023 (captures/tmx)
@@ -413,7 +414,7 @@ std::unique_ptr<IDeviceProfile> makeProfile(const std::string_view name) {
     if (name == "tm_rgt") {
         return std::make_unique<DeviceProfile>(rgtSpec());
     }
-    if (name == "tmx") {
+    if (name == "tm_tmx") {
         return std::make_unique<DeviceProfile>(tmxSpec());
     }
     return nullptr;

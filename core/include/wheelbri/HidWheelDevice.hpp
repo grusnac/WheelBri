@@ -103,7 +103,9 @@ struct VirtualWheel {
     bool brakeOnY = false;
     // Whether the maker's own DirectInput force feedback driver speaks HID PID, so its OEMForceFeedback entry stays
     // and drives the virtual wheel when installed (LogitechFfbDriver.hpp's keepsOtherDrivers): the TMX, Thrustmaster's
-    // tmpid.dll (captures/tmx). Whether it does so without Thrustmaster's kernel driver: not tested yet.
+    // tmpid.dll (captures/tmx). Whether it does so without Thrustmaster's kernel driver: not tested yet. Its installer
+    // writes the same OEMName WheelBri does, so WheelBri marks its values there as for makerDriver
+    // (sharesMakersOemKey).
     bool makerPidDriver = false;
     // Whether the maker's own force feedback driver, which does not speak HID PID, keeps its OEMForceFeedback entry and
     // drives the virtual wheel when installed: the RGT, Thrustmaster's tmffbdrv.dll (rgt-clutch-plan.md); WheelBri
@@ -117,6 +119,12 @@ struct VirtualWheel {
     // feature reports a real one answered at plug-in are answered the same (makerFeature).
     bool makerIdentity = false;
 };
+// Whether the maker's installer writes the same DirectInput OEM key (name included) as WheelBri for this wheel: the RGT
+// (makerDriver) and the TMX (makerPidDriver). WheelBri marks the values it writes there ("WheelBri") and never writes
+// over or removes the maker's (writeDirectInputEntries, the uninstaller's oemEntries, clean-pc.ps1).
+[[nodiscard]] constexpr bool sharesMakersOemKey(const VirtualWheel& wheel) {
+    return wheel.makerDriver || wheel.makerPidDriver;
+}
 [[nodiscard]] std::span<const VirtualWheel> virtualWheels();
 // By target_profile ("g920", "g25", "g27", "g923"), or by a hardware id (any case); null when it is none of them.
 [[nodiscard]] const VirtualWheel* virtualWheel(std::string_view profile);

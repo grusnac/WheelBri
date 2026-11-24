@@ -469,7 +469,7 @@ TEST(DeviceProfile, RgtIsThrustmastersName) {
 }
 
 TEST(DeviceProfile, TmxIsThrustmastersName) {
-    const auto tmx = makeProfile("tmx");
+    const auto tmx = makeProfile("tm_tmx");
     ASSERT_NE(tmx, nullptr);
     EXPECT_EQ(tmx->identity().vendorId, 0x044F);
     EXPECT_EQ(tmx->identity().productId, 0xB67F);

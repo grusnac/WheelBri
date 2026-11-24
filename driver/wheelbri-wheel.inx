@@ -40,7 +40,7 @@ wheelbri-wheel.dll=1
 %DeviceDescG923%=WheelbriWheel, wheelbri\G923
 %DeviceDescRgt%=WheelbriWheel, wheelbri\TM_RGT
 %DeviceDescRgtTm%=WheelbriWheel, wheelbri\TM_RGT_TM
-%DeviceDescTmx%=WheelbriWheel, wheelbri\TMX
+%DeviceDescTmx%=WheelbriWheel, wheelbri\TM_TMX
 %DeviceDescG923TF%=WheelbriWheel, wheelbri\G923_TF
 
 [WheelbriWheel.NT]

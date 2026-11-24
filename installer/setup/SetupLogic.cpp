@@ -468,6 +468,7 @@ const std::vector<OemEntry>& oemEntries() {
         {L"VID_046D&PID_C262", L"Logitech G920 Driving Force Racing Wheel USB"},
         {L"VID_046D&PID_C26E", L"Logitech G923 Racing Wheel for Xbox One and PC"},
         {L"VID_044F&PID_B653", L"RGT Force Feedback Pro", true},   // Thrustmaster's installer writes the same name
+        {L"VID_044F&PID_B67F", L"Thrustmaster TMX Racing Wheel", true},   // so it does for the TMX
     };
     return entries;
 }
