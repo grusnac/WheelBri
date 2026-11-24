@@ -345,8 +345,9 @@ TEST_F(LiveView, ShadowViewHasEveryRgtButton) {
     EXPECT_EQ(onPicture("?"), 0);
 }
 
-// The TMX's picture: the game's number on each of its 12 buttons (not the Xbox button, left out), Y X A B printed over theirs, LB and RB under
-// the lower pods; the rig's labels beside the mapped ones, the TMX's own names beside the rest.
+// The TMX's picture: the game's number on each of its 12 buttons (not the Xbox button, left out), Y X A B printed
+// over theirs, LB and RB under the lower pods; the rig's labels beside the mapped ones, the TMX's own names beside
+// the rest.
 TEST_F(LiveView, ShadowViewHasEveryTmxButton) {
     profile_ = makeProfile("tm_tmx");
     auto view = makeView(8, 40, mozaRimMapping("tm_tmx", {{0, 12}, {1, 13}, {2, 3}, {4, 1}, {8, 0}, {9, 2}}));
