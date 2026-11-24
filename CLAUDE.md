@@ -97,6 +97,7 @@ ctest --test-dir build                                    # -R Mapper for some
 Drivers (VS + WDK, PowerShell): `driver/CLAUDE.md`.
 
 `scripts/make/`: `app.sh` (incremental build + start app; `--test` runs all tests first and starts nothing on a failure,
+`--test-failed` only the last run's failed ones,
 `--no-start`, `--as-user` needs `wheelbri-helper --console`, `--config FILE`), `rebuild.sh` (clean rebuild), `ui.sh`
 (window only), `shim.sh [--off] <game folder>` (put/remove shim), `shim-x86.sh`, `setup-msvcrt.sh` (the installer,
 msvcrt), `logi.sh` (Logitech SDK stand-in DLL), `drivers.sh`, `all.sh`, `package.sh` (installer), `clean-pc.sh`
