@@ -62,6 +62,28 @@ constexpr std::size_t kRgtBaseRight = 11;
 constexpr float kRgtWheelY = 238.0F;
 constexpr float kRgtWheelR = 140.0F;
 
+// The TMX's (tmxSpec): the paddles 0 and 1, X 2, the lower left pod's outer and inner 3 and 5, A 4, View and Menu 6
+// and 7, B 8, Y 9, the lower right pod's inner and outer 10 and 11, the base's Xbox button 12 (Thrustmaster's TMX PRO
+// manual, "PC mapping": 1-13).
+constexpr std::size_t kTmxLPaddle = 0;
+constexpr std::size_t kTmxRPaddle = 1;
+constexpr std::size_t kTmxX = 2;
+constexpr std::size_t kTmxLeftOuter = 3;
+constexpr std::size_t kTmxA = 4;
+constexpr std::size_t kTmxLeftInner = 5;
+constexpr std::size_t kTmxView = 6;
+constexpr std::size_t kTmxMenu = 7;
+constexpr std::size_t kTmxB = 8;
+constexpr std::size_t kTmxY = 9;
+constexpr std::size_t kTmxRightInner = 10;
+constexpr std::size_t kTmxRightOuter = 11;
+constexpr std::size_t kTmxXbox = 12;
+// The TMX's wheel: a little bigger than the RGT's, its face (pods, buttons, hub) the RGT's size, so the paddles fit
+// between the pods and the rim with room either side; a little lower, its steering line clear of the heading.
+constexpr float kTmxWheelY = 250.0F;
+constexpr float kTmxWheelR = 152.0F;
+constexpr float kTmxFaceR = 140.0F;
+
 // The picture is laid out on the design's coordinates (the sketches': its heading at y 54); draw() moves it to `top`.
 constexpr float kDesignTop = 54.0F;
 
@@ -195,6 +217,19 @@ const std::vector<ShapePoint>& rgtSpokes() {
     return outline;
 }
 
+// The TMX's (Thrustmaster's front view): one black plate, its top straight across between the button pods, side
+// spokes straight out to the rim, its lower edge rising from the rim under the lower pods into a bottom spoke that
+// narrows and widens again into the rim. Runs under the rim all round (no gaps where it meets it).
+const std::vector<ShapePoint>& tmxPlate() {
+    static const std::vector<ShapePoint> outline = placed(
+        rounded(mirrored({{0.0F, -0.267F}, {0.23F, -0.267F}, {0.534F, -0.175F}, {1.0F, -0.175F}, {1.0F, 0.156F},
+                          {0.534F, 0.138F}, {0.221F, 0.285F}, {0.175F, 0.414F}, {0.156F, 0.662F}, {0.21F, 1.0F},
+                          {0.0F, 1.0F}}),
+                2),
+        1.0F);
+    return outline;
+}
+
 const std::vector<ShapePoint>& g920Wings() {
     static const std::vector<ShapePoint> outline = placed(rounded(
         mirrored({{0.0F, -0.33F}, {0.10F, -0.34F}, {0.20F, -0.38F}, {0.30F, -0.41F}, {0.45F, -0.42F},
@@ -212,7 +247,8 @@ bool ShadowView::hasPicture(const IDeviceProfile& profile) {
            (name == "G27" && profile.buttonCount() == kG27Buttons) ||
            (name == "G920" && profile.buttonCount() == kG920Buttons) ||
            (name == "G923" && profile.buttonCount() == kG923Buttons) ||
-           (name == "RGT" && profile.buttonCount() == kRgtForceButton + 1);
+           (name == "RGT" && profile.buttonCount() == kRgtForceButton + 1) ||
+           (name == "TMX" && profile.buttonCount() == kTmxButtons);
 }
 
 ShadowView::ShadowView(ui::UiWindow& window, const IDeviceProfile& profile, const MapperConfig& mapper)
@@ -222,6 +258,10 @@ ShadowView::ShadowView(ui::UiWindow& window, const IDeviceProfile& profile, cons
     if (name == "RGT") {
         picture_ = Picture::RGT;
         gear1_ = MapperConfig::kMaxTargetButtons;   // no gears: Shifter + and - are buttons 8 and 9
+    }
+    if (name == "TMX") {
+        picture_ = Picture::TMX;
+        gear1_ = MapperConfig::kMaxTargetButtons;   // no gears
     }
     if (name == "G920" || name == "G923") {
         picture_ = name == "G920" ? Picture::G920 : Picture::G923;
@@ -283,6 +323,12 @@ std::string ShadowView::printed(const std::size_t target) const {
         if (target == kRgtUp) return "UP";
         if (target == kRgtStickPlus) return "+";
         if (target == kRgtStickMinus) return "-";
+        return {};
+    }
+    if (picture_ == Picture::TMX) {   // the letters printed over the four face buttons
+        if (target == kTmxY || target == kTmxX || target == kTmxA || target == kTmxB) {
+            return std::string(profile_.buttonName(target));
+        }
         return {};
     }
     if (!xbox()) return {};
@@ -466,11 +512,15 @@ void ShadowView::draw(const WheelState& state, const TargetReport& report, const
 
     if (picture_ == Picture::RGT) {
         drawRgtWheel(state, report.buttons, report.hat);
+    } else if (picture_ == Picture::TMX) {
+        drawTmxWheel(state, report.buttons, report.hat);
     } else {
         drawWheel(state, report.buttons, report.hat);
     }
     drawPedals(state);
-    if (picture_ == Picture::RGT) {
+    if (picture_ == Picture::TMX) {
+        // No shifter: the TMX has none of its own.
+    } else if (picture_ == Picture::RGT) {
         drawRgtShifter(report.buttons);
     } else if (xbox()) {
         drawDrivingForceShifter(report.buttons);
@@ -770,6 +820,168 @@ void ShadowView::drawRgtWheel(const WheelState& state, const std::uint32_t press
                    *springOn_ ? style::kActive : style::kDim);
     }
     window_.text(rightX, force.y - 4, cut(label(kRgtForceButton), 12), labelColour(kRgtForceButton, pressed));
+}
+
+// The TMX (Thrustmaster's front view of the TMX, its TMX PRO manual's PC mapping for the numbers): the long paddles
+// behind the side spokes, the black plate under the rim, the raised pods (Y X and A B over the hub's sides, two
+// buttons each lower down, "LB" and "RB" printed under them), the D-pad left of the hub, View and Menu at the top of
+// the bottom spoke, and the base's Xbox button where it shows through the wheel, lower right. The same size as the
+// RGT's wheel (Thrustmaster's, both 28 cm). The face buttons in their own colours, the game's number on each button.
+void ShadowView::drawTmxWheel(const WheelState& state, const std::uint32_t pressed, const std::int8_t hat) {
+    const float cx = kWheelX;
+    const float cy = Y(kTmxWheelY);
+    const float R = kTmxWheelR;   // the rim's
+    const float F = kTmxFaceR;    // the face's: its places and sizes below are in these units
+    const auto at = [&](const float x, const float y) { return ShapePoint{cx + x * F, cy + y * F}; };
+    const float leftX = cx - R - 24;   // labels outside the rim, right-aligned on the left
+    const float rightX = cx + R + 30;
+
+    // The paddles: wide curved blades following the rim, between it and the pods with room either side, from above
+    // the side spokes to below them (their middles behind the spokes): widest in the middle, narrowing to round tips,
+    // as the real ones. Drawn first: the plate is in front of them.
+    constexpr float kBladeMid = 0.765F;    // the blade's middle line, of the rim's radius (its inside is at 0.87)
+    constexpr float kBladeHalf = 0.065F;   // half its width at the middle, at the tips
+    constexpr float kBladeTip = 0.035F;
+    constexpr float kBladeFrom = 42.0F;    // degrees from the top, clockwise on the right
+    constexpr float kBladeTo = 124.0F;
+    constexpr int kBladeSteps = 28;
+    const auto halfAt = [&](const float u) { return kBladeTip + (kBladeHalf - kBladeTip) * std::sin(kPi * u); };
+    const auto onBlade = [&](const float side, const float deg, const float radius) {
+        const float a = deg * kPi / 180.0F;
+        return ShapePoint{cx + side * std::sin(a) * radius * R, cy - std::cos(a) * radius * R};
+    };
+    for (const auto& [target, side] : {std::pair{kTmxLPaddle, -1.0F}, std::pair{kTmxRPaddle, 1.0F}}) {
+        const Colour colour = controlColour(target, pressed, style::kShadowEdge);
+        points_.clear();
+        for (int i = 0; i <= kBladeSteps; ++i) {   // the outer edge, from the top tip down
+            const float u = static_cast<float>(i) / kBladeSteps;
+            points_.push_back(onBlade(side, kBladeFrom + (kBladeTo - kBladeFrom) * u, kBladeMid + halfAt(u)));
+        }
+        for (int i = kBladeSteps; i >= 0; --i) {   // the inner edge, back up
+            const float u = static_cast<float>(i) / kBladeSteps;
+            points_.push_back(onBlade(side, kBladeFrom + (kBladeTo - kBladeFrom) * u, kBladeMid - halfAt(u)));
+        }
+        window_.fillPolygon(points_, colour);
+        for (const float deg : {kBladeFrom, kBladeTo}) {   // the round tips
+            const ShapePoint tip = onBlade(side, deg, kBladeMid);
+            window_.fillEllipse(tip.x, tip.y, kBladeTip * R, kBladeTip * R, colour);
+        }
+    }
+
+    // The plate, under the rim all round; the pods on it, a shade darker.
+    wheelShape(tmxPlate(), cx, cy, R, style::kSteel);
+    const auto pod = [&](const float x0, const float y0, const float x1, const float y1) {
+        const ShapePoint a = at(x0, y0);
+        const ShapePoint b = at(x1, y1);
+        roundedRect(std::min(a.x, b.x), a.y, std::fabs(b.x - a.x), b.y - a.y, 0.08F * F, style::kShadowConsole);
+    };
+    pod(-0.60F, -0.38F, -0.24F, -0.14F);   // Y X
+    pod(0.24F, -0.38F, 0.60F, -0.14F);     // A B
+    pod(-0.55F, 0.11F, -0.19F, 0.345F);     // the lower left pair, LB printed under it
+    pod(0.19F, 0.11F, 0.55F, 0.345F);       // the lower right pair, RB
+
+    // The hub: the glossy black cap with Thrustmaster's mark in a bright edge, six bolts round it.
+    window_.fillEllipse(cx, cy, 0.15F * F + 1, 0.15F * F + 1, style::kShadowKey);
+    window_.fillEllipse(cx, cy, 0.15F * F, 0.15F * F, style::kShadowBlack);
+    for (int i = 0; i < 6; ++i) {
+        const float a = (static_cast<float>(i) * 60.0F - 90.0F) * kPi / 180.0F;
+        window_.fillEllipse(cx + std::cos(a) * 0.205F * F, cy + std::sin(a) * 0.205F * F, 3, 3, style::kShadowDeep);
+    }
+    textCentred(cx, cy - 4, "TM", style::kShadowKey);
+
+    drawRim(state, cx, cy, R);
+
+    // A round button with the game's number on it; `idle` its colour at rest, `ink` the number's.
+    const auto button = [&](const ShapePoint p, const std::size_t target, const float r, const Colour idle,
+                            const Colour ink) {
+        const bool down = bit(pressed, target);
+        const Colour colour = controlColour(target, pressed, idle);
+        window_.fillEllipse(p.x, p.y, r + 1, r + 1, style::kShadowEdge);
+        window_.fillEllipse(p.x, p.y, r, r, colour);
+        const std::string n = number(target);
+        window_.text(p.x - static_cast<float>(n.size()) * 4.0F, p.y - 4.0F, n,
+                     down ? style::kDark : (driven(target) ? ink : style::kFaint));
+    };
+    // Labels in a row outside the rim, each in its own state's colour: right-aligned on the left, from rightX on the
+    // right.
+    const auto row = [&](const float y, const std::initializer_list<std::size_t> targets, const bool left) {
+        std::string all;
+        for (const std::size_t t : targets) all += (all.empty() ? "" : " ") + cut(label(t), 5);
+        float x = left ? leftX - static_cast<float>(all.size()) * ui::kCharWidth : rightX;
+        for (const std::size_t t : targets) {
+            const std::string name = cut(label(t), 5);
+            window_.text(x, y, name, labelColour(t, pressed));
+            x += static_cast<float>(name.size() + 1) * ui::kCharWidth;
+        }
+    };
+    const auto beside = [&](const float y, const std::size_t target, const bool left) {
+        const std::string name = cut(label(target), 12);
+        if (left) {
+            textLeftOf(leftX, y, name, labelColour(target, pressed));
+        } else {
+            window_.text(rightX, y, name, labelColour(target, pressed));
+        }
+    };
+
+    // The paddles' numbers on their upper parts (above the side spokes), their labels level with them.
+    for (const auto& [target, side] : {std::pair{kTmxLPaddle, -1.0F}, std::pair{kTmxRPaddle, 1.0F}}) {
+        const ShapePoint p = onBlade(side, 54.0F, kBladeMid);
+        numberOn(p.x, p.y, target, bit(pressed, target));
+        beside(p.y - 4, target, side < 0);
+    }
+
+    // Y X and A B: the colours of their caps, their letters printed over them, as on the real wheel.
+    constexpr float kFaceR = 0.065F;
+    struct Face {
+        std::size_t target;
+        float x;
+        Colour cap;
+    };
+    const std::array<Face, 4> faces = {{{kTmxY, -0.50F, style::kLetterY},
+                                        {kTmxX, -0.34F, style::kLetterX},
+                                        {kTmxA, 0.34F, style::kLetterA},
+                                        {kTmxB, 0.50F, style::kLetterB}}};
+    constexpr float kFaceY = -0.22F;
+    for (const Face& face : faces) {
+        const ShapePoint p = at(face.x, kFaceY);
+        button(p, face.target, kFaceR * F, face.cap, style::kDark);
+        textCentred(p.x, at(0, -0.355F).y - 4, printed(face.target), style::kDim);
+    }
+    row(at(0, kFaceY).y - 4, {kTmxY, kTmxX}, true);
+    row(at(0, kFaceY).y - 4, {kTmxA, kTmxB}, false);
+
+    // The D-pad: a cross in a round black pad; "D-pad" beside it (its directions are the hat's, named in the list).
+    const ShapePoint d = at(-0.30F, -0.01F);
+    window_.fillEllipse(d.x, d.y, 0.095F * F + 1, 0.095F * F + 1, style::kShadowEdge);
+    window_.fillEllipse(d.x, d.y, 0.095F * F, 0.095F * F, style::kShadowBlack);
+    dpad(d.x, d.y, 0.055F * F, 0.028F * F, hat, style::kShadowControl);
+    textLeftOf(leftX, d.y - 4, "D-pad", hat >= 0 && hat < 8 ? style::kActive : style::kDim);
+
+    // The lower pods' pairs, outer and inner; "LB" and "RB" printed under them.
+    constexpr float kPairY = 0.20F;
+    const std::array<std::pair<std::size_t, float>, 4> pairs = {{{kTmxLeftOuter, -0.45F},
+                                                                 {kTmxLeftInner, -0.29F},
+                                                                 {kTmxRightInner, 0.29F},
+                                                                 {kTmxRightOuter, 0.45F}}};
+    for (const auto& [target, x] : pairs) button(at(x, kPairY), target, kFaceR * F, style::kShadowControl, style::kText);
+    textCentred(at(-0.37F, 0).x, at(0, 0.305F).y - 4, "LB", style::kDim);
+    textCentred(at(0.37F, 0).x, at(0, 0.305F).y - 4, "RB", style::kDim);
+    row(at(0, kPairY).y - 4, {kTmxLeftOuter, kTmxLeftInner}, true);
+    row(at(0, kPairY).y - 4, {kTmxRightInner, kTmxRightOuter}, false);
+
+    // View and Menu, small, at the top of the bottom spoke; their labels outside the rim, below the pods'.
+    constexpr float kSmallR = 0.055F;
+    const ShapePoint view = at(-0.075F, 0.40F);
+    const ShapePoint menu = at(0.075F, 0.40F);
+    button(view, kTmxView, kSmallR * F, style::kShadowBlack, style::kText);
+    button(menu, kTmxMenu, kSmallR * F, style::kShadowBlack, style::kText);
+    beside(view.y - 4, kTmxView, true);
+    beside(menu.y - 4, kTmxMenu, false);
+
+    // The base's Xbox button, where it shows through the wheel (between the bottom spoke and the rim, lower right).
+    const ShapePoint xboxButton = at(0.51F, 0.60F);
+    button(xboxButton, kTmxXbox, kFaceR * F, style::kShadowKey, style::kDark);
+    beside(xboxButton.y - 4, kTmxXbox, false);
 }
 
 // The RGT's sequential shifter on its base, the base's bottom level with the pedals': the knob leans to the side the

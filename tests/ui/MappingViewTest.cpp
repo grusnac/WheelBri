@@ -278,7 +278,7 @@ TEST_F(LiveView, ShadowViewIsTheG25sFirstView) {
     ASSERT_TRUE(clickOn(*view, "Shadow"));
     EXPECT_TRUE(view->showingShadow());
 
-    for (const char* target : {"g25", "g27", "g920", "g923", "tm_rgt"}) {
+    for (const char* target : {"g25", "g27", "g920", "g923", "tm_rgt", "tm_tmx"}) {
         EXPECT_TRUE(ShadowView::hasPicture(*makeProfile(target))) << target;
     }
 }
@@ -343,6 +343,30 @@ TEST_F(LiveView, ShadowViewHasEveryRgtButton) {
     EXPECT_TRUE(hasIn(window_, "Left lever", style::kFaint));
     EXPECT_TRUE(hasIn(window_, "Right lever", style::kFaint));
     EXPECT_EQ(onPicture("?"), 0);
+}
+
+// The TMX's picture: the game's number on every one of its 13 buttons, Y X A B printed over theirs, LB and RB under
+// the lower pods; the rig's labels beside the mapped ones, the TMX's own names beside the rest.
+TEST_F(LiveView, ShadowViewHasEveryTmxButton) {
+    profile_ = makeProfile("tm_tmx");
+    auto view = makeView(8, 40, mozaRimMapping("tm_tmx", {{0, 12}, {1, 13}, {2, 3}, {4, 1}, {8, 0}, {9, 2}}));
+    view->showShadow(true);
+    draw(*view);
+    ASSERT_TRUE(view->showingShadow());
+    const auto onPicture = [&](const std::string& value) {
+        int n = 0;
+        for (const auto& t : window_.last.texts) n += t.value == value && t.y > 60 ? 1 : 0;
+        return n;
+    };
+    for (std::size_t b = 0; b < kTmxButtons; ++b) {
+        const std::string number = std::to_string(gameButtonNumber(*profile_, ButtonOrder::Driver, b));
+        EXPECT_GE(onPicture(number), 1) << "button " << b << " (" << number << ")\n" << window_.dump();
+    }
+    for (const char* print : {"LB", "RB", "TM"}) EXPECT_GE(onPicture(print), 1) << print << "\n" << window_.dump();
+    for (const char* label : {"View", "Menu", "Xbox", "LSB", "RSB"}) {
+        EXPECT_TRUE(hasIn(window_, label, style::kFaint)) << label << "\n" << window_.dump();
+    }
+    EXPECT_TRUE(hasIn(window_, "D-pad", style::kDim));
 }
 
 // The RGT's levers: with the pedal set at Levers each tab lights from the bottom by its travel and is labelled by what
@@ -494,7 +518,7 @@ TEST_F(LiveView, ShadowViewShowsTheG920sOwnPrint) {
     for (const char* letter : {"A", "B", "X", "Y"}) EXPECT_GE(onPicture(letter), 2) << letter;   // on it and beside
     EXPECT_TRUE(hasIn(window_, "Y", style::kLetterY)) << window_.dump();   // black buttons, letters in Xbox's colours
     EXPECT_TRUE(hasIn(window_, "LSB", style::kDark));                      // dark print on the light keycap
-    for (const char* number : {"7", "8", "9", "10", "11"}) {   // Menu, View, RSB, LSB, Xbox: no numbers on them
+    for (const char* number : {"7", "8", "9", "10", "11"}) {   // Menu, View, RSB, LSB: no numbers on them; no 11
         EXPECT_EQ(onPicture(number), 0) << number << "\n" << window_.dump();
     }
     for (const char* gear : {"1", "2", "3", "4", "5", "6", "R"}) {
@@ -505,7 +529,7 @@ TEST_F(LiveView, ShadowViewShowsTheG920sOwnPrint) {
     for (const char* label : {"Cam", "R", "Radio", "Start", "L paddle", "R paddle"}) {
         EXPECT_TRUE(hasIn(window_, label, style::kText)) << label << "\n" << window_.dump();
     }
-    EXPECT_TRUE(hasIn(window_, "Xbox", style::kText)) << window_.dump();   // rig 37 drives it, unlabelled
+    EXPECT_FALSE(window_.has("Xbox")) << window_.dump();   // no Xbox button, though rig 37 still maps to it
     EXPECT_FALSE(window_.has("Beside a control", true)) << window_.dump();   // no legend under the picture
     EXPECT_FALSE(window_.has("Faint: nothing drives", true));
 
