@@ -18,7 +18,7 @@
 # From a terminal (Desktop Mode), without a game: starts, waits for Enter or Ctrl+C, stops.
 #   ./wheelbri.sh            (the service with its --ui window)
 #
-# Options: --virtual / --shim, --target g25|g27|g920|g923|tm_rgt (the game's wheel; default: the app's Mapping tab Target,
+# Options: --virtual / --shim, --target g25|g27|g920|g923|tm_rgt|tm_tmx (the game's wheel; default: the app's Mapping tab Target,
 #          else the G920), --keep-shim (leave the shim in the game's folder afterwards, for testing),
 #          --game-folder DIR (where --shim puts it; default: the folder of the .exe in %command%, else the Steam
 #          game's install folder),
@@ -107,7 +107,8 @@ case "$target" in
     g27) wheel=G27; wheel_id=0x046D/0xC29B ;;
     g923) wheel=G923; wheel_id=0x046D/0xC26E ;;
     tm_rgt) wheel=RGT; wheel_id=0x044F/0xB653 ;;
-    *) echo "wheelbri.sh: --target $target: expected g25, g27, g920, g923 or tm_rgt" >&2; exit 2 ;;
+    tm_tmx) wheel=TMX; wheel_id=0x044F/0xB67F ;;
+    *) echo "wheelbri.sh: --target $target: expected g25, g27, g920, g923, tm_rgt or tm_tmx" >&2; exit 2 ;;
 esac
 # --order as the config writes it ([buttons] order = driver | native).
 order_asked=$order
