@@ -56,7 +56,7 @@ A new area file gets a row here.
 
 Makes the user's rig (wheel + accessories, Rig tab) look like a wheel games know (the Target) to games, Windows and
 Linux/Proton. Not tied to one wheel maker: Targets today G920 (default), G923, G25, G27 (Logitech), RGT
-(Thrustmaster); more Thrustmaster ones planned. The user cannot add targets. User-facing text and trademark notes stay
+and TMX (Thrustmaster). The user cannot add targets. User-facing text and trademark notes stay
 maker-neutral ("any wheel maker", "trademarks of their owners").
 
 - Verified (Windows 11, Moza R3): all four targets in Mode Virtual in ACC and DiRT Rally 2.0; G920 in NFS 2015, Payback,
@@ -67,7 +67,7 @@ maker-neutral ("any wheel maker", "trademarks of their owners").
   `README.md` Status is the source: change it there first, then here.
 - Not verified: DiRT Rally 2.0 and NFS Heat, Unbound, Payback on Linux; other games on Windows 7; Windows 8, 8.1
   and 10; button orders on real Logitech wheels; the RGT in Mode Shim, with its levers, in other games than GRID, on
-  Linux, and with Thrustmaster's driver installed (rgt-tm).
+  Linux, and with Thrustmaster's driver installed (rgt-tm); the TMX in any game.
 - Mode Shim is for older DirectInput games only; ACC, DiRT Rally 2.0 and games using Logitech's SDK DLL don't take it.
 
 Data flow: `rig --DirectInput/evdev--> wheelbri-service --UDP 127.0.0.1--> consumer`. Consumer: `dinput8.dll` shim in

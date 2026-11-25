@@ -18,15 +18,16 @@ can do on one page: [capabilities.md](capabilities.md). Per-game notes: [games.m
 Two choices decide how WheelBri works:
 
 - **Target**: the wheel games see. **G920** (default) and **G923** for modern games; **G25** and **G27** for
-  older ones, or games whose presets know only those; **RGT** (Thrustmaster, not yet tested in a game) for games with
-  a preset for it. Which to pick, and each one's buttons: [targets.md](targets.md)
-  ([G920](target-g920.md), [G923](target-g923.md), [G25](target-g25.md), [G27](target-g27.md), [RGT](target-rgt.md)).
+  older ones, or games whose presets know only those; **RGT** and **TMX** (Thrustmaster, not yet tested in a game)
+  for games with a preset for them. Which to pick, and each one's buttons: [targets.md](targets.md)
+  ([G920](target-g920.md), [G923](target-g923.md), [G25](target-g25.md), [G27](target-g27.md), [RGT](target-rgt.md),
+  [TMX](target-tmx.md)).
 - **Mode**: **Virtual** creates the Target as a virtual wheel every game sees and hides your rig while WheelBri runs;
   use it unless a game needs otherwise. **Shim** puts a `dinput8.dll` next to one game, for older DirectInput games.
   On a Windows too old for Virtual's driver there is no Virtual button: Shim is locked, and its hover text says why.
 - **The gear** after the Mode buttons (Mode Virtual): which force feedback driver plays the virtual wheel's effects.
   Amber: the Target maker's own driver (G HUB's for the G920 and G923; G HUB's older-wheel one for the G25 and G27, in
-  the Logitech order; Thrustmaster's for the RGT, in 64-bit games only). Grey: Windows' driver. Its hover text says
+  the Logitech order; Thrustmaster's for the RGT, in 64-bit games only, and for the TMX). Grey: Windows' driver. Its hover text says
   which, and for the G923 whether G HUB's TrueForce files are there.
 
 The tabs are along the bottom: Rig, Mapping, Live, Games, Logs (keys R, M, S, G, L; **B** puts Mapping and Live side by
@@ -124,6 +125,15 @@ car twitches as the wheel crosses the centre. Best set per game (Games tab).
   running, on again at each Start.
 - With Thrustmaster's own driver installed, the gear after the Mode buttons is amber: it drives the virtual RGT's force
   feedback, in 64-bit games only ([target-rgt.md](target-rgt.md#force-feedback)).
+
+**TMX only** (both take effect at the next Start):
+
+- **PEDAL MODE**: as the real wheel's MODE button (held 2 seconds; its light red when normal, green when swapped).
+  **Normal** (default); **Swapped**: the game gets the clutch as the throttle and the throttle as the clutch.
+  Thrustmaster says to keep it normal with the T3PA pedals.
+- **Centring spring**: as the G25's above.
+- With Thrustmaster's own driver installed, the gear after the Mode buttons is amber: its force feedback driver drives
+  the virtual TMX, not yet tested with a game ([target-tmx.md](target-tmx.md#force-feedback)).
 
 The Target's buttons show **the numbers the game uses**: from 1 in Logitech order (as `joy.cpl` and games count), from
 0 in Native. To see which one the game gets, use the [Shadow view](#shadow-view) on the Live tab while running. Each

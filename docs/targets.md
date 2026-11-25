@@ -10,6 +10,7 @@ mapping of its own (`my-<target>.ini`). One page per Target:
 | **G25** | [target-g25.md](target-g25.md) | games of 2006-2010 whose presets know only the G25 (Race Driver: GRID) | 046D:C299 | 19 |
 | **G27** | [target-g27.md](target-g27.md) | games of 2009-2015 that know the G27 but not the G920 | 046D:C29B | 23 |
 | **RGT** | [target-rgt.md](target-rgt.md) | games with a preset for Thrustmaster's RGT Force Feedback Pro; not yet tested in a game | 044F:B653 | 10 |
+| **TMX** | [target-tmx.md](target-tmx.md) | games with a preset for Thrustmaster's TMX (DiRT Rally 2.0, GRID 2019); not yet tested in a game | 044F:B67F | 12 |
 
 The four Logitech Targets work in Mode Virtual in Assetto Corsa Competizione and DiRT Rally 2.0 ([games.md](games.md)).
 No button order has been checked against a real wheel.
@@ -20,7 +21,7 @@ No button order has been checked against a real wheel.
    **G923**.
 2. The game is older than the G920 (2015) and lists the G27: **G27**; lists only the G25: **G25**.
 3. The game has a preset for the Thrustmaster RGT Force Feedback Pro and none for those: **RGT** (not yet tested in
-   a game).
+   a game); for the Thrustmaster TMX: **TMX** (not yet tested in a game).
 4. Not sure: start with G920, then try the newest Logitech wheel the game's controller list names.
 
 ## What they share
@@ -34,9 +35,11 @@ No button order has been checked against a real wheel.
   | G920, G923 | X | Y | Rz | Slider | — |
   | G25, G27 | X | Y | Rz | Slider 1 | combined pedals |
   | RGT | X | Rz | Y | Slider 0 | — |
+  | TMX | X | Rz | Y | Slider 0 | — |
 
   The RGT's are its default (5 axes, Clutch); its AXES and PEDAL SET change them
-  ([target-rgt.md](target-rgt.md#axes)), and Combined pedals do not apply to it.
+  ([target-rgt.md](target-rgt.md#axes)), and Combined pedals do not apply to it. The TMX's PEDAL MODE Swapped trades
+  its throttle and clutch, as the real wheel's MODE button ([target-tmx.md](target-tmx.md#axes)).
 
   With **Combined pedals** on (Mapping tab, or a game's own), as Logitech's "Report Combined Pedals": the Throttle axis
   carries throttle and brake (middle at rest), the Brake axis rests in the middle, the clutch is unchanged.
@@ -56,11 +59,12 @@ No button order has been checked against a real wheel.
   | G25, G27, Order Native | Windows' HID PID driver | Windows' HID PID driver |
 
   The RGT: Windows' HID PID driver; with Thrustmaster's driver installed, not supported yet
-  ([target-rgt.md](target-rgt.md#force-feedback)).
+  ([target-rgt.md](target-rgt.md#force-feedback)). The TMX: Windows' HID PID driver; with Thrustmaster's driver
+  installed, that one, not yet tested ([target-tmx.md](target-tmx.md#force-feedback)).
 
-  Linux: the kernel's HID PID driver, for every Target (the RGT not yet tested there).
+  Linux: the kernel's HID PID driver, for every Target (the RGT and TMX not yet tested there).
 
 ## Changing a Target's layout
 
-Only in code: `g25Spec()`, `g27Spec()`, `g920Spec()`, `g923Spec()`, `rgtSpec()` in `core/src/DeviceProfile.cpp` and the matching
+Only in code: `g25Spec()`, `g27Spec()`, `g920Spec()`, `g923Spec()`, `rgtSpec()`, `tmxSpec()` in `core/src/DeviceProfile.cpp` and the matching
 `config/*.ini`. Users cannot add Targets.

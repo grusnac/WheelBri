@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- A new Target, the Thrustmaster **TMX** (the TMX PRO: the TMX with the T3PA's three pedals): 900 degrees, its
+  buttons as games' TMX presets name them, PEDAL MODE (Normal / Swapped, as the real wheel's MODE button), centring
+  spring, its picture in the Shadow view. Mode Virtual (Windows, Linux) and Shim. With Thrustmaster's own force
+  feedback driver installed, WheelBri leaves it in place and Start says so in the log. Not yet tested in a game.
+- Mapping tab: every Target's buttons grouped by where they sit on the wheel (Paddles, Wheel, Diamond, Shifter...);
+  groups with nothing mapped are left out, named on one line with **Unhide**.
+- The G920's, G923's and TMX's Xbox button is left out (it only powers an Xbox on).
+
 ## 1.0.5 (2026-11-24)
 
 - A new Target, the Thrustmaster **RGT**: its two levers and axis modes (3 or 5 axes), the pedal set (Clutch or

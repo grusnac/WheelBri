@@ -1,7 +1,7 @@
 # WheelBri
 
 WheelBri presents your rig (a wheel and its pedals, shifter or button box) to PC games as a racing wheel they know,
-today a Logitech **G25**, **G27**, **G920** or **G923** or a Thrustmaster **RGT**, so games that don't know your wheel
+today a Logitech **G25**, **G27**, **G920** or **G923** or a Thrustmaster **RGT** or **TMX**, so games that don't know your wheel
 accept it, with force feedback. It is not tied to one wheel maker. Windows and Linux
 (Proton, Steam Deck). Built and tested with a **Moza R3**; other wheels should work but are untried.
 
@@ -12,7 +12,7 @@ accept it, with force feedback. It is not tied to one wheel maker. Windows and L
 | [Install](docs/install.md) | setup wizard, uninstaller, scripted install, Windows 7 to 10, Linux |
 | [User guide](docs/user-guide.md) | set up the rig, map it, play, force feedback, troubleshoot |
 | [Capabilities](docs/capabilities.md) | everything WheelBri can do, on one page |
-| [Targets](docs/targets.md) | which wheel to pick: [G920](docs/target-g920.md), [G923](docs/target-g923.md), [G25](docs/target-g25.md), [G27](docs/target-g27.md), [RGT](docs/target-rgt.md) |
+| [Targets](docs/targets.md) | which wheel to pick: [G920](docs/target-g920.md), [G923](docs/target-g923.md), [G25](docs/target-g25.md), [G27](docs/target-g27.md), [RGT](docs/target-rgt.md), [TMX](docs/target-tmx.md) |
 | [Games](docs/games.md) | what was tested and what each game needs |
 | [Building](docs/building.md) | build, drivers, packaging, code layout |
 | [Changelog](CHANGELOG.md) | what changed in each release |
@@ -46,6 +46,7 @@ Two Modes:
 | Windows 7 SP1, Mode Shim | **works** in NFS Underground, Underground 2, Most Wanted (2005) and Carbon (G25) |
 | Windows 8, 8.1 and 10 (Mode Shim only) | built, **not yet tried** |
 | Target RGT (Thrustmaster), Windows 11 | **works** in Race Driver: GRID, Mode Virtual: a lap driven, force feedback as with the G25 once the Games tab put the G25's friction in GRID's file (GRID's own RGT preset swings a low-friction wheel lock to lock); Mode Shim, its levers and other games **not yet tried** |
+| Target TMX (Thrustmaster), Windows 11 and Linux | built, **not yet tried** in a game (DiRT Rally 2.0 first) |
 | Button orders | from public sources; **not yet checked on real wheels** (the RGT's rim buttons: not known) |
 
 ## What's new in 1.0.5
