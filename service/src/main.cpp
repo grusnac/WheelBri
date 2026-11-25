@@ -1850,6 +1850,21 @@ int runSession(const Options& options, const LoadedConfig& loaded, const bool lo
                         virtualWheel->instancePrefix);
         }
     }
+    // The TMX: Thrustmaster's force feedback driver (tmpid.dll, user mode, registered for 044F:B67F; WheelBri leaves
+    // that entry alone) is loaded for the virtual TMX too and writes HID PID reports to it, as Windows' driver would,
+    // which WheelBri reads. Its kernel part (tmhidusb.sys) never binds the virtual device. Not yet tested with a game:
+    // which driver it is, one line at Start.
+    if (virtualWheel != nullptr && virtualWheel->makerPidDriver && steps != nullptr) {
+        if (wheelbri::service::makerFfbDriverInstalled(*virtualWheel)) {
+            WE_LOG_WARN(log(), "the virtual {}: Thrustmaster's force feedback driver is installed: it drives the "
+                               "virtual {} (its HID PID reports, read by WheelBri as Windows' driver's; not yet tested "
+                               "with a game)",
+                        virtualWheel->instancePrefix, virtualWheel->instancePrefix);
+        } else {
+            WE_LOG_INFO(log(), "the virtual {}: Windows' force feedback driver (Thrustmaster's is not installed)",
+                        virtualWheel->instancePrefix);
+        }
+    }
     const std::string wheelName = virtualWheel != nullptr ? std::string(virtualWheel->instancePrefix) : "G920";
     bool g920 = false;
     if (steps != nullptr) {
