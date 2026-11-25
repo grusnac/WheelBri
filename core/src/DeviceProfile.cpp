@@ -238,15 +238,13 @@ DeviceProfileSpec g920Spec() {
         "A",      "B",      "X",      "Y",      "R Paddle", "L Paddle", "Menu", "View", "RSB", "LSB",
         "",       "",       "Gear 1", "Gear 2", "Gear 3",   "Gear 4",   "Gear 5", "Gear 6", "Gear R",
     };
-    // By where they sit on the rim (Logitech's guide's callouts; TechSpot and Techaeris reviews): the left spoke has
-    // the D-pad (the hat), View and LSB under it; the right spoke A, B, X, Y, Menu and RSB under them; the paddles
-    // behind.
+    // As the G25's and G27's: the paddles; the rim's other buttons (View, Menu, LSB, RSB) as WHEEL; A, B, X, Y as
+    // DIAMOND, by place. The D-pad is a hat.
     using Place = ButtonGroup::Place;
     spec.buttonGroups = {
         {"PADDLES", {5, 4}, Place::Left},                // L Paddle, R Paddle
-        {"LEFT SPOKE", {7, 9}, Place::Left},             // View, LSB
-        {"FACE", {0, 1, 2, 3}, Place::Right},            // A, B, X, Y
-        {"RIGHT SPOKE", {6, 8}, Place::Right},           // Menu, RSB
+        {"WHEEL", {7, 6, 9, 8}, Place::Left},            // View, Menu, LSB, RSB: left and right, top to bottom
+        {"DIAMOND", {3, 2, 1, 0}, Place::Right},         // Y, X, B, A: the diamond top, left, right, bottom
         {"SHIFTER", {12, 13, 14, 15, 16, 17, 18}, Place::Below},
     };
     spec.coreButtons = {0, 1, 2, 3, 5, 4};   // A, B, X, Y, L Paddle, R Paddle
@@ -335,10 +333,9 @@ DeviceProfileSpec g923Spec() {
     // callouts; which side each is on: not confirmed).
     spec.buttonGroups = {
         {"PADDLES", {5, 4}, Place::Left},                // L Paddle, R Paddle
-        {"LEFT SPOKE", {7, 9}, Place::Left},             // View, LSB
+        {"WHEEL", {7, 6, 9, 8}, Place::Left},            // View, Menu, LSB, RSB: left and right, top to bottom
         {"ROCKER", {19, 20}, Place::Left},               // Plus, Minus
-        {"FACE", {0, 1, 2, 3}, Place::Right},            // A, B, X, Y
-        {"RIGHT SPOKE", {6, 8}, Place::Right},           // Menu, RSB
+        {"DIAMOND", {3, 2, 1, 0}, Place::Right},         // Y, X, B, A: the diamond top, left, right, bottom
         {"DIAL", {22, 21, 23}, Place::Right},            // Dial Left, Dial Right, Dial Enter
         {"SHIFTER", {12, 13, 14, 15, 16, 17, 18}, Place::Below},
     };
@@ -362,13 +359,13 @@ DeviceProfileSpec rgtSpec() {
                         "Button 8", "Shifter +", "Shifter -", "Button 11", "Button 12", "Force"};
     spec.forceButton = true;   // the last: WheelBri's own, never reported (kRgtForceButton)
     using Place = ButtonGroup::Place;
-    // The rim has four buttons on its right and three on its bottom spoke, the Force button among them (a 2009 review,
-    // lanoc.org, and the user). Which of Button 3-8 is where: not known (no document gives it); placed as the Shadow
-    // picture has them.
+    // The rim has four buttons on its right, a diamond (DIAMOND), and three on its bottom spoke, the Force button
+    // among them (WHEEL) (a 2009 review, lanoc.org, and the user). Which of Button 3-8 is where: not known (no document
+    // gives it); placed as the Shadow picture has them.
     spec.buttonGroups = {
         {"PADDLES", {0, 1}, Place::Left},                          // DOWN, UP
-        {"RIM RIGHT", {2, 3, 4, 5}, Place::Right},                 // Button 3-6
-        {"RIM BOTTOM", {6, 7, kRgtForceButton}, Place::Below},     // Button 7, 8, Force (centring spring off / on)
+        {"WHEEL", {6, 7, kRgtForceButton}, Place::Left},           // Button 7, 8, Force (centring spring off / on)
+        {"DIAMOND", {2, 3, 4, 5}, Place::Right},                   // Button 3-6
         {"SHIFTER", {8, 9, 10, 11}, Place::Below},                 // Shifter +, -; Button 11, 12 (not reported)
     };
     // An Xbox-style rim's A, B, X, Y where Race Driver: GRID's RGT preset has Select (6), Back (5), Boost (4) and
@@ -397,10 +394,8 @@ DeviceProfileSpec tmxSpec() {
     using Place = ButtonGroup::Place;
     spec.buttonGroups = {
         {"PADDLES", {0, 1}, Place::Left},                // L Paddle, R Paddle
-        {"BUMPERS", {3, 11}, Place::Left},               // LB, RB
-        {"FACE", {9, 2, 8, 4}, Place::Right},            // Y, X, B, A: the diamond top, left, right, bottom
-        {"VIEW MENU", {6, 7}, Place::Below},
-        {"STICK CLICKS", {5, 10}, Place::Below},         // LSB, RSB
+        {"WHEEL", {3, 11, 6, 7, 5, 10}, Place::Left},    // LB, RB, View, Menu, LSB, RSB: left and right
+        {"DIAMOND", {9, 2, 8, 4}, Place::Right},         // Y, X, B, A: the diamond top, left, right, bottom
     };
     spec.coreButtons = {4, 8, 2, 9, 0, 1};   // A, B, X, Y, L Paddle, R Paddle
     return spec;

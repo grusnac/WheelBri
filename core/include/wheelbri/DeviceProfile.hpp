@@ -96,7 +96,7 @@ enum class ButtonOrder : std::uint8_t { Driver, Native };
 [[nodiscard]] std::string_view toString(ButtonOrder order);           // "driver", "native"
 [[nodiscard]] std::optional<ButtonOrder> parseButtonOrder(std::string_view text);
 
-// A group of a target's buttons as the Mapping tab shows them ("FACE": A, B, X, Y), in a column of its own (Left,
+// A group of a target's buttons as the Mapping tab shows them ("DIAMOND": Y, X, B, A), in a column of its own (Left,
 // Right: groups stack down their column) or Below both columns (two buttons a row: the shifter's gears).
 struct ButtonGroup {
     enum class Place { Left, Right, Below };
