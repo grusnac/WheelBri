@@ -87,6 +87,8 @@ The TMX from the front: the curved paddles, Y X and A B on the upper pods in the
 them), the D-pad, the lower pods with LB and RB printed under them, View and Menu on the bottom spoke, the game's
 number on each button, the three pedals. The Xbox button is left out.
 
+![The Shadow view with Target TMX, running](images/live-shadow-tmx.png)
+
 ## Known
 
 - Not yet tested in a game. DiRT Rally 2.0 is the reference game, GRID (2019) the second check.
