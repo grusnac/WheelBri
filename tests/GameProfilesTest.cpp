@@ -69,11 +69,11 @@ TEST(GameProfiles, GridGivesTheRgtTheG25sFrictionAndTakesItBack) {
     ASSERT_EQ(friction.lines.size(), 1U);
     EXPECT_EQ(shownFileValueLine(friction.lines[0]),
               "FFBDevice[name=RGT Force Feedback Pro] baseFriction -25.0 -> 0.0");
-    ASSERT_EQ(gameFilesFor(*grid, "tm_rgt").size(), 2U);
+    ASSERT_EQ(gameFilesFor(*grid, "tm_rgt").size(), 1U);   // its friction; its replay set comes with preset 5
     EXPECT_EQ(gameFilesFor(*grid, "TM_RGT").front(), &friction);   // the target's own set first
     ASSERT_EQ(gameFilesFor(*grid, "g25").size(), 1U);
     EXPECT_EQ(gameFilesFor(*grid, "g25").front(), &grid->gameFiles[0]);
-    EXPECT_EQ(gameFilesFor(*grid, "g920").size(), 1U);
+    EXPECT_TRUE(gameFilesFor(*grid, "g920").empty());   // every set is for one wheel's file
 
     // GRID's file as it ships (its lines for the G25 and the RGT, as in the game's folder).
     const std::string file =
@@ -100,7 +100,7 @@ TEST(GameProfiles, GridPutsItsReplayControlsOnTheG25AndTakesThemOut) {
     EXPECT_EQ(grid->target, "g25");   // its replay set's lines are the G25 preset's
     ASSERT_EQ(grid->gameFiles.size(), 2U);
     const FileValueMap& replay = grid->gameFiles.front();
-    EXPECT_EQ(replay.target, "");   // shown with every target, as always
+    EXPECT_EQ(replay.target, "g25");   // the G25's preset file: only with Target G25
     EXPECT_EQ(replay.file, "ActionMap/actionMapPreset1.xml");
     ASSERT_EQ(replay.lines.size(), 12U);
     for (const FileValueLine& line : replay.lines) {

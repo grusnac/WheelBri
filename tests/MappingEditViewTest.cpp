@@ -1638,11 +1638,13 @@ TEST_F(EditView, TheGameFileSubTab) {
     EXPECT_TRUE(window_.hasPart("not found here: Locate it"));
 }
 
-// The Game file sub-tab's GAME FILE section (GRID's [game_files]): no folder known, no file, none of the lines in
-// (Add to file), all in (Remove from file), some in (Add the rest), a file not as expected; never while it runs.
+// The Game file sub-tab's GAME FILE section (GRID's [game_files], the G25's set): no folder known, no file, none of the
+// lines in (Add to file), all in (Remove from file), some in (Add the rest), a file not as expected; never while it runs.
 TEST_F(EditView, TheGameFileValueMap) {
     useRig(testRig());
     open(true);
+    ASSERT_TRUE(click("G25"));   // the set edits the G25's preset: shown with Target G25 only
+    frame();
     games();
     view_->selectGame("grid");
     frame();
@@ -2816,9 +2818,8 @@ TEST_F(EditView, TheRotationReminderIsOneLine) {
     EXPECT_TRUE(window_.hasPart("passes the wheel through 1:1"));
 }
 
-// GRID's RGT friction set ([game_files.rgt_friction]): shown with Target RGT only, above the replay set (a set for the
-// target first: the long replay set would push it out of the window); Add to file changes the RGT's baseFriction
-// alone, Remove from file puts GRID's -25 back.
+// GRID's RGT friction set ([game_files.rgt_friction]): shown with Target RGT only, and the G25's replay set not (it
+// edits the G25's preset); Add to file changes the RGT's baseFriction alone, Remove from file puts GRID's -25 back.
 TEST_F(EditView, TheGameFileSetForOneTarget) {
     useRig(testRig());
     open(true);
@@ -2830,7 +2831,7 @@ TEST_F(EditView, TheGameFileSetForOneTarget) {
     frame();
     ASSERT_TRUE(click("Game file"));
     frame();
-    EXPECT_TRUE(window_.hasPart("ActionMap/actionMapPreset1.xml: Replay controls"));   // for every target
+    EXPECT_FALSE(window_.hasPart("ActionMap/actionMapPreset1.xml: Replay controls"));   // the G25's preset
     EXPECT_TRUE(window_.hasPart("forcefeedback/devicesetup.xml: The RGT's friction"));
     EXPECT_TRUE(window_.hasPart("baseFriction -25.0 -> 0.0"));
 
@@ -2846,7 +2847,7 @@ TEST_F(EditView, TheGameFileSetForOneTarget) {
     nowMs_ += 2000;
     games();
     EXPECT_TRUE(window_.hasPart("not in the file"));
-    ASSERT_TRUE(click("Add to file"));   // the friction set's: it comes first
+    ASSERT_TRUE(click("Add to file"));   // the friction set's
     frame();
     EXPECT_TRUE(window_.has("Added 1 line to forcefeedback/devicesetup.xml."));
     std::string changed = original;
@@ -2859,7 +2860,7 @@ TEST_F(EditView, TheGameFileSetForOneTarget) {
     frame();
     EXPECT_EQ(readFileText(file).value_or(""), original);
 
-    // Another target: the RGT's set is not there, the replay set still is.
+    // Target G25: the RGT's set is not there, the G25's replay set is.
     view_->setPage(MappingEditView::Page::Mapping);
     ASSERT_TRUE(click("G25"));
     games();
