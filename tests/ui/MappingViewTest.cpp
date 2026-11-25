@@ -246,6 +246,17 @@ bool hasIn(const ScriptedWindow& window, const std::string& value, const ui::Col
     return false;
 }
 
+// A row of the Shadow view's Pressed now: yours (text colour) and the target's (green) on one line.
+bool hasPressedRow(const ScriptedWindow& window, const std::string& yours, const std::string& theirs) {
+    for (const auto& a : window.last.texts) {
+        if (a.value != yours || !sameColour(a.colour, style::kText)) continue;
+        for (const auto& b : window.last.texts) {
+            if (b.value == theirs && b.y == a.y && b.x > a.x && sameColour(b.colour, style::kActive)) return true;
+        }
+    }
+    return false;
+}
+
 // The G25 starts on its Shadow view (the picture), with the Shadow / List switch in the header; the List view is the
 // rig's axes and buttons as before. Clicks and S switch, and the choice holds for the next session's view. Every
 // target has a picture.
@@ -392,7 +403,7 @@ TEST_F(LiveView, ShadowViewLightsRgtLeversByThePedalSet) {
     EXPECT_TRUE(hasIn(window_, "Clutch pedal", style::kActive)) << window_.dump();
     EXPECT_TRUE(hasIn(window_, "Right lever", style::kFaint));
     EXPECT_TRUE(anyGreen());   // nothing else pressed: the left lever's fill
-    EXPECT_TRUE(window_.has("Clutch pedal -> Left lever 50%")) << window_.dump();   // in Pressed now
+    EXPECT_TRUE(hasPressedRow(window_, "Clutch pedal", "Left lever 50%")) << window_.dump();   // in Pressed now
 
     view->setRgtMode(RgtMode{RgtAxes::Five, RgtPedalSet::Clutch});
     draw(*view, {}, state);
@@ -439,11 +450,11 @@ TEST_F(LiveView, ShadowViewLightsWhatTheGameSees) {
     EXPECT_TRUE(hasIn(window_, "0%", style::kDim));                      // the throttle at rest
     EXPECT_TRUE(window_.has("Wheel +120 deg")) << window_.dump();
     EXPECT_TRUE(window_.has("Steering +120 deg", true));
-    EXPECT_TRUE(window_.has("L paddle     -> 6 L Paddle")) << window_.dump();
-    EXPECT_TRUE(window_.has("A            -> 18 Blk bottom"));
-    EXPECT_TRUE(window_.has("Shifter 4    -> 12 Gear 4"));   // an unlabelled source: its device and number
-    EXPECT_TRUE(window_.has("Right        -> Hat right"));
-    EXPECT_TRUE(window_.has("Brake pedal  -> Brake 85%"));
+    EXPECT_TRUE(hasPressedRow(window_, "L paddle", "6 L Paddle")) << window_.dump();
+    EXPECT_TRUE(hasPressedRow(window_, "A", "18 Blk bottom"));
+    EXPECT_TRUE(hasPressedRow(window_, "Shifter 4", "12 Gear 4"));   // an unlabelled source: its device and number
+    EXPECT_TRUE(hasPressedRow(window_, "Right", "Hat right"));
+    EXPECT_TRUE(hasPressedRow(window_, "Brake pedal", "Brake 85%"));
     bool green = false;
     for (const auto& r : window_.last.rects) green = green || (r.filled && sameColour(r.colour, style::kActive));
     EXPECT_TRUE(green);
@@ -495,7 +506,7 @@ TEST_F(LiveView, ShadowViewHasEveryG27ButtonByTheGamesNumber) {
     report.buttons = 1U << 6;
     draw(*view, {}, {}, report);
     EXPECT_TRUE(hasIn(window_, "7", style::kDark)) << window_.dump();
-    EXPECT_TRUE(window_.has("R            -> 7 R Wheel 1")) << window_.dump();
+    EXPECT_TRUE(hasPressedRow(window_, "R", "7 R Wheel 1")) << window_.dump();
 }
 
 // The G920 has its own picture: on each button what the real one has printed there (A B X Y, LSB / RSB, the gears;
@@ -544,8 +555,8 @@ TEST_F(LiveView, ShadowViewShowsTheG920sOwnPrint) {
     EXPECT_TRUE(hasIn(window_, "3", style::kActive));
     EXPECT_TRUE(hasIn(window_, "D-pad", style::kActive));
     EXPECT_TRUE(hasIn(window_, "Cam", style::kActive));
-    EXPECT_TRUE(window_.has("Cam          -> 10 LSB")) << window_.dump();
-    EXPECT_TRUE(window_.has("A            -> 1 A"));
+    EXPECT_TRUE(hasPressedRow(window_, "Cam", "10 LSB")) << window_.dump();
+    EXPECT_TRUE(hasPressedRow(window_, "A", "1 A"));
 }
 
 // The G923 (Xbox and PC) is the G920's picture with its own: the Plus / Minus rocker (+ and - on it) and the dial
@@ -1175,7 +1186,8 @@ TEST_F(LiveView, ForceFeedbackOnTheLivePage) {
         EXPECT_TRUE(window_.has("FORCE FEEDBACK")) << window_.dump();
         for (const std::string_view kind : kFfbGroupNames) EXPECT_TRUE(window_.has(std::string(kind))) << kind;
         EXPECT_TRUE(window_.has("50% -> 50%")) << window_.dump();
-        EXPECT_TRUE(window_.has("blue: the game asks, green: the wheel gets", true));
+        EXPECT_TRUE(hasIn(window_, "game", style::kHeading)) << window_.dump();   // the legend, in the bars' colours
+        EXPECT_TRUE(hasIn(window_, "wheel", style::kActive));
         const auto* heading = window_.find("FORCE FEEDBACK");
         EXPECT_LT(heading->y + MappingView::kFfbGroupsHeight, window_.height() - 28);   // above the tab bar
         FfbDisplay none;

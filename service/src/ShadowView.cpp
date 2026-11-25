@@ -507,7 +507,10 @@ void ShadowView::draw(const WheelState& state, const TargetReport& report, const
                  style::kDim);
     style::headingBand(window_, listX, Y(54), window_.width() - listX);
     style::heading(window_, listX + 6, Y(54), "PRESSED NOW");
-    window_.text(listX + 102, Y(54), "yours -> " + profile_.identity().shortName, style::kDim);
+    // The legend, each word in its column's colour (as the force feedback's): your control -> the target's.
+    window_.text(listX + 102, Y(54), "yours", style::kText);
+    window_.text(listX + 102 + 6 * ui::kCharWidth, Y(54), "->", style::kDim);
+    window_.text(listX + 102 + 9 * ui::kCharWidth, Y(54), profile_.identity().shortName, style::kActive);
 
     if (picture_ == Picture::RGT) {
         drawRgtWheel(state, report.buttons, report.hat);
@@ -1518,9 +1521,11 @@ void ShadowView::drawList(const WheelState& state, const TargetReport& report, c
             break;
         }
         window_.fill(listX, y, width, 18, style::kPanel);
-        char line[96];
-        std::snprintf(line, sizeof(line), "%-13s-> %s", cut(rows[i].yours, 12).c_str(), rows[i].theirs.c_str());
-        window_.text(listX + 6, y + 5, cut(line, chars), style::kActive);
+        // Yours, then "->" and the target's, in the legend's colours; the target's cut to what fits.
+        window_.text(listX + 6, y + 5, cut(rows[i].yours, 12), style::kText);
+        window_.text(listX + 6 + 13 * ui::kCharWidth, y + 5, "->", style::kDim);
+        window_.text(listX + 6 + 16 * ui::kCharWidth, y + 5, cut(rows[i].theirs, chars > 16 ? chars - 16 : 0),
+                     style::kActive);
         y += 22;
     }
     // What nothing drives: faint on the picture, named here.

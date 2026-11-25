@@ -331,7 +331,12 @@ float MappingView::drawFfbGroups(const FfbDisplay& ffb, const float x, float y, 
     style::headingBand(window_, x, y, width);
     style::heading(window_, x + 6, y, "FORCE FEEDBACK");
     const bool live = ffb.controller != nullptr;
-    text(window_, x + 128, y, live ? "blue: the game asks, green: the wheel gets" : "", kDim);
+    if (live) {   // the legend, each word in its bars' colour: what the game asks (blue) -> what the wheel gets (green)
+        const float cw = ui::kCharWidth;
+        text(window_, x + 128, y, "game", kHeading);
+        text(window_, x + 128 + 5 * cw, y, "->", kDim);
+        text(window_, x + 128 + 8 * cw, y, "wheel", kActive);
+    }
     y += 16;
     if (!live) {
         // No game force feedback in this session: why (game_effects off, the port taken, the wheel has none).
