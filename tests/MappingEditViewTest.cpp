@@ -3002,7 +3002,7 @@ TEST_F(EditView, FoldedAndShownGroups) {
 }
 
 // One Unhide shows every hidden group: a G920 with nothing on its paddles, View, LSB, Menu and RSB hides
-// PADDLES, LEFT SPOKE and RIGHT SPOKE, named on one line; one click on Unhide and none is hidden.
+// PADDLES and WHEEL, named on one line; one click on Unhide and none is hidden.
 TEST_F(EditView, OneUnhideShowsEveryHiddenGroup) {
     useOlderDefault();
     useRig(testRig());
@@ -3015,12 +3015,12 @@ TEST_F(EditView, OneUnhideShowsEveryHiddenGroup) {
     write(userConfigFolder() / "my-g920.ini", text);
     open();
     frame();
-    EXPECT_TRUE(window_.hasPart("Hidden, nothing mapped: PADDLES, LEFT SPOKE, RIGHT SPOKE"));
+    EXPECT_TRUE(window_.hasPart("Hidden, nothing mapped: PADDLES, WHEEL"));
     ASSERT_TRUE(click("Unhide"));
     frame();
     EXPECT_FALSE(window_.hasPart("Hidden, nothing mapped"));
     EXPECT_TRUE(window_.has("PADDLES"));
-    EXPECT_TRUE(window_.has("LEFT SPOKE"));
+    EXPECT_TRUE(window_.has("WHEEL"));
 }
 
 // One control used by three: the tip names the two others; in a picker for a fourth, it says where it is used twice.

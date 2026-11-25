@@ -207,7 +207,7 @@ TEST(ButtonLayout, EveryNamedButtonOnceInGroups) {
     }
 }
 
-TEST(ButtonLayout, G920FaceButtonsOnTheRightAndTheShifterBelow) {
+TEST(ButtonLayout, G920DiamondOnTheRightAndTheShifterBelow) {
     const DeviceProfile profile(g920Spec());
     const ButtonLayout layout = layoutButtons(profile);
     const auto find = [&](const std::size_t b) {
@@ -216,24 +216,24 @@ TEST(ButtonLayout, G920FaceButtonsOnTheRightAndTheShifterBelow) {
         }
         return ButtonCell{-1, 0.0F, false, {}, 0};
     };
-    // A, B, X, Y: the right column, one under the other, under FACE, as on the rim's right spoke.
+    // Y, X, B, A (3, 2, 1, 0): the right column, one under the other, under DIAMOND.
     ASSERT_EQ(layout.cells.front(), (ButtonCell{0, 0.0F, true, "PADDLES", 0}));
-    for (std::size_t b = 0; b < 4; ++b) {
+    for (std::size_t row = 0; row < 4; ++row) {
+        const std::size_t b = 3 - row;
         EXPECT_EQ(find(b).column, 1);
-        EXPECT_FLOAT_EQ(find(b).y, kButtonHeadingH + static_cast<float>(b) * kButtonRowH);
+        EXPECT_FLOAT_EQ(find(b).y, kButtonHeadingH + static_cast<float>(row) * kButtonRowH);
     }
-    EXPECT_EQ(find(9).column, 0);   // LSB with View: the left spoke
-    EXPECT_EQ(find(7).column, 0);
-    EXPECT_EQ(find(8).column, 1);   // RSB with Menu: the right spoke
-    EXPECT_EQ(find(6).column, 1);
+    for (const std::size_t b : {7, 6, 9, 8}) {   // View, Menu, LSB, RSB: WHEEL, the left column
+        EXPECT_EQ(find(b).column, 0) << b;
+    }
     // The gears below both columns, two a row: Gear 1 left, Gear 2 right on one row.
     const ButtonCell gear1 = find(kG920FirstGear);
     const ButtonCell gear2 = find(kG920FirstGear + 1);
     EXPECT_EQ(gear1.column, 0);
     EXPECT_EQ(gear2.column, 1);
     EXPECT_FLOAT_EQ(gear1.y, gear2.y);
-    EXPECT_GT(gear1.y, find(9).y);    // below LSB, the left column's last
-    EXPECT_GT(gear1.y, find(8).y);    // and RSB, the right column's
+    EXPECT_GT(gear1.y, find(8).y);    // below RSB, the left column's last
+    EXPECT_GT(gear1.y, find(0).y);    // and A, the right column's
     EXPECT_FLOAT_EQ(layout.height, find(kG920FirstGear + 6).y + kButtonRowH);
 }
 
