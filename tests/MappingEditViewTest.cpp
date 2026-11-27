@@ -2142,13 +2142,13 @@ TEST_F(EditView, WhileASessionRuns) {
         type(std::string(8, ui::kBackspace) + value + std::string(1, ui::kEnter));
         games();
     };
-    view_->setLocked(true);   // the session runs on WheelBri's default
+    view_->setLocked(true);   // the session runs on WheelBri's default: it follows the own mapping the change makes
     ASSERT_TRUE(clickRight("Steering", 1));
     type(std::string(8, ui::kBackspace) + "360" + std::string(1, ui::kEnter));
     games();
-    EXPECT_EQ(view_->takeToast(), "Saved");
+    EXPECT_EQ(view_->takeToast(), "Saved: in use now");
     again("360");
-    EXPECT_TRUE(window_.hasPart("Running with WheelBri's default mapping"));
+    EXPECT_TRUE(window_.hasPart("Running: changes apply at once"));
 
     // A session on the user's own mapping: changes apply at once.
     view_->setLocked(false);
@@ -2766,8 +2766,8 @@ TEST_F(EditView, TheMappingTabWhileRunning) {
 }
 
 // A session running with WheelBri's default mapping: a change made while it runs goes into the user's own mapping,
-// for the next Start.
-TEST_F(EditView, ChangesWhileRunningTheDefaultWaitForTheNextStart) {
+// which the session follows from then on (runLoop): in use at once, and the next changes too.
+TEST_F(EditView, ChangesWhileRunningTheDefaultAreInUseAtOnce) {
     useRig(testRig());
     open();
     frame();
@@ -2776,9 +2776,54 @@ TEST_F(EditView, ChangesWhileRunningTheDefaultWaitForTheNextStart) {
     ASSERT_TRUE(click("270"));
     frame();
     EXPECT_NE(own().find("target_rotation_deg = 270"), std::string::npos) << own();
-    EXPECT_FALSE(view_->inUseNow());
+    EXPECT_TRUE(view_->inUseNow());
     frame();
-    EXPECT_TRUE(window_.hasPart("running: changes are kept for the next Start")) << status();
+    EXPECT_TRUE(window_.hasPart("running: each change is in use at once")) << status();
+    ASSERT_TRUE(click("540"));
+    frame();
+    EXPECT_NE(own().find("target_rotation_deg = 540"), std::string::npos) << own();
+    EXPECT_TRUE(view_->inUseNow());
+}
+
+// While running, the targets' own switches stay clickable (LiveMapping.hpp): the RGT's AXES and PEDAL SET (Levers
+// without both levers mapped: the running set stays, and the box says so), the pedals, the centring spring. The
+// G25's Button order stays as Start set it.
+TEST_F(EditView, TheTargetsOwnSwitchesWhileRunning) {
+    useRig(testRig());
+    open();
+    picker_->useTarget(ConfigPicker::Target::RGT);
+    frame();
+    view_->setLocked(true);
+    frame();
+    ASSERT_TRUE(click("Levers"));
+    frame();
+    EXPECT_NE(own().find("pedal_set = levers"), std::string::npos) << own();
+    EXPECT_TRUE(window_.hasPart("map both levers: running set stays"));
+    ASSERT_TRUE(click("2 axes"));
+    frame();
+    EXPECT_NE(own().find("axes = 2"), std::string::npos) << own();
+    ASSERT_TRUE(click("Clutch", 1));   // the switch's (the row's label is the first)
+    frame();
+    EXPECT_NE(own().find("pedal_set = clutch"), std::string::npos) << own();
+    EXPECT_TRUE(window_.hasPart("running: each change is in use at once")) << status();
+    view_->setLocked(false);
+
+    picker_->useTarget(ConfigPicker::Target::G25);
+    frame();
+    view_->setLocked(true);
+    frame();
+    ASSERT_TRUE(click("Combined"));
+    frame();
+    EXPECT_NE(own().find("combined = true"), std::string::npos) << own();
+    ASSERT_TRUE(click("75%"));
+    frame();
+    EXPECT_NE(own().find("centring_spring = 75"), std::string::npos) << own();
+    const Window::Text* const native = window_.find("Native");
+    ASSERT_NE(native, nullptr);
+    EXPECT_TRUE(sameColour(native->colour, style::kFaint));   // Button order: fixed while running
+    ASSERT_TRUE(click("Native"));
+    frame();
+    EXPECT_EQ(picker_->buttonOrder(), ButtonOrder::Driver);
 }
 
 // Typing in a game's degrees takes "%", spaces, "/" and the letters of "off" (an older "360/180" reads as 180).

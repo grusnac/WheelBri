@@ -548,7 +548,7 @@ float ConfigPicker::drawOrder(const float labelX, const float buttonsX, const fl
     if (tip) {
         tip(labelX, y, buttonsX - labelX - 4, kRowHeight,
             "Which numbers the game gets the " + target + "'s buttons by. Each order keeps its own mapping. "
-            "Takes effect at the next Start.");
+            "Fixed while running (the game and Logitech's driver read it once): takes effect at the next Start.");
     }
     float x = buttonsX;
     x = segment(x, y, "Logitech", kOrderWidth, order_ == ButtonOrder::Driver, true,

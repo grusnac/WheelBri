@@ -208,8 +208,11 @@ void MappingEditView::save() {
     }
     WE_LOG_INFO(log(), "mapping: saved {}", pathToUtf8(target));
     if (builtIn_) {
-        picker_.refresh();   // Start uses the own file from now on
+        // Start uses the own file from now on; a session that started on the default follows it too (runLoop).
+        const bool followed = inUseNow();
+        picker_.refresh();
         update();
+        if (followed) sessionPath_ = path_;
     } else {
         fileText_ = written.text;
         dropChangedRenumbered(saved_, edit_);
@@ -1364,15 +1367,15 @@ float MappingEditView::drawCombinedPedals(const float left, const float top, con
     tip(left + 4, top - 2, w - 8, 12,
         "Throttle and brake on one axis (the throttle's), in the middle when both are released; the brake's axis rests "
         "in the middle. For old games that read them so (NFS Underground, Most Wanted: their menus scroll by themselves "
-        "otherwise). Off for newer games: pressing both cancels out. A game can have its own (the Games tab).");
+        "otherwise). Off for newer games: pressing both cancels out. A game can have its own (the Games tab). In use "
+        "at once, while running too.");
     const float y = cellSection(left, top, w, "PEDALS");
     window_.text(left + 4, y + 4, "Reported as", kText);
     // Two halves of one switch, as Button order and TrueForce (their edges shared).
     const float x = left + kSliderX;
-    button(x, y, "Separate", [this] { edit_.combinedPedals = false; }, !edit_.combinedPedals, !locked_,
+    button(x, y, "Separate", [this] { edit_.combinedPedals = false; }, !edit_.combinedPedals, true, kSwitchWidth);
+    button(x + kSwitchWidth - 1, y, "Combined", [this] { edit_.combinedPedals = true; }, edit_.combinedPedals, true,
            kSwitchWidth);
-    button(x + kSwitchWidth - 1, y, "Combined", [this] { edit_.combinedPedals = true; }, edit_.combinedPedals,
-           !locked_, kSwitchWidth);
     tip(x, y, kSwitchWidth, 16, "Separate: throttle, brake and clutch each on its own axis. For most games.");
     tip(x + kSwitchWidth - 1, y, kSwitchWidth, 16,
         "Combined: throttle and brake on one axis, for old games that read them so (NFS Underground, Most Wanted).");
@@ -1386,11 +1389,11 @@ bool MappingEditView::leverMissing() const {
 
 float MappingEditView::drawRgtAxes(const float left, const float top, const float w) {
     // Thrustmaster's Control Panel's "Axis selection": 2, 3 or 5 axes. The clutch always means 5 (as the real wheel in
-    // its pedal base's 3 P): 2 and 3 greyed. Takes effect at the next Start.
+    // its pedal base's 3 P): 2 and 3 greyed. In use at once, while running too (LiveMapping.hpp).
     tip(left + 4, top - 2, w - 8, 12,
         "What the RGT's pedal axes report, as Thrustmaster's Control Panel set it: 5 for most games; 3 or 2 for "
-        "games that take fewer axes. With the pedal set Clutch it is always 5, as on the real wheel. Takes effect at "
-        "the next Start.");
+        "games that take fewer axes. With the pedal set Clutch it is always 5, as on the real wheel. In use at once, "
+        "while running too.");
     const float y = cellSection(left, top, w, "AXES");
     window_.text(left + 4, y + 4, "Reported as", kText);
     const bool levers = edit_.rgt.pedalSet == RgtPedalSet::Levers;
@@ -1408,7 +1411,7 @@ float MappingEditView::drawRgtAxes(const float left, const float top, const floa
         {RgtAxes::Five, "5 axes", "5 axes: brake Y, gas Rz, clutch or left lever Slider 0, right lever Slider 1."},
     }};
     for (const Choice& choice : kChoices) {
-        const bool can = !locked_ && (levers || choice.axes == RgtAxes::Five);
+        const bool can = levers || choice.axes == RgtAxes::Five;
         const RgtAxes axes = choice.axes;
         button(x, y, choice.label, [this, axes] { edit_.rgt.axes = axes; }, shown == axes, can, kThirdW);
         tip(x, y, kThirdW, 16, choice.tip);
@@ -1426,23 +1429,23 @@ float MappingEditView::drawRgtAxes(const float left, const float top, const floa
 
 float MappingEditView::drawRgtPedalSet(const float left, const float top, const float w) {
     // The RGT pedal base's switch: 2 L (the two progressive levers) or 3 P (the clutch pedal). With the levers both
-    // must be mapped (the rows above), or Start waits (leversProblem).
+    // must be mapped (the rows above), or Start waits (leversProblem); while running, the running set stays.
     tip(left + 4, top - 2, w - 8, 12,
         "As the RGT's pedal base switch: Clutch (3 P) reports the clutch pedal, Levers (2 L) the two progressive "
-        "levers behind the rim instead. Levers: map Left lever and Right lever above, or Start waits. Takes effect at "
-        "the next Start.");
+        "levers behind the rim instead. Levers: map Left lever and Right lever above, or Start waits (while running, "
+        "the running set stays until both are mapped). In use at once, while running too.");
     const float y = cellSection(left, top, w, "PEDAL SET");
     window_.text(left + 4, y + 4, "Uses", kText);
     const float x = left + kSliderX;
     const bool levers = edit_.rgt.pedalSet == RgtPedalSet::Levers;
-    button(x, y, "Levers", [this] { edit_.rgt.pedalSet = RgtPedalSet::Levers; }, levers, !locked_, kSwitchWidth);
-    button(x + kSwitchWidth - 1, y, "Clutch", [this] { edit_.rgt.pedalSet = RgtPedalSet::Clutch; }, !levers, !locked_,
+    button(x, y, "Levers", [this] { edit_.rgt.pedalSet = RgtPedalSet::Levers; }, levers, true, kSwitchWidth);
+    button(x + kSwitchWidth - 1, y, "Clutch", [this] { edit_.rgt.pedalSet = RgtPedalSet::Clutch; }, !levers, true,
            kSwitchWidth);
     tip(x, y, kSwitchWidth, 16, "Levers (2 L): the two progressive levers, the clutch not reported.");
     tip(x + kSwitchWidth - 1, y, kSwitchWidth, 16, "Clutch (3 P): the clutch pedal, the levers not reported; 5 axes.");
     if (leverMissing()) {
         window_.text(x, y + 20,
-                     fit("map both levers above: Start waits",
+                     fit(locked_ ? "map both levers: running set stays" : "map both levers above: Start waits",
                          static_cast<std::size_t>(std::max(0.0F, w - kSliderX - 8) / ui::kCharWidth)),
                      kCaution);
     }
@@ -1451,16 +1454,16 @@ float MappingEditView::drawRgtPedalSet(const float left, const float top, const 
 
 float MappingEditView::drawTmxPedalMode(const float left, const float top, const float w) {
     // As the real TMX's MODE button (held 2 s; its LED red when normal, green when swapped): throttle and clutch swap
-    // places. Takes effect at the next Start.
+    // places. In use at once, while running too (LiveMapping.hpp).
     tip(left + 4, top - 2, w - 8, 12,
         "As the TMX's MODE button (held 2 seconds on the real wheel: its light red when normal, green when swapped): "
-        "the throttle and clutch swap places. Normal for most games. Takes effect at the next Start.");
+        "the throttle and clutch swap places. Normal for most games. In use at once, while running too.");
     const float y = cellSection(left, top, w, "PEDAL MODE");
     window_.text(left + 4, y + 4, "Throttle", kText);
     const float x = left + kSliderX;
     const bool swapped = edit_.tmxPedalsSwapped;
-    button(x, y, "Normal", [this] { edit_.tmxPedalsSwapped = false; }, !swapped, !locked_, kSwitchWidth);
-    button(x + kSwitchWidth - 1, y, "Swapped", [this] { edit_.tmxPedalsSwapped = true; }, swapped, !locked_,
+    button(x, y, "Normal", [this] { edit_.tmxPedalsSwapped = false; }, !swapped, true, kSwitchWidth);
+    button(x + kSwitchWidth - 1, y, "Swapped", [this] { edit_.tmxPedalsSwapped = true; }, swapped, true,
            kSwitchWidth);
     tip(x, y, kSwitchWidth, 16, "Normal: throttle and clutch as they are (the real wheel's red light).");
     tip(x + kSwitchWidth - 1, y, kSwitchWidth, 16,
@@ -1508,15 +1511,16 @@ float MappingEditView::drawCentringSpring(const float top) {
                       : "As Logitech's software for the " + target + " had it (\"Enable Centering Spring in Force "
                         "Feedback Games\", ") +
             "0 to 100%): a spring around the centre on top of the game's forces, whatever the game sends (Race Driver: "
-            "GRID sends none, so the wheel stays where it was left). 0 = off. Takes effect at the next Start." +
-            (force ? " While running, the Force button (Buttons, FORCE) switches it off and on; on again at each Start."
+            "GRID sends none, so the wheel stays where it was left). 0 = off. In use at once, while running too." +
+            (force ? " While running, the Force button (Buttons, FORCE) switches it off and on (a new strength "
+                     "keeps it as it is); on again at each Start."
                    : ""));
     const float y = section(top, "CENTRING SPRING",
                             "the " + target + "'s own, in every game: pulls the wheel to the centre" +
                                 (force ? "; the Force button switches it" : ""));
     window_.text(4, y + 4, "Strength", kText);
     const bool changed = edit_.centringSpringPercent != saved_.centringSpringPercent;
-    drawSlider(Slider::CentringSpring, kSliderX, y, sliderW(), edit_.centringSpringPercent, changed, !locked_);
+    drawSlider(Slider::CentringSpring, kSliderX, y, sliderW(), edit_.centringSpringPercent, changed, true);
     drawField(kSliderX + sliderW() + 12, y, 64, Field::CentringSpring,
               tuning::formatNumber(edit_.centringSpringPercent), changed);
     window_.text(kSliderX + sliderW() + 80, y + 4, "%", kDim);
@@ -1524,7 +1528,7 @@ float MappingEditView::drawCentringSpring(const float top) {
     for (const float preset : kSpringPresets) {
         const std::string label = preset == 0.0F ? "Off" : percent(preset);
         x += button(x, y, label, [this, preset] { edit_.centringSpringPercent = preset; },
-                    std::fabs(edit_.centringSpringPercent - preset) < 0.5F, !locked_, 40) + 4;
+                    std::fabs(edit_.centringSpringPercent - preset) < 0.5F, true, 40) + 4;
     }
     window_.text(kSliderX, y + 20, "0", kDim);
     window_.text(kSliderX + sliderW() - 24, y + 20, "100", kDim);

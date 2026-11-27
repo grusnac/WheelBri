@@ -92,9 +92,9 @@ public:
     void draw();
     // The hover text, after everything else in the window (the app draws the shim's game row over the tab).
     void drawTooltip();
-    // While a session runs or starts: the Target, the Mode and Default are fixed. The mapping itself stays editable:
-    // each change is saved, and the session uses it at once when it runs this file (inUseNow; LiveMapping.hpp), else
-    // from the next Start. The app's Live tab shows it at work.
+    // While a session runs or starts: the Target, the Mode, Default, Delete, Button order and TrueForce are fixed. The
+    // rest stays editable: each change is saved, and the session uses it at once when it runs this file or started on
+    // WheelBri's default for it (inUseNow; LiveMapping.hpp), else from the next Start. The app's Live tab shows it.
     void setLocked(bool locked);
     // A session runs with the mapping this page edits: what is saved is in use at once.
     [[nodiscard]] bool inUseNow() const;
