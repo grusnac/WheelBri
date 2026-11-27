@@ -29,7 +29,8 @@ ones whose presets still know only the G25. All Targets: [targets.md](targets.md
    the Logitech one with its buttons marked amber (their numbers changed): check them against the game, then
    **Got it**.
 3. **Centring spring** (0-100%, off by default): the G25's own spring to the centre, on top of the game's forces. For
-   games that send no centring (GRID). Applies at the next Start.
+   games that send no centring (GRID). Used at once, while running too. The **Order** stays as Start set it: change
+   it after Stop.
 4. The Rig puts A, B, X, Y on the shifter's black diamond (bottom, right, left, top), the menu buttons of that era.
    Map the red buttons, wheel buttons and gears yourself.
 

@@ -29,9 +29,9 @@ same to games. The clutch is always there, as the T3PA has one.
 3. **Steering rotation**: the game's full lock, at most 900; the same in your wheel's software.
 4. **PEDAL MODE** (Normal by default): as the real wheel's MODE button (held 2 seconds; its light red when normal,
    green when swapped), Swapped trades the throttle and the clutch. Thrustmaster says to keep it normal with the T3PA.
-   Applies at the next Start.
+   Used at once, while running too.
 5. **Centring spring** (0-100%, off by default): a spring to the centre on top of the game's forces, as Thrustmaster's
-   Control Panel's Auto-Center "by the wheel" ("by the game" is 0). Applies at the next Start.
+   Control Panel's Auto-Center "by the wheel" ("by the game" is 0). Used at once, while running too.
 
 ## Axes
 

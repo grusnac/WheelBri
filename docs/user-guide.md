@@ -111,7 +111,7 @@ car twitches as the wheel crosses the centre. Best set per game (Games tab).
   one, as to a G920. On needs Logitech G HUB installed (it need not run); without it On is greyed and says so. Takes
   effect at the next Start. More below, under force feedback, and in [target-g923.md](target-g923.md#trueforce).
 
-**RGT only** (instead of Combined pedals; all take effect at the next Start):
+**RGT only** (instead of Combined pedals; all used at once, while running too):
 
 - **AXES**: what the RGT's pedal axes report, as the real wheel's mode switch. **5** (default): each pedal and lever
   on its own axis. **3**: brake and throttle on their own axes, each with its lever. **2**: throttle and brake on one
@@ -119,14 +119,15 @@ car twitches as the wheel crosses the centre. Best set per game (Games tab).
 - **PEDAL SET**: as the real pedal base's switch. **Clutch** (default): the clutch pedal on Slider 0, the levers not
   reported; always 5 axes, so 2 and 3 are greyed. **Levers**: the two levers instead of the clutch.
 - **Left lever**, **Right lever**: two more axis rows. Map them yourself (the Rig never does). With Levers, Start
-  waits until both are mapped, and their rows show in amber until then. The rows the pedal set does not report are
+  waits until both are mapped, and their rows show in amber until then; picked while running, the running axes and
+  pedal set stay until both are mapped. The rows the pedal set does not report are
   greyed: the clutch's with Levers, the levers' with Clutch.
 - **Centring spring**: as the G25's above. The RGT's **Force** button (Buttons, FORCE) switches it off and on while
   running, on again at each Start.
 - With Thrustmaster's own driver installed, the gear after the Mode buttons is amber: it drives the virtual RGT's force
   feedback, in 64-bit games only ([target-rgt.md](target-rgt.md#force-feedback)).
 
-**TMX only** (both take effect at the next Start):
+**TMX only** (both used at once, while running too):
 
 - **PEDAL MODE**: as the real wheel's MODE button (held 2 seconds; its light red when normal, green when swapped).
   **Normal** (default); **Swapped**: the game gets the clutch as the throttle and the throttle as the clutch.
@@ -144,7 +145,10 @@ Target's buttons: [targets.md](targets.md).
 ## Change the mapping while you play
 
 The Mapping tab stays the editor while WheelBri runs. Every change is saved as you make it, and the running session
-uses it at once: no Stop and Start. Target, Mode and Order stay as Start set them, and Default waits for Stop.
+uses it at once: no Stop and Start. That is every button and its extra controls, the axes, Steering rotation,
+Combined pedals, Anti-dead zone, Centring spring, the RGT's AXES and PEDAL SET and the TMX's PEDAL MODE. Target,
+Mode, Order and TrueForce stay as Start set them (each means another device or button numbering for the game), and
+Default waits for Stop. What you change stays saved for the next Start.
 
 - **Live** (**S**), next to Mapping, shows the session at work: the [Shadow view](#shadow-view) or List, and the
   game's [force feedback](#force-feedback). It is greyed until Start. Change something on Mapping, then look at Live.
@@ -160,9 +164,9 @@ uses it at once: no Stop and Start. Target, Mode and Order stay as Start set the
   (whether a running game reads it again is up to the game); a game file's rotation changes at its next **Save to
   file**.
 
-Waits for the next Start (the log says so): a source on an accessory the session did not open, Centring spring, and
-anything edited by hand outside the Mapping tab (target, ports, `[ffb]`). Running with WheelBri's default mapping, your
-first change makes your own mapping, used from the next Start.
+Waits for the next Start (the log says so): a source on an accessory the session did not open, and anything edited by
+hand outside the Mapping tab (target, ports, `[buttons] order`, `[ffb]` but its centring spring). Running with
+WheelBri's default mapping, your first change makes your own mapping, and the session uses it from then on.
 
 ## Play
 

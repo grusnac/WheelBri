@@ -9,6 +9,9 @@
 - Mapping tab: every Target's buttons grouped by where they sit on the wheel (Paddles, Wheel, Diamond, Shifter...);
   groups with nothing mapped are left out, named on one line with **Unhide**.
 - The G920's, G923's and TMX's Xbox button is left out (it only powers an Xbox on).
+- Changes while running, for every Target: a session started on WheelBri's default mapping uses your own mapping from
+  your first change; Combined pedals, Centring spring, the RGT's AXES and PEDAL SET and the TMX's PEDAL MODE are used
+  at once (Order and TrueForce still at the next Start).
 
 ## 1.0.5 (2026-11-24)
 
