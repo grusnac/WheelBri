@@ -178,7 +178,8 @@ public:
         buttonOrder_ = order;
         if (shadow_) shadow_->setButtonOrder(order);
     }
-    // The RGT's axis mode and pedal set at Start (SessionInfo::rgtMode), for the Shadow view's levers.
+    // The RGT's axis mode and pedal set (SessionInfo::rgtMode at Start, then UiFrame::rgtMode), for the Shadow view's
+    // levers.
     void setRgtMode(const std::optional<RgtMode> mode) {
         if (shadow_) shadow_->setRgtMode(mode);
     }

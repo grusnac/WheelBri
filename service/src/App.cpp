@@ -103,6 +103,7 @@ void followMapping(MappingView& view, std::uint64_t& shownVersion, const UiFrame
         view.setMapping(*frame.mapping);
     }
     view.setButtonOrder(frame.buttonOrder);
+    view.setRgtMode(frame.rgtMode);   // the Shadow view's levers follow a mode changed while running
 }
 
 void draw(const FfbDisplay& ffb, MappingView& view, const UiFrame& frame) {
@@ -1080,6 +1081,8 @@ private:
         state_ = State::Starting;
         startedAt_ = platform::nowNs();
         const std::string config = picker_->selected();
+        // On WheelBri's default: the Mapping tab's first change makes the user's own file; the session follows it.
+        const std::string follow = picker_->builtIn() ? pathToUtf8(picker_->ownPath()) : std::string();
         const bool virtualDevice = picker_->virtualDevice();
         const ButtonOrder order = picker_->buttonOrder();
         const bool trueForce = picker_->trueForceAtStart();
@@ -1100,11 +1103,11 @@ private:
         wayFollower_.reset();
         pendingWayNotice_.reset();
         idleTab_ = IdleTab::Logs;  // the logs while the session comes up (it writes them); Live once it runs
-        session_ = std::thread([this, config, virtualDevice, order, trueForce] {
+        session_ = std::thread([this, config, follow, virtualDevice, order, trueForce] {
             platform::nameThisThread("wheelbri session");
             int result = 1;
             try {
-                result = settings_.runSession(host_, config, virtualDevice, order, trueForce);
+                result = settings_.runSession(host_, config, follow, virtualDevice, order, trueForce);
             } catch (const std::exception& e) {
                 WE_LOG_CRITICAL(log(), "the service stopped on an error: {}", e.what());
             } catch (...) {

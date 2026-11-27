@@ -50,13 +50,14 @@ TEST(LiveMapping, OtherAccessoriesWaitForTheNextStart) {
     EXPECT_NE(change.waiting[0].find("accessories"), std::string::npos);
 }
 
-TEST(LiveMapping, ButtonOrderIsUsedAtOnce) {
+// The G25's and G27's order: the game and Logitech's driver read it once, so it waits.
+TEST(LiveMapping, ButtonOrderWaitsForTheNextStart) {
     EmulatorConfig next = running();
     next.buttonOrder = ButtonOrder::Native;
     const LiveMappingChange change = liveMappingChange(running(), next);
-    ASSERT_TRUE(change.buttonOrder.has_value());
-    EXPECT_EQ(*change.buttonOrder, ButtonOrder::Native);
     EXPECT_FALSE(change.mapper.has_value());
+    ASSERT_EQ(change.waiting.size(), 1U);
+    EXPECT_EQ(change.waiting[0], "[buttons] order");
 }
 
 TEST(LiveMapping, StartOnlyValuesWaitAndAreNamed) {
@@ -85,10 +86,8 @@ TEST(LiveMapping, AppliedChangeIsTheNewBaseline) {
     EmulatorConfig now = running();
     EmulatorConfig next = running();
     next.mapper.steering.targetRotationDeg = 270.0F;
-    next.buttonOrder = ButtonOrder::Native;
     applyLiveMappingChange(now, liveMappingChange(now, next));
     EXPECT_EQ(now.mapper, next.mapper);
-    EXPECT_EQ(now.buttonOrder, ButtonOrder::Native);
     EXPECT_FALSE(liveMappingChange(now, next).any());
 }
 
@@ -116,6 +115,94 @@ TEST(LiveMapping, TheAntiDeadZoneIsUsedAtOnce) {
     applyLiveMappingChange(now, change);
     EXPECT_EQ(now.antiDeadZonePercent, 10.0F);
     EXPECT_FALSE(liveMappingChange(now, next).any());
+}
+
+EmulatorConfig runningRgt() {
+    EmulatorConfig config = running();
+    config.targetProfile = "tm_rgt";
+    config.rgt = RgtMode{RgtAxes::Five, RgtPedalSet::Clutch};
+    return config;
+}
+
+TEST(LiveMapping, TheRgtsAxesAndPedalSetAreUsedAtOnce) {
+    EmulatorConfig now = runningRgt();
+    EmulatorConfig next = runningRgt();
+    next.rgt = RgtMode{RgtAxes::Two, RgtPedalSet::Levers};
+    next.mapper.leftLever.sourceAxis = 4;
+    next.mapper.rightLever.sourceAxis = 5;
+    const LiveMappingChange change = liveMappingChange(now, next);
+    ASSERT_TRUE(change.rgtMode.has_value());
+    EXPECT_EQ(*change.rgtMode, next.rgt);
+    EXPECT_TRUE(change.mapper.has_value());   // the levers' mapping with it
+    EXPECT_TRUE(change.waiting.empty());
+    applyLiveMappingChange(now, change);
+    EXPECT_EQ(now.rgt, next.rgt);
+    EXPECT_FALSE(liveMappingChange(now, next).any());
+}
+
+// As Start's leversProblem: Levers with a lever not mapped is not used; the running mode stays and it is said as
+// waiting (until both are mapped or Clutch is picked again).
+TEST(LiveMapping, TheRgtsLeversWithoutBothLeversMappedWaitAndTheRunningModeStays) {
+    EmulatorConfig now = runningRgt();
+    EmulatorConfig next = runningRgt();
+    next.rgt = RgtMode{RgtAxes::Five, RgtPedalSet::Levers};
+    next.mapper.leftLever.sourceAxis = 4;   // the right lever not mapped
+    const LiveMappingChange change = liveMappingChange(now, next);
+    EXPECT_FALSE(change.rgtMode.has_value());
+    ASSERT_EQ(change.waiting.size(), 1U);
+    EXPECT_NE(change.waiting[0].find("[tm_rgt] pedal set Levers"), std::string::npos);
+    EXPECT_NE(change.waiting[0].find("RIGHT LEVER NOT MAPPED"), std::string::npos);
+    EXPECT_TRUE(change.mapper.has_value());   // the rest of the mapping is still used
+    applyLiveMappingChange(now, change);
+    EXPECT_EQ(now.rgt, runningRgt().rgt);
+    // Said again only as the same line (the session says a repeated list once).
+    EXPECT_EQ(liveMappingChange(now, next).waiting, change.waiting);
+    // Both mapped now: used.
+    next.mapper.rightLever.sourceAxis = 5;
+    const LiveMappingChange mapped = liveMappingChange(now, next);
+    ASSERT_TRUE(mapped.rgtMode.has_value());
+    EXPECT_TRUE(mapped.waiting.empty());
+}
+
+// Another target's switches mean nothing to the running one: neither used nor said.
+TEST(LiveMapping, TheRgtModeIsOnlyTheRgts) {
+    EmulatorConfig next = running();
+    next.rgt = RgtMode{RgtAxes::Three, RgtPedalSet::Levers};
+    next.tmxPedalsSwapped = true;
+    EXPECT_FALSE(liveMappingChange(running(), next).any());
+}
+
+TEST(LiveMapping, TheTmxsPedalModeIsUsedAtOnce) {
+    EmulatorConfig now = running();
+    now.targetProfile = "tm_tmx";
+    EmulatorConfig next = now;
+    next.tmxPedalsSwapped = true;
+    const LiveMappingChange change = liveMappingChange(now, next);
+    EXPECT_EQ(change.pedalsSwapped, true);
+    EXPECT_TRUE(change.waiting.empty());
+    applyLiveMappingChange(now, change);
+    EXPECT_TRUE(now.tmxPedalsSwapped);
+    EXPECT_FALSE(liveMappingChange(now, next).any());
+}
+
+TEST(LiveMapping, TheCentringSpringIsUsedAtOnceForATargetThatHasOne) {
+    EmulatorConfig now = running();
+    now.targetProfile = "g25";
+    EmulatorConfig next = now;
+    next.centringSpringPercent = 40.0F;
+    const LiveMappingChange change = liveMappingChange(now, next);
+    EXPECT_EQ(change.centringSpringPercent, 40.0F);
+    EXPECT_TRUE(change.waiting.empty());
+    applyLiveMappingChange(now, change);
+    EXPECT_EQ(now.centringSpringPercent, 40.0F);
+    EXPECT_FALSE(liveMappingChange(now, next).any());
+}
+
+// The G920's software had none: nothing to use (and nothing waits).
+TEST(LiveMapping, NoCentringSpringForATargetWithoutOne) {
+    EmulatorConfig next = running();
+    next.centringSpringPercent = 40.0F;
+    EXPECT_FALSE(liveMappingChange(running(), next).any());
 }
 
 }  // namespace

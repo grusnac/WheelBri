@@ -18,6 +18,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -180,6 +181,18 @@ public:
         // runLoop: FfbController::setCentringSpring at Start, the Force button switching it).
         bool rgt = false;
         float centringSpringPercent = 0.0F;
+        // The window side's live changes (main.cpp's WindowSide::followConfig), each at its time: what it sets on the
+        // pipeline and LoopShared from its own thread, here played when the loop's wait or sleep reaches that time.
+        struct LiveChange {
+            std::uint64_t atNs = 0;
+            std::function<void(Pipeline&, service::LoopShared&)> apply;
+        };
+        std::vector<LiveChange> liveChanges;
+    };
+    // A published state: when, and what the game got.
+    struct Published {
+        std::uint64_t atNs = 0;
+        TargetReport report;
     };
 
     PushLoopRig(VirtualClock& clock, EmulatedPushDevice& wheel, const Options& options);
@@ -217,6 +230,10 @@ public:
     [[nodiscard]] const service::UiFrame& frame() const { return shared_.frame; }
     // What the game's force feedback did on the wheel (with a game's socket added).
     [[nodiscard]] const RecordingFfbSink& ffbSink() const { return sink_; }
+    // Every state the loop published, in order.
+    [[nodiscard]] const std::vector<Published>& published() const { return published_; }
+    // The last state published at or before `atNs` (nullptr: none yet).
+    [[nodiscard]] const Published* publishedAt(std::uint64_t atNs) const;
     // When the loop sent the app's log level to the state's reader.
     [[nodiscard]] const std::vector<std::uint64_t>& logLevelTimes() const { return logLevelTimes_; }
 
@@ -238,6 +255,9 @@ private:
     std::vector<std::uint64_t> passTimes_;
     std::array<std::uint64_t, static_cast<std::size_t>(WakeReason::kCount)> wokenBy_{};
     std::vector<std::uint64_t> logLevelTimes_;
+    std::vector<Published> published_;
+    Pipeline* pipeline_ = nullptr;   // during run()
+    std::size_t liveChangesDone_ = 0;
     std::optional<std::uint64_t> lostAtNs_;
     int result_ = 0;
     std::uint64_t endedAtNs_ = 0;

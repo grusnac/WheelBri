@@ -36,12 +36,16 @@ inline constexpr int kWheelLost = 3;
 
 // What the loop's thread shares with the window's, and nothing else: the window's copy of the state (handed over
 // under `frameMutex`, never waited for by the loop) and the flags that end each side. The pipeline is shared too,
-// through its own thread-safe setters (setMapper, setGameMapper, setPedalRoute, setButtonOrder).
+// through its own thread-safe setters (setMapper, setGameMapper, setPedalRoute, setButtonOrder, setRgtMode, ...).
 struct LoopShared {
+    static constexpr float kNoSpringAsked = -1.0F;
     std::mutex frameMutex;
     UiFrame frame;
     std::atomic<bool> stop{false};   // the window side ended (closed, or failed): the loop ends
     std::atomic<bool> done{false};   // the loop ended: the window side ends
+    // The centring spring's strength as the Mapping tab changed it while running (LiveMapping.hpp), kNoSpringAsked
+    // when there is nothing new: the loop owns the force feedback and takes it at its next pass.
+    std::atomic<float> centringSpringAsked{kNoSpringAsked};
 };
 
 // What the loop asks of the system. The service's: the monotonic clock, platform::WaitSet, the stop signals and the
@@ -75,6 +79,8 @@ public:
     [[nodiscard]] virtual const FfbController& controller() const = 0;
     // The target's centring spring, 0..100 percent (FfbController::setCentringSpring): the Force button switches it.
     virtual void setCentringSpring(float /*percent*/) {}
+    // The wheel's position now (WheelState::steering), before every pump(): the centring spring follows it.
+    virtual void setSteering(float /*position*/) {}
     // Every 10 s, and at the end: lines for the log.
     virtual void logStatsIfChanged() {}
     virtual void logUsage() {}

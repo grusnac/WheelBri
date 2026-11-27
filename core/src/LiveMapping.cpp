@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "wheelbri/LiveMapping.hpp"
 
+#include "wheelbri/StartNeeds.hpp"
+
 #include <cmath>
 
 namespace wheelbri {
@@ -16,29 +18,50 @@ LiveMappingChange liveMappingChange(const EmulatorConfig& running, const Emulato
                 std::fabs(next.mapper.steering.targetRotationDeg - running.mapper.steering.targetRotationDeg) >= 0.5F;
         }
     }
-    if (next.buttonOrder != running.buttonOrder) change.buttonOrder = next.buttonOrder;
     if (next.combinedPedals != running.combinedPedals) change.combinedPedals = next.combinedPedals;
     if (next.antiDeadZonePercent != running.antiDeadZonePercent) change.antiDeadZonePercent = next.antiDeadZonePercent;
+
+    // The target's own switches: only for the target that runs (another target waits, below).
+    if (next.targetProfile == running.targetProfile) {
+        if (std::fabs(next.centringSpringPercent - running.centringSpringPercent) >= 0.5F) {
+            const auto profile = makeProfile(running.targetProfile);
+            if (profile != nullptr && profile->identity().centringSpring) {
+                change.centringSpringPercent = next.centringSpringPercent;
+            }
+        }
+        if (running.targetProfile == "tm_rgt" && next.rgt != running.rgt) {
+            if (const std::string levers = leversProblem(next); levers.empty()) {
+                change.rgtMode = next.rgt;
+            } else {
+                change.waiting.emplace_back("[tm_rgt] pedal set Levers (the running axes and pedal set stay): " +
+                                            levers);
+            }
+        }
+        if (running.targetProfile == "tm_tmx" && next.tmxPedalsSwapped != running.tmxPedalsSwapped) {
+            change.pedalsSwapped = next.tmxPedalsSwapped;
+        }
+    }
 
     const auto waits = [&change](const bool differs, const char* what) {
         if (differs) change.waiting.emplace_back(what);
     };
     waits(next.targetProfile != running.targetProfile, "the target");
+    waits(next.buttonOrder != running.buttonOrder, "[buttons] order");
     waits(next.sourceDeviceMatch != running.sourceDeviceMatch, "the wheel ([emulator] source_device)");
     waits(next.statePort != running.statePort || next.ffbPort != running.ffbPort, "the ports");
     waits(next.stateRateHz != running.stateRateHz, "[emulator] state_rate_hz");
     waits(next.trueForce != running.trueForce, "[emulator] trueforce");
-    waits(next.gameFfb != running.gameFfb || next.ffbInvert != running.ffbInvert || next.ffb != running.ffb ||
-              std::fabs(next.centringSpringPercent - running.centringSpringPercent) >= 0.5F,
-          "[ffb]");
+    waits(next.gameFfb != running.gameFfb || next.ffbInvert != running.ffbInvert || next.ffb != running.ffb, "[ffb]");
     return change;
 }
 
 void applyLiveMappingChange(EmulatorConfig& running, const LiveMappingChange& change) {
     if (change.mapper) running.mapper = *change.mapper;
-    if (change.buttonOrder) running.buttonOrder = *change.buttonOrder;
     if (change.combinedPedals) running.combinedPedals = *change.combinedPedals;
     if (change.antiDeadZonePercent) running.antiDeadZonePercent = *change.antiDeadZonePercent;
+    if (change.centringSpringPercent) running.centringSpringPercent = *change.centringSpringPercent;
+    if (change.rgtMode) running.rgt = *change.rgtMode;
+    if (change.pedalsSwapped) running.tmxPedalsSwapped = *change.pedalsSwapped;
 }
 
 }  // namespace wheelbri

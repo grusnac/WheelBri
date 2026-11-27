@@ -40,8 +40,8 @@ public:
     ShadowView(ui::UiWindow& window, const IDeviceProfile& profile, const MapperConfig& mapper);
 
     void setButtonOrder(const ButtonOrder order) { order_ = order; }
-    // The RGT's axis mode and pedal set at Start ([tm_rgt]; SessionInfo::rgtMode): with the clutch its levers are not
-    // reported, so their tabs go faint. nullopt: every other target.
+    // The RGT's axis mode and pedal set ([tm_rgt]; SessionInfo::rgtMode, then UiFrame::rgtMode): with the clutch its
+    // levers are not reported, so their tabs go faint. nullopt: every other target.
     void setRgtMode(const std::optional<RgtMode> mode) { rgtMode_ = mode; }
     // Whether the target's centring spring plays (the RGT's Force button switches it): its Force cap says so.
     // nullopt: not known (no session, or no force feedback).

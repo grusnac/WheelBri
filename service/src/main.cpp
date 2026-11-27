@@ -106,6 +106,11 @@ const Logger& log() {
 
 struct Options {
     std::string configPath;
+    // The app, started on WheelBri's default mapping: the user's own mapping file for the target, which the Mapping
+    // tab makes at the first change; the session follows it from then on (runLoop). Empty otherwise.
+    std::string followPath;
+    // The app's Start: its Order and TrueForce choices win over the file, at Start and when the session reads it again.
+    bool appStart = false;
     bool list = false;
     bool print = false;
     bool ui = false;
@@ -701,6 +706,7 @@ public:
 
     [[nodiscard]] const wheelbri::FfbController& controller() const override { return *controller_; }
     void setCentringSpring(const float percent) override { controller_->setCentringSpring(percent); }
+    void setSteering(const float position) override { controller_->setSteering(position); }
     // The socket the game's packets arrive on (the loop waits for it).
     [[nodiscard]] std::intptr_t socket() const { return listener_->nativeSocket(); }
 
@@ -868,7 +874,8 @@ private:
 
 // The config file read again while the session runs, prepared as Start prepares it (loadForRun, the wheel's labels):
 // nullopt when it cannot be used (the problems are in `problems`).
-using ReloadConfig = std::function<std::optional<wheelbri::EmulatorConfig>(std::vector<std::string>& problems)>;
+using ReloadConfig = std::function<std::optional<wheelbri::EmulatorConfig>(const std::string& path,
+                                                                           std::vector<std::string>& problems)>;
 
 using wheelbri::service::LoopShared;
 
@@ -908,12 +915,13 @@ private:
 class WindowSide {
 public:
     WindowSide(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const std::string& configPath,
-               wheelbri::Pipeline& pipeline, TeePublisher& statePublisher,
+               const std::string& followPath, wheelbri::Pipeline& pipeline, TeePublisher& statePublisher,
                wheelbri::service::Housekeeping& housekeeping, wheelbri::service::UiHost* const host,
                const bool routePedals, LoopShared& shared)
         : config_(config),
           reload_(reload),
           configPath_(configPath),
+          followPath_(followPath),
           pipeline_(pipeline),
           statePublisher_(statePublisher),
           housekeeping_(housekeeping),
@@ -955,7 +963,8 @@ private:
 
     wheelbri::EmulatorConfig& config_;
     const ReloadConfig& reload_;
-    const std::string& configPath_;
+    std::string configPath_;   // the file the session follows: Start's, then the user's own (followPath_)
+    std::string followPath_;   // the user's own mapping to follow once it is there (Options::followPath)
     wheelbri::Pipeline& pipeline_;
     TeePublisher& statePublisher_;
     wheelbri::service::Housekeeping& housekeeping_;
@@ -1034,13 +1043,21 @@ void WindowSide::followRotation() {
 // at once what a running session can (the per-game values, GameWatch::setValues; the mapping, LiveMapping.hpp).
 // Everything else waits for the next Start, and the log says so.
 void WindowSide::followConfig() {
-    if (configPath_.empty()) return;
     std::error_code ec;
+    // Started on WheelBri's default mapping: the Mapping tab's first change makes the user's own file, and the session
+    // follows that one from then on (read now), so the change is in use at once.
+    if (!followPath_.empty() && std::filesystem::exists(wheelbri::pathFromUtf8(followPath_), ec)) {
+        WE_LOG_INFO(log(), "mapping: your own mapping {} is there: the session follows it now (it started on {})",
+                    followPath_, configPath_);
+        configPath_ = std::exchange(followPath_, std::string());
+        configWritten_ = {};
+    }
+    if (configPath_.empty()) return;
     const auto written = std::filesystem::last_write_time(wheelbri::pathFromUtf8(configPath_), ec);
     if (ec || written == configWritten_) return;
     configWritten_ = written;
     std::vector<std::string> problems;
-    const auto next = reload_(problems);
+    const auto next = reload_(configPath_, problems);
     if (!next) {
         sayWaiting(std::move(problems), true);
         return;
@@ -1061,9 +1078,21 @@ void WindowSide::followConfig() {
         WE_LOG_INFO(log(), "mapping: changed in {}: in use now", configPath_);
         gameChecked_ = false;   // a game's own mapping is made again over this one
     }
-    if (change.buttonOrder) {
-        pipeline_.setButtonOrder(*change.buttonOrder);
-        WE_LOG_INFO(log(), "buttons: the {} order now", wheelbri::toString(*change.buttonOrder));
+    if (change.rgtMode) {
+        pipeline_.setRgtMode(*change.rgtMode);
+        WE_LOG_INFO(log(), "pedals: the RGT's {} axes with the {} now ([tm_rgt])",
+                    static_cast<int>(change.rgtMode->effectiveAxes()),
+                    change.rgtMode->pedalSet == wheelbri::RgtPedalSet::Clutch ? "clutch" : "levers");
+    }
+    if (change.pedalsSwapped) {
+        pipeline_.setPedalsSwapped(*change.pedalsSwapped);
+        WE_LOG_INFO(log(), "pedals: the TMX's throttle and clutch {} now ([tm_tmx] pedals)",
+                    *change.pedalsSwapped ? "swapped" : "as they are");
+    }
+    if (change.centringSpringPercent) {
+        // The loop's thread owns the force feedback: it takes the new strength at its next pass.
+        shared_.centringSpringAsked.store(*change.centringSpringPercent, std::memory_order_relaxed);
+        WE_LOG_INFO(log(), "centring spring: {:.0f}% now ([ffb] centring_spring)", *change.centringSpringPercent);
     }
     wheelbri::applyLiveMappingChange(config_, change);
     if (change.combinedPedals) followCombinedPedals();
@@ -1153,6 +1182,7 @@ UiFrame WindowSide::frame() const {
     frame->mapping = shownMapping_;
     frame->mappingVersion = mappingVersion_;
     frame->buttonOrder = config_.buttonOrder;
+    frame->rgtMode = pipeline_.rgtMode();
     if (const auto& advice = gameWatch_.wayAdvice()) {
         frame->gameWayTitle = advice->title;
         frame->gameWayText = advice->text;
@@ -1199,7 +1229,7 @@ void WindowSide::run() {
 // `config` is the session's: changes to the mapping made while it runs are taken into it (LiveMapping.hpp), so a run
 // after the wheel came back starts with them.
 int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const std::string& configPath,
-            const std::string& configText,
+            const std::string& followPath, const std::string& configText,
             const std::filesystem::path& logFolder, const bool logToFile, wheelbri::service::Wheel& source,
             const Accessories& accessories, const bool print, wheelbri::service::UiHost* const host,
             const DeviceSummary& devices, std::optional<UiFrame>& lastFrame, const bool routePedals) {
@@ -1299,8 +1329,8 @@ int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const 
     // going full screen, dragging it) then only freezes the window, never the wheel or its force feedback. They share
     // only LoopShared (and the pipeline's and TeePublisher's thread-safe setters).
     LoopShared shared;
-    WindowSide windowSide(config, reload, configPath, pipeline, statePublisher, housekeeping, host, routePedals,
-                          shared);
+    WindowSide windowSide(config, reload, configPath, followPath, pipeline, statePublisher, housekeeping, host,
+                          routePedals, shared);
     // The loop sleeps until the wheel, an accessory or the game's force feedback has something new
     // (platform::WaitSet), and wakes by itself only for what must run on time (core EventLoopControl, WakePlanner).
     // Whatever cannot notify it (a device DirectInput only polls, a socket the wait cannot take) still gets read at
@@ -1941,11 +1971,17 @@ int runSession(const Options& options, const LoadedConfig& loaded, const bool lo
     }
 #endif
     // The config read again while the session runs (runLoop): as Start read it, with the wheel's own labels.
-    const ReloadConfig reload = [&options, &source](std::vector<std::string>& problems)
+    // The app's Order and TrueForce choices win over the file at Start (they pick the file, the device): kept so.
+    const wheelbri::ButtonOrder startOrder = loaded.config.buttonOrder;
+    const bool startTrueForce = loaded.config.trueForce;
+    const ReloadConfig reload = [&options, &source, startOrder, startTrueForce](
+                                    const std::string& path, std::vector<std::string>& problems)
         -> std::optional<wheelbri::EmulatorConfig> {
-        LoadedConfig next = loadForRun(options);
+        Options now = options;
+        now.configPath = path;
+        LoadedConfig next = loadForRun(now);
         if (next.fileMissing) {
-            problems.push_back("cannot open config file '" + options.configPath + "'");
+            problems.push_back("cannot open config file '" + path + "'");
             return std::nullopt;
         }
         if (!next.problems.empty()) {
@@ -1953,6 +1989,10 @@ int runSession(const Options& options, const LoadedConfig& loaded, const bool lo
             return std::nullopt;
         }
         if (source != nullptr) applySavedDeviceLabels(source->info(), next.config.mapper);
+        if (options.appStart) {
+            next.config.buttonOrder = startOrder;
+            next.config.trueForce = startTrueForce;
+        }
         return std::move(next.config);
     };
     int result = 0;
@@ -1960,8 +2000,8 @@ int runSession(const Options& options, const LoadedConfig& loaded, const bool lo
     int quickLosses = 0;   // lost again soon after it came back: wait longer before the next try
     while (!gStop) {
         const std::uint64_t sessionStartMs = platform::nowMs();
-        result = runLoop(config, reload, options.configPath, loaded.text, logFolder, logFileOk, *source, accessories,
-                         options.print, host, devices, lastFrame,
+        result = runLoop(config, reload, options.configPath, options.followPath, loaded.text, logFolder, logFileOk,
+                         *source, accessories, options.print, host, devices, lastFrame,
                          /*routePedals=*/options.virtualDevice || options.uhid || options.virtualWheelOutside);
         if (result != kWheelLost || gStop) {
             break;
@@ -2121,7 +2161,8 @@ int runAppMode(Options options, const bool consoleLogging) {
     settings.shimDlls = shimDllPaths();
     if (!settings.builtInConfigFolder.empty()) settings.shimSettings = settings.builtInConfigFolder / "wheelbri-shim.ini";
     settings.runSession = [options, logFileOk, started = std::make_shared<bool>(false)](
-                              wheelbri::service::UiHost& host, const std::string& configPath, const bool virtualDevice,
+                              wheelbri::service::UiHost& host, const std::string& configPath,
+                              const std::string& followPath, const bool virtualDevice,
                               const wheelbri::ButtonOrder order, const bool trueForce) {
         // Every Start after the first: the app's log, telemetry-* and ffb-* go on in files of the next number, so
         // each session (one game, one setting) has files of its own.
@@ -2136,6 +2177,8 @@ int runAppMode(Options options, const bool consoleLogging) {
         *started = true;
         Options run = options;
         run.configPath = configPath;   // the config the Mapping tab shows
+        run.followPath = followPath;   // started on the default: the user's own file, once the Mapping tab makes it
+        run.appStart = true;
 #ifdef _WIN32
         run.virtualDevice = virtualDevice;   // the Mapping tab's target: G920 virtual device or G920 in-game shim
 #else

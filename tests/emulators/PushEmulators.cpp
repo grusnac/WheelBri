@@ -200,11 +200,16 @@ int EmulatedWaitSet::waitUntil(const std::uint64_t deadlineNs) {
 
 class PushLoopRig::CountingPublisher final : public IStatePublisher {
 public:
-    bool publish(const StatePacket& /*packet*/) override {
+    explicit CountingPublisher(PushLoopRig& rig) : rig_(rig) {}
+    bool publish(const StatePacket& packet) override {
         ++published;
+        rig_.published_.push_back({rig_.clock_.now(), packet.report});
         return true;
     }
     std::uint64_t published = 0;
+
+private:
+    PushLoopRig& rig_;
 };
 
 // What the loop asks of the system, on the virtual clock: EmulatedWaitSet for the wait, each pass costing
@@ -241,9 +246,14 @@ private:
         workDue_ = false;
         rig_.clock_.advanceBy(rig_.options_.passWorkNs);
     }
-    // The window's own thread would set it whenever the window closed; the loop sees it after its wait.
+    // The window's own thread would set it whenever the window closed; the loop sees it after its wait. Its live
+    // changes likewise: made while the loop waits (never waking it), seen at its next pass.
     void closeWindowIfDue() {
         if (rig_.clock_.now() >= rig_.options_.closeWindowAtNs) rig_.shared_.stop = true;
+        auto& changes = rig_.options_.liveChanges;
+        while (rig_.liveChangesDone_ < changes.size() && changes[rig_.liveChangesDone_].atNs <= rig_.clock_.now()) {
+            changes[rig_.liveChangesDone_++].apply(*rig_.pipeline_, rig_.shared_);
+        }
     }
 
     PushLoopRig& rig_;
@@ -262,6 +272,7 @@ public:
     }
     [[nodiscard]] const FfbController& controller() const override { return controller_; }
     void setCentringSpring(const float percent) override { controller_.setCentringSpring(percent); }
+    void setSteering(const float position) override { controller_.setSteering(position); }
 
 private:
     EmulatedSocket& socket_;
@@ -287,9 +298,11 @@ int PushLoopRig::run(const std::uint64_t endNs) {
     if (loop_ != nullptr) throw std::logic_error("run() once per rig");
     const Mapper mapper(options_.mapper);
     const DeviceProfile profile(options_.rgt ? rgtSpec() : g920Spec());
-    CountingPublisher publisher;
+    CountingPublisher publisher(*this);
     Pipeline pipeline(wheel_, mapper, profile, publisher);
     pipeline.setAccessories(accessories_);
+    if (options_.rgt) pipeline.setRgtMode(RgtMode{});   // as runLoop for the RGT: its mode from Start
+    pipeline_ = &pipeline;
     System system(*this, endNs);
     std::unique_ptr<GameFfb> ffb = socket_ != nullptr ? std::make_unique<GameFfb>(*socket_, sink_) : nullptr;
     if (ffb != nullptr && options_.rgt) ffb->setCentringSpring(options_.centringSpringPercent);
@@ -320,9 +333,19 @@ int PushLoopRig::run(const std::uint64_t endNs) {
     if (socket_ != nullptr) loop_->addGameFfbSocket(waitSet_.addSocket(*socket_) >= 0);
 
     result_ = loop_->run();
+    pipeline_ = nullptr;
     endedAtNs_ = clock_.now();
     if (result_ == service::kWheelLost) lostAtNs_ = endedAtNs_;
     return result_;
+}
+
+const PushLoopRig::Published* PushLoopRig::publishedAt(const std::uint64_t atNs) const {
+    const Published* found = nullptr;
+    for (const Published& p : published_) {
+        if (p.atNs > atNs) break;
+        found = &p;
+    }
+    return found;
 }
 
 const EventLoopControl& PushLoopRig::control() const {

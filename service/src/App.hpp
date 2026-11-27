@@ -33,9 +33,11 @@ struct AppSettings {
     // (blocking); returns its exit code. `virtualDevice`: the virtual wheel (rig hidden) rather than the in-game shim.
     // `order`: the Mapping tab's button order (ConfigPicker::buttonOrder), used instead of the file's [buttons] order.
     // `trueForce`: the Mapping tab's TrueForce (ConfigPicker::trueForceAtStart), used instead of the file's
-    // [emulator] trueforce. Called on the app's session thread.
-    std::function<int(UiHost& host, const std::string& configPath, bool virtualDevice, ButtonOrder order,
-                      bool trueForce)>
+    // [emulator] trueforce. `followPath`: started on WheelBri's default mapping, the user's own mapping file
+    // (ConfigPicker::ownPath), which the session follows once the Mapping tab makes it; "" otherwise. Called on the
+    // app's session thread.
+    std::function<int(UiHost& host, const std::string& configPath, const std::string& followPath, bool virtualDevice,
+                      ButtonOrder order, bool trueForce)>
         runSession;
     // Where Logitech's TrueForce SDK is installed ("" = not): the Mapping tab's TrueForce switch is greyed without it.
     std::function<std::string()> trueForceSdk;

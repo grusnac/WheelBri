@@ -5,10 +5,13 @@
 
 #include "emulators/PushEmulators.hpp"
 
+#include "wheelbri/CentringSpring.hpp"
 #include "wheelbri/GameUseWatch.hpp"
 #include "wheelbri/LogLevelPacket.hpp"
 
 #include <gtest/gtest.h>
+
+#include <cmath>
 
 namespace wheelbri::emulators {
 namespace {
@@ -552,6 +555,132 @@ TEST(PushLoop, TheRgtsForceButtonSwitchesTheCentringSpringOffAndOn) {
     EXPECT_EQ(calls(Kind::Play, 300 * kMs, 600 * kMs), 0);
     EXPECT_GE(calls(Kind::Play, 600 * kMs, 610 * kMs), 1);
     EXPECT_EQ(calls(Kind::Stop, 600 * kMs, 1 * kS), 0);
+}
+
+// --- live changes from the window side (LiveMapping.hpp: the Mapping tab while running) ---
+
+// The RGT's AXES and PEDAL SET switched while driving: the loop's next pass publishes the new mode, with no new device
+// and nothing else to do (Pipeline::setRgtMode; the HID descriptor is the same for every mode).
+TEST(PushLoop, TheRgtsModeSwitchedMidSessionIsInTheNextPublishedReport) {
+    VirtualClock clock;
+    EmulatedPushDevice wheel("R3", clock);
+    wheel.sweep(0, 1 * kS, 1 * kMs);
+    PushLoopRig::Options options;
+    options.rgt = true;   // Start: 5 axes with the clutch
+    constexpr std::uint64_t kSwitchNs = 500 * kMs;
+    options.liveChanges.push_back({kSwitchNs, [](Pipeline& pipeline, service::LoopShared& /*shared*/) {
+                                       pipeline.setRgtMode(RgtMode{RgtAxes::Two, RgtPedalSet::Levers});
+                                   }});
+    PushLoopRig rig(clock, wheel, options);
+    rig.run(1 * kS);
+
+    const auto* const before = rig.publishedAt(kSwitchNs - 1);
+    ASSERT_NE(before, nullptr);
+    const TargetReport five = before->report;
+    const PushLoopRig::Published* after = nullptr;
+    for (const auto& p : rig.published()) {
+        if (p.atNs >= kSwitchNs) {
+            after = &p;
+            break;
+        }
+    }
+    ASSERT_NE(after, nullptr);
+    EXPECT_LE(after->atNs - kSwitchNs, 2 * kMs);   // the next pass, not the next Start
+    // 2 axes: gas and brake on Y as one axis, Rz at rest (the pedals did not move).
+    TargetReport pair;
+    pair.throttle = five.throttle;
+    pair.brake = five.brake;
+    EXPECT_EQ(after->report.brake, combinedPedals(pair));
+    EXPECT_EQ(after->report.throttle, 65535);
+    EXPECT_NE(after->report.brake, five.brake);
+    EXPECT_EQ(rig.publishedAt(1 * kS)->report.brake, combinedPedals(pair));   // and it stays
+}
+
+// The centring spring's strength changed while running: the loop takes it at its next pass. With the RGT's Force
+// button switched off it stays off, and the next press plays the new strength.
+TEST(PushLoop, ACentringSpringChangedWhileRunningReachesTheWheelAndTheForceButtonKeepsIt) {
+    VirtualClock clock;
+    EmulatedPushDevice wheel("R3", clock);
+    // Driving all along (a pass every millisecond, so each live change is taken at once), the Force button pressed in
+    // between; the device takes its changes in time order.
+    wheel.sweep(0, 500 * kMs, 1 * kMs);
+    wheel.setButton(500 * kMs, 12, true);   // the Force button: off
+    wheel.sweep(501 * kMs, 550 * kMs, 1 * kMs);
+    wheel.setButton(550 * kMs, 12, false);
+    wheel.sweep(551 * kMs, 800 * kMs, 1 * kMs);
+    wheel.setButton(800 * kMs, 12, true);   // on again
+    wheel.sweep(801 * kMs, 850 * kMs, 1 * kMs);
+    wheel.setButton(850 * kMs, 12, false);
+    wheel.sweep(851 * kMs, 1 * kS, 1 * kMs);
+    EmulatedSocket game;   // force feedback, but the game sends nothing
+    PushLoopRig::Options options;
+    options.rgt = true;
+    options.centringSpringPercent = 0.0F;   // off at Start
+    const auto ask = [](const float percent) {
+        return [percent](Pipeline& /*pipeline*/, service::LoopShared& shared) {
+            shared.centringSpringAsked.store(percent);
+        };
+    };
+    options.liveChanges.push_back({300 * kMs, ask(40.0F)});
+    options.liveChanges.push_back({700 * kMs, ask(60.0F)});
+    PushLoopRig rig(clock, wheel, options);
+    rig.addGameFfb(game);
+    rig.run(1 * kS);
+
+    constexpr std::size_t kSpring = IFfbSink::kCentringSpringSlot;
+    using Kind = RecordingFfbSink::Call::Kind;
+    const auto calls = [&](const Kind kind, const std::uint64_t from, const std::uint64_t to) {
+        int n = 0;
+        for (const auto& c : rig.ffbSink().calls()) {
+            n += c.kind == kind && c.slot == kSpring && c.atNs >= from && c.atNs < to ? 1 : 0;
+        }
+        return n;
+    };
+    EXPECT_EQ(calls(Kind::Play, 0, 300 * kMs), 0);
+    EXPECT_GE(calls(Kind::Play, 300 * kMs, 305 * kMs), 1);
+    EXPECT_EQ(calls(Kind::Stop, 500 * kMs, 510 * kMs), 1);
+    EXPECT_EQ(calls(Kind::Play, 510 * kMs, 800 * kMs), 0);   // 60% asked at 700 ms: still off
+    EXPECT_GE(calls(Kind::Play, 800 * kMs, 810 * kMs), 1);
+    // Played at the new strength (as the limiter lets it through).
+    const RecordingFfbSink::Call* last = nullptr;
+    for (const auto& c : rig.ffbSink().calls()) {
+        if (c.kind == Kind::Play && c.slot == kSpring) last = &c;
+    }
+    ASSERT_NE(last, nullptr);
+    EXPECT_EQ(last->effect.type, FfbEffectType::Constant);   // a force from the position, never a spring effect
+    EXPECT_LE(std::abs(last->effect.constantLevel), 60.0F / kCentringSpringMaxPercent + 1e-3F);
+}
+
+// The centring spring follows the wheel: held right it pulls left with the position's sign, and the loop keeps waking
+// while it plays, so the force reaches its level through the slew with no input coming in; turned left, it follows.
+TEST(PushLoop, TheCentringSpringFollowsTheWheelWithNoInputComing) {
+    VirtualClock clock;
+    EmulatedPushDevice wheel("R3", clock);
+    wheel.moveAxis(100 * kMs, 0, 0.5F);
+    wheel.moveAxis(500 * kMs, 0, -0.5F);
+    EmulatedSocket game;   // force feedback, but the game sends nothing
+    PushLoopRig::Options options;
+    options.rgt = true;
+    options.centringSpringPercent = 50.0F;
+    PushLoopRig rig(clock, wheel, options);
+    rig.addGameFfb(game);
+    rig.run(1 * kS);
+
+    using Kind = RecordingFfbSink::Call::Kind;
+    const auto lastBefore = [&](const std::uint64_t to) {
+        const RecordingFfbSink::Call* last = nullptr;
+        for (const auto& c : rig.ffbSink().calls()) {
+            if (c.kind == Kind::Play && c.slot == IFfbSink::kCentringSpringSlot && c.atNs < to) last = &c;
+        }
+        return last;
+    };
+    const auto* const right = lastBefore(500 * kMs);
+    ASSERT_NE(right, nullptr);
+    EXPECT_EQ(right->effect.type, FfbEffectType::Constant);
+    EXPECT_NEAR(right->effect.constantLevel, 0.25F, 1e-3F);
+    const auto* const left = lastBefore(1 * kS);
+    ASSERT_NE(left, nullptr);
+    EXPECT_NEAR(left->effect.constantLevel, -0.25F, 1e-3F);
 }
 
 }  // namespace

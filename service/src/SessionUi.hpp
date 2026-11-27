@@ -31,7 +31,8 @@ struct SessionInfo {
     MapperConfig mapper;        // at Start; the Mapping tab can change it while running (UiFrame::mapping)
     // [buttons] order: which numbers the game sees the target's buttons by (the Mapping tab shows those).
     ButtonOrder buttonOrder = ButtonOrder::Driver;
-    // The RGT's axis mode and pedal set at Start (Pipeline::rgtMode, [tm_rgt]); nullopt for every other target.
+    // The RGT's axis mode and pedal set at Start (Pipeline::rgtMode, [tm_rgt]; then UiFrame::rgtMode); nullopt for
+    // every other target.
     std::optional<RgtMode> rgtMode;
     // The accessories the mapping reads (device 1, 2, 3; empty ids = none), named from the Wheel setup tab.
     std::array<DeviceLabels, MapperConfig::kMaxAccessories> accessories{};
@@ -67,6 +68,9 @@ struct UiFrame {
     std::shared_ptr<const MapperConfig> mapping;
     std::uint64_t mappingVersion = 0;
     ButtonOrder buttonOrder = ButtonOrder::Driver;
+    // The RGT's axis mode and pedal set now (Pipeline::rgtMode: Start's, then the Mapping tab's while running);
+    // nullopt for every other target.
+    std::optional<RgtMode> rgtMode;
     // For the app's Games tab (GameWatch::live).
     std::string gameId;                           // the known game running now, empty when none
     bool gameProfileApplies = false;              // its built-in profile is in use (it fits the target)
