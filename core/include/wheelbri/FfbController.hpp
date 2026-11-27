@@ -81,7 +81,11 @@ public:
     // of its own (IFfbSink::kCentringSpringSlot) through a limiter of its own with the limits in force, whatever the
     // game sends: its watchdog and "stop all" leave it playing, as Logitech's driver did. Allocation-free; takes
     // effect at the next update(). A wheel that refuses it is not asked again until this is called again.
+    // A constant force from the wheel's position (setSteering), not a spring effect (CentringSpring.hpp: why); re-sent
+    // as the wheel moves, at most every Timing::minUpdateNs, slewing as the game's constant forces do.
     void setCentringSpring(float percent);
+    // The wheel's position now, -1 (left) .. 1 (right), as mapped (WheelState::steering): before every update().
+    void setSteering(float position) { steering_ = position; }
     [[nodiscard]] float centringSpring() const { return springPercent_; }
     [[nodiscard]] bool centringSpringPlaying() const { return springPlaying_; }
 
@@ -159,7 +163,7 @@ private:
     void release(Source& source, bool forget);
 
     // Plays, updates or stops the centring spring (update()).
-    void updateCentringSpring();
+    void updateCentringSpring(std::uint64_t nowNs);
 
     // The game's constant force as it will play: a lone full push screened out (onPacket), with the log and stats.
     [[nodiscard]] FfbEffect screenFullPush(const FfbEffect& effect, std::uint64_t nowNs);
@@ -184,6 +188,9 @@ private:
     bool springPlaying_ = false;
     bool springRefused_ = false;
     std::optional<FfbEffect> springSent_;
+    std::uint64_t springSentNs_ = 0;
+    std::uint64_t springUpdateNs_ = 0;      // for its limiter's slew step
+    float steering_ = 0.0F;
     FfbSafetyLimiter springLimiter_;
     bool watchdogTripped_ = false;
     std::array<Source, kMaxSources> sources_{};

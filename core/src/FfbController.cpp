@@ -390,7 +390,7 @@ void FfbController::update(const std::uint64_t nowNs) {
         }
     }
     stats_.activeSlots = active;
-    updateCentringSpring();
+    updateCentringSpring(nowNs);
 
     std::array<FfbUsage::SlotSample, IFfbSink::kMaxSlots> samples{};
     for (std::size_t i = 0; i < slots_.size(); ++i) {
@@ -443,8 +443,8 @@ void FfbController::setCentringSpring(const float percent) {
     springRefused_ = false;
     if (clamped == springPercent_) return;
     if (clamped > 0.0F) {
-        WE_LOG_INFO(log(), "ffb: centring spring {:.0f}% (the target's own, as its driver had it): a spring around the "
-                           "centre on top of the game's forces, through the limiter",
+        WE_LOG_INFO(log(), "ffb: centring spring {:.0f}% (the target's own, as its driver had it): a force towards the "
+                           "centre from the wheel's position, on top of the game's forces, through the limiter",
                     clamped);
     } else {
         WE_LOG_INFO(log(), "ffb: centring spring off");
@@ -452,28 +452,35 @@ void FfbController::setCentringSpring(const float percent) {
     springPercent_ = clamped;
 }
 
-void FfbController::updateCentringSpring() {
+void FfbController::updateCentringSpring(const std::uint64_t nowNs) {
     if (springPercent_ <= 0.0F || springRefused_) {
         if (springPlaying_) {
             sink_.stop(IFfbSink::kCentringSpringSlot);
             springPlaying_ = false;
             springSent_.reset();
+            springLimiter_.reset();
         }
         return;
     }
-    // A condition: the limiter keeps no state for it, so dt does not matter.
-    const FfbEffect limited = springLimiter_.apply(centringSpringEffect(springPercent_), 0.0F);
+    const bool starting = !springPlaying_;
+    // As a game's slot: re-sent at most every minUpdateNs while it changes (the wheel moving).
+    if (!starting && nowNs - springSentNs_ < timing_.minUpdateNs) return;
+    const float dt = starting ? 0.0F : static_cast<float>(nowNs - springUpdateNs_) / 1e9F;
+    springUpdateNs_ = nowNs;
+    const FfbEffect limited = springLimiter_.apply(centringSpringForce(springPercent_, steering_), dt);
     if (springPlaying_ && springSent_ && !differs(limited, *springSent_)) return;
     ++stats_.plays;
     if (sink_.play(IFfbSink::kCentringSpringSlot, limited)) {
         springPlaying_ = true;
         springSent_ = limited;
+        springSentNs_ = nowNs;
         return;
     }
     ++stats_.playFailures;
     springRefused_ = true;   // not every tick: the wheel said no
     springPlaying_ = false;
     springSent_.reset();
+    springLimiter_.reset();
     WE_LOG_WARN(log(), "ffb: the wheel refused the centring spring ({:.0f}%): none until the next Start",
                 springPercent_);
 }
@@ -486,6 +493,7 @@ void FfbController::stopAll() {
     }
     springPlaying_ = false;   // stopped with the rest; the next update() plays it again
     springSent_.reset();
+    springLimiter_.reset();
     sources_ = {};
 }
 
