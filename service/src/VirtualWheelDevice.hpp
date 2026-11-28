@@ -65,8 +65,10 @@ private:
 
 // Whether the wheel's maker's own force feedback driver is registered for its ids: Thrustmaster's tmffbdrv.dll for the
 // RGT (VirtualWheel::makerDriver), G HUB's hidpp_forcefeedback for the G920 and G923 (VirtualWheel::hidpp): an
-// OEMForceFeedback entry in HKCU or HKLM naming a driver other than Windows' HID PID one, and not WheelBri's own. It
-// then drives the virtual wheel. False for every other wheel, and anywhere but Windows.
+// OEMForceFeedback entry in HKCU or HKLM naming a driver other than Windows' HID PID one, and not WheelBri's own. For
+// the RGT also that class's 64-bit InProcServer32 and the DLL it names (MakerFfbDriver.hpp: an uninstall leaves the
+// entry); an entry left behind is logged once, by its path. It then drives the virtual wheel. False for every other
+// wheel, and anywhere but Windows.
 [[nodiscard]] bool makerFfbDriverInstalled(const VirtualWheel& wheel);
 
 // The user's own DirectInput entries for the virtual wheel (HKCU: its name, the "driving" type, no foreign force

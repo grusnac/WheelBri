@@ -7,6 +7,7 @@
 #include "wheelbri/HidWheelDevice.hpp"
 #include "wheelbri/Logging.hpp"
 #include "wheelbri/LogitechFfbDriver.hpp"
+#include "wheelbri/MakerFfbDriver.hpp"
 #include "wheelbri/TrueForce.hpp"
 
 #ifdef _WIN32
@@ -19,6 +20,7 @@
 #include <cwchar>
 #include <cwctype>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdio>
@@ -26,6 +28,7 @@
 #include <filesystem>
 #include <condition_variable>
 #include <mutex>
+#include <optional>
 #include <iterator>
 #include <string>
 #include <string_view>
@@ -457,6 +460,8 @@ void handleForeignForceFeedbackDriver(const std::vector<HKEY>& hives, const Virt
             } else if (logitech_ffb::sameClsid(entry.clsid, logitech_ffb::kPidClsid)) {
                 WE_LOG_INFO(log(), "DirectInput: the virtual {} has Windows' HID PID driver in {}",
                             wheel.instancePrefix, hive);
+            } else if (wheel.makerDriver && !makerFfbDriverInstalled(wheel)) {
+                // An entry its uninstall left behind: makerFfbDriverInstalled said so, once.
             } else if (wheel.makerDriver) {
                 // The maker's driver drives the virtual wheel; what it sends is not read yet (rgt-tm, step 7).
                 WE_LOG_WARN(log(), "DirectInput: the maker's force feedback driver {} is installed for the {} ({}): it "
@@ -827,7 +832,80 @@ DirectInputUserEntries::~DirectInputUserEntries() {
     writeDirectInputEntries(false, {HKEY_CURRENT_USER}, *impl_->wheel);
 }
 
+namespace {
+
+HKEY rootOf(const maker_ffb_driver::Hive hive) {
+    return hive == maker_ffb_driver::Hive::CurrentUser ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE;
+}
+
+// The registry and disk as maker_ffb_driver::check reads them (64-bit view: the service is 64-bit).
+class WinMakerRegistry final : public maker_ffb_driver::Registry {
+public:
+    std::optional<std::wstring> text(const maker_ffb_driver::Hive hive, const std::wstring& key,
+                                     const std::wstring& value) override {
+        const wchar_t* name = value.empty() ? nullptr : value.c_str();
+        std::wstring text(MAX_PATH, L'\0');
+        for (int tries = 0; tries < 4; ++tries) {
+            DWORD size = static_cast<DWORD>(text.size() * sizeof(wchar_t));
+            const LSTATUS status = RegGetValueW(rootOf(hive), key.c_str(), name, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ,
+                                                nullptr, text.data(), &size);
+            if (status == ERROR_MORE_DATA) {
+                text.assign(std::max<std::size_t>(size / sizeof(wchar_t) + 1, text.size() * 2), L'\0');
+                continue;
+            }
+            if (status != ERROR_SUCCESS) return std::nullopt;
+            text.resize(wcsnlen(text.c_str(), text.size()));
+            return text;
+        }
+        return std::nullopt;
+    }
+    bool hasValue(const maker_ffb_driver::Hive hive, const std::wstring& key, const std::wstring& value) override {
+        return RegGetValueW(rootOf(hive), key.c_str(), value.c_str(), RRF_RT_ANY, nullptr, nullptr, nullptr) ==
+               ERROR_SUCCESS;
+    }
+    bool isFile(const std::wstring& path) override {
+        const DWORD attributes = GetFileAttributesW(path.c_str());
+        return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+    }
+    std::wstring systemFolder() override {
+        wchar_t folder[MAX_PATH] = {};
+        const UINT n = GetSystemDirectoryW(folder, MAX_PATH);
+        return n > 0 && n < MAX_PATH ? std::wstring(folder, n) : std::wstring();
+    }
+};
+
+// One warning whenever what an entry the maker's uninstall left behind says changes (Start asks, and the Mapping
+// tab's driver gear), naming it so the user can remove it.
+void sayStaleEntry(const maker_ffb_driver::Check& c, const VirtualWheel& wheel) {
+    static std::mutex lock;
+    static std::wstring said;
+    const bool stale = c.found == maker_ffb_driver::Found::NotRegistered ||
+                       c.found == maker_ffb_driver::Found::DllMissing;
+    const std::wstring path = maker_ffb_driver::entryPath(c, oemKey(wheel));
+    const std::wstring now = stale ? path + L"|" + c.clsid + L"|" + c.dll : std::wstring();
+    const std::lock_guard guard(lock);
+    if (now == said) return;
+    said = now;
+    if (!stale) return;
+    const std::string why = c.found == maker_ffb_driver::Found::NotRegistered
+                                ? "its class is not registered"
+                                : "its DLL " + narrow(c.dll.c_str()) + " is not there";
+    WE_LOG_WARN(log(), "DirectInput: the maker's force feedback driver is not installed for the {} ({}), but {} still "
+                       "names its class {}: left behind by an uninstall. WheelBri uses Windows' driver; remove that "
+                       "key if you no longer use the maker's driver",
+                wheel.instancePrefix, why, narrow(path.c_str()), narrow(c.clsid.c_str()));
+}
+
+}  // namespace
+
 bool makerFfbDriverInstalled(const VirtualWheel& wheel) {
+    if (wheel.makerDriver) {
+        // The RGT: the entry, its class and its DLL (MakerFfbDriver.hpp); an uninstall leaves the entry.
+        WinMakerRegistry registry;
+        const maker_ffb_driver::Check c = maker_ffb_driver::check(registry, oemKey(wheel));
+        sayStaleEntry(c, wheel);
+        return c.installed();
+    }
     if (!sharesMakersOemKey(wheel) && !wheel.hidpp) return false;
     const std::wstring path = oemKey(wheel) + L"\\OEMForceFeedback";
     for (HKEY root : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {
