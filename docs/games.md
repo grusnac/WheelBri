@@ -108,7 +108,11 @@ G920 only, by themselves while the game runs.
   the primary, where the wheel is listed.
 - **Buttons:** Instant Replay is Red 3. In a replay the wheel and pedals rewind and fast forward; pause, cameras and
   the Flashback are keys only (F1, F7/F8, F12).
-- **Known:** Alt+Tab in fullscreen crashes the game during a race (its own Direct3D 9 bug). Windowed
+- **Force feedback needs 144 Hz or less, and vsync on:** at a 300 Hz refresh rate the game's own force sum breaks
+  (it hands DirectInput -2147483648, not a force), with vsync on or off and with every Target: no force feedback at
+  all, or one stuck full force that WheelBri's guard fades out. 144 Hz with vsync on works.
+- **Known:** Alt+Tab in fullscreen during a race crashes the game (its own Direct3D 9 bug); pause first, then
+  Alt+Tab: no crash, forces off while paused and back on resume. Windowed
   (`fullscreen="false"` in `Documents\Codemasters\GRID\hardwaresettings\hardware_settings_config.xml`) may avoid it.
   For 1440p, delete `system\hardware_settings_restrictions.xml` (editing it crashed the game at start).
 
