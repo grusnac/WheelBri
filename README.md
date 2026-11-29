@@ -109,7 +109,7 @@ Releases: <https://github.com/grusnac/WheelBri/releases>. Full details: [docs/in
 
 | System | File |
 |---|---|
-| Windows 11, 64-bit | `WheelBri-<version>-setup.exe` (or the `.zip`: run `wheelbri-setup.exe`) |
+| Windows 11, 64-bit | `WheelBri-<version>-setup.exe` (or the `.zip`: run `wheelbri-setup.exe`, or [without installing](docs/install.md#windows-run-from-the-zip-without-installing)) |
 | Windows 7 SP1, 8, 8.1, 10, 64-bit | the same; Mode Shim only |
 | Linux x86-64 (glibc 2.39 or newer), Steam Deck | `wheelbri-linux-x86_64.tar.gz` |
 
