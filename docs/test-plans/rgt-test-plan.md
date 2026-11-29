@@ -95,15 +95,24 @@ Re-proves the known result, then fills the gaps.
 
 ## Step 7: Linux / Steam Deck (Proton)
 
-GRID needs `oalinst.exe` run in its prefix first (see `linux-test-plan.md` step 5).
+**Parked (2026-11-29):** done in one Deck session together with the TMX plan's Deck steps, once the TMX is ready.
 
-1. Desktop Mode: `wheelbri.sh --target tm_rgt %command%`; `PROTON_ENABLE_HIDRAW=0x044F/0xB653` set by the script
-   (check the log).
-2. GRID sees the RGT; steering, pedals, buttons as on Windows. Right lever is a Dial on Linux: check GRID still
-   reads it (5 axes, Levers).
-3. FFB through the kernel's HID PID driver; friction set applied in the Linux prefix's `devicesetup.xml`.
-4. Mode Shim: `wheelbri.sh --target tm_rgt --shim %command%` (32-bit shim).
-5. Game Mode: launch option only; WheelBri starts and stops with the game.
+Before: the Deck has this version (`wheelbri.sh`, `bin/`); udev rules installed (`install-udev-rules.sh`, once);
+GRID starts in its prefix (`oalinst.exe` run there once, `linux-test-plan.md` step 5); GRID's VSync on (the Deck's
+screen is 90 Hz at most, so the 300 Hz fault does not apply; note the frame rate anyway). App's Rig tab: the rig
+defined. Logs: `~/.local/state/wheelbri`, Level debug.
+
+1. Desktop Mode, Mode Virtual, 5 / Clutch, GRID's friction set in the Linux prefix's `forcefeedback/devicesetup.xml`
+   (Games tab): launch option `/home/deck/wheelbri/wheelbri.sh --target tm_rgt %command%`.
+   - Log: `PROTON_ENABLE_HIDRAW=0x044F/0xB653` set by the script; the virtual RGT made; the rig hidden.
+   - GRID: the RGT by name, preset picked; steering (270), throttle, brake, clutch; buttons as on Windows.
+   - FFB through the kernel's HID PID driver: felt, no lock-to-lock swing; the ffb log's levels change.
+2. Same, 5 / Levers: the levers as second brake and throttle. Slider 1 (right lever) is a Dial on Linux: check GRID
+   still reads it.
+3. Mode Shim: `wheelbri.sh --target tm_rgt --shim %command%` (32-bit shim). Shim put in before and taken out after
+   (`--keep-shim` leaves it); 5 / Clutch: inputs and FFB as in point 1. No `-2147483648` in the shim log.
+4. Game Mode: the launch option only; WheelBri starts with GRID and stops with it; Deck controls still work in menus.
+5. Game quit and game killed: rig unhidden, forces stopped.
 
 ## Per-run checklist (every game x Mode x AXES/PEDAL SET)
 
