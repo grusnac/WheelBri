@@ -394,7 +394,9 @@ DeviceProfileSpec tmxSpec() {
     using Place = ButtonGroup::Place;
     spec.buttonGroups = {
         {"PADDLES", {0, 1}, Place::Left},                // L Paddle, R Paddle
-        {"WHEEL", {3, 11, 6, 7, 5, 10}, Place::Left},    // LB, RB, View, Menu, LSB, RSB: left and right
+        // LB, LSB, RSB, RB, View, Menu: two a row, as on the wheel (the lower pods outer and inner, then the bottom
+        // spoke's pair), left to right
+        {"WHEEL", {3, 5, 10, 11, 6, 7}, Place::Below},
         {"DIAMOND", {9, 2, 8, 4}, Place::Right},         // Y, X, B, A: the diamond top, left, right, bottom
     };
     spec.coreButtons = {4, 8, 2, 9, 0, 1};   // A, B, X, Y, L Paddle, R Paddle

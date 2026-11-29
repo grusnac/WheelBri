@@ -5,6 +5,7 @@
 
 #include <string_view>
 
+#include <algorithm>
 #include <limits>
 #include <vector>
 
@@ -485,6 +486,13 @@ TEST(DeviceProfile, TmxIsThrustmastersName) {
     EXPECT_EQ(tmx->coreButton(CoreButton::Y), 9);
     EXPECT_EQ(tmx->buttonName(3), "LB");
     EXPECT_EQ(tmx->buttonName(11), "RB");
+    // WHEEL two a row in the wheel's order: LB LSB (the left pod), RSB RB (the right pod), View Menu.
+    const auto groups = tmx->buttonGroups();
+    const auto wheel =
+        std::find_if(groups.begin(), groups.end(), [](const ButtonGroup& g) { return g.name == "WHEEL"; });
+    ASSERT_NE(wheel, groups.end());
+    EXPECT_EQ(wheel->place, ButtonGroup::Place::Below);
+    EXPECT_EQ(wheel->buttons, (std::vector<std::size_t>{3, 5, 10, 11, 6, 7}));
     EXPECT_EQ(tmx->coreButton(CoreButton::LPaddle), 0);
     EXPECT_EQ(tmx->coreButton(CoreButton::RPaddle), 1);
     // Pedals released at the top, as a real TMX's (1023 of 0..1023 at rest).
