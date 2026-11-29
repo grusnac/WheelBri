@@ -1,6 +1,6 @@
 # Target RGT test plan (plan, 2026-11-25)
 
-Status: **step 1 done (2026-11-26); step 2 done, steps 3 and 6 in progress (2026-11-27).** Goal: prove Target RGT (Thrustmaster RGT Force Feedback Pro) in WheelBri 1.0.5 beyond the
+Status: **steps 1-6 done on Windows (2026-11-29); step 7 (Linux) next.** Goal: prove Target RGT (Thrustmaster RGT Force Feedback Pro) in WheelBri 1.0.5 beyond the
 one known result, and close its "not yet tried" items in README Status, `games.md` and `target-rgt.md`.
 
 Rig: Moza R3 base, pedals with the clutch add-on, Moza H-pattern shifter.
@@ -158,6 +158,16 @@ No force feedback in GRID (2026-11-28), found: the monitor at 300 Hz. GRID's for
 guard fades, and Logitech's driver (G25) drops. Same with vsync on, fresh GRID settings, verified game files.
 144 Hz with vsync on: forces again (`ffb-2026-11-28-29.log`: 3354 constant updates, 251 different levels).
 Step 2 FFB (B1 point 6), step 3 and step 5 need a redo at 144 Hz only where they depended on FFB.
+
+Step 2 points 6-7 and step 5 point 2 (2026-11-29, Mode Virtual, Windows' driver, 144 Hz + vsync, fullscreen):
+- Friction set out: the wheel swings left and right on its own in the circuit menu (GRID's baseFriction -25). Set in
+  (0): smooth, force feedback felt (`ffb-2026-11-29-02.log`: 2679 updates, 2222 levels; `-03`: 6701, 4756).
+- Game killed while driving (`sleep 30; taskkill`): last update 10:35:01.965, driver saw the silence at 10:35:02.955,
+  force stopped 10:35:03.420 (watchdog stop 1); after it the wheel as before any game.
+
+Step 4 (2026-11-29, Mode Shim, 32-bit, 144 Hz + vsync): works. 5 / Clutch (`ffb-2026-11-29-05.log`: 5293 updates,
+4420 levels) and 5 / Levers (`-06`: 3972, 3269); steering, pedals, levers and force feedback as in Mode Virtual. No
+`-2147483648` from GRID in the shim logs. Service logs: no virtual RGT, no hide filter (Mode Shim's split holds).
 
 ## Done when
 
