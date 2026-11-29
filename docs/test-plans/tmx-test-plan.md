@@ -1,0 +1,133 @@
+# Target TMX test plan (plan, 2026-11-25)
+
+Status: **step 1.** Goal: prove Target TMX (Thrustmaster TMX PRO Force Feedback, 044F:B67F) in WheelBri 1.0.5
+in a game for the first time, and close its "not yet tried" line in README Status, `games.md` and `target-tmx.md`.
+
+Rig: Moza R3 base, pedals with the clutch add-on, Moza H-pattern shifter.
+
+Test only through the app's normal flow: pick the Target, set the mapping, Start (Linux: `wheelbri.sh`, as the other
+plans).
+
+## What is known today (from the docs)
+
+| What | State |
+|---|---|
+| Any game | not tried |
+| DiRT Rally 2.0 | reference game: has a TMX preset (from its files, not checked in the game) |
+| GRID (2019) | second check: has a TMX preset (from its files) |
+| Button names and places | from two games' presets and the manual; LB/RB inner vs outer not checked |
+| Thrustmaster's driver installed (`tmpid.dll`) | expected to drive FFB through the same HID PID reports; not tried |
+| Mode Shim | built; no known older DirectInput game with a TMX preset |
+| Linux / Steam Deck | built, not tried |
+
+## Step 0: preconditions (check, don't assume)
+
+1. Build and drivers are this version (installer or `drivers.sh -Install`); About shows 1.0.5.
+2. Games installed: DiRT Rally 2.0 (Windows). Check whether GRID (2019) is owned and installed; check whether ACC's
+   controller list has a TMX preset (if yes, ACC joins step 3).
+3. Thrustmaster's package for Windows 10/11: note whether it is installed. Steps 1 to 4 run **without** it; step 5
+   with it.
+4. Logs tab: Level debug.
+
+## Step 1: app, no game
+
+1. Mapping tab: Target TMX; rotation slider stops at 900.
+2. Auto-map: A, B, X, Y, paddles, D-pad (no H-shifter gears: the TMX Target has no gear buttons); LB, RB, View, Menu, LSB, RSB left for the user (map them).
+3. Xbox button: not in the Mapping tab, not in the Shadow view.
+4. Start (Mode Virtual): `joy.cpl` shows "Thrustmaster TMX Racing Wheel", 13 buttons listed (the 13th, the Xbox button, never lights), hat;
+   axes X, Rz throttle, Y brake, Slider 0 clutch; pedals rest at the top.
+5. PEDAL MODE Swapped (next Start): Rz carries the clutch, Slider 0 the throttle. Back to Normal.
+6. Combined pedals on: one axis as on the other Targets. Off again.
+7. Centring spring 50%: felt after Start.
+8. Shadow view: each button lights at its place with the game's number.
+9. Stop: rig back, virtual TMX gone.
+
+## Step 2: DiRT Rally 2.0, Mode Virtual (reference)
+
+1. Controls: game detects the wheel and offers its TMX preset; pick it.
+2. Rotation: Steering rotation 900 (or the game's lock), same in Moza's software; steering direction and full lock.
+3. Throttle, brake, clutch full range, no inversion.
+4. Every button 1 to 12 and the hat: what the preset assigns to each (fill Results). Check LB/RB vs LSB/RSB:
+   whether the game's preset matches the names in `target-tmx.md`.
+5. Handbrake: the preset puts it on button 9 (B; `captures/tmx/dr2-tm_tmx.xml`): check it works.
+6. A stage: FFB felt; Live tab shows what the game asks (expected: steering force and friction, as the G920) and
+   what reaches the wheel.
+7. PEDAL MODE Swapped, one short run: the game's throttle and clutch swap (as a real TMX). Back to Normal.
+8. Combined pedals, one short run: note how the game reads it.
+
+## Step 3: GRID (2019) and ACC, Mode Virtual (if installed / if ACC has a TMX preset)
+
+1. Same as step 2 points 1 to 6.
+2. GRID (2019): note any game-specific value that breaks (as GRID 2008's RGT friction) and whether a game profile
+   is needed.
+
+## Step 4: robustness (Mode Virtual, DiRT Rally 2.0)
+
+1. Alt+Tab out and back while driving: inputs and FFB return.
+2. Kill the game (Task Manager) while forces play: forces stop (watchdog line in the log).
+3. Stop in the app while in the game: rig back, no stuck force.
+
+## Step 5: with Thrustmaster's driver installed
+
+1. Mapping tab gear after the Mode buttons is amber (Target TMX, Mode Virtual); Start logs "the virtual TMX:
+   Thrustmaster's force feedback driver is installed" (without it, at info: "Windows' force feedback driver").
+2. Device Manager: `tmhidusb.sys` does not bind the virtual TMX; `tmpid.dll` is the FFB driver for it.
+3. DiRT Rally 2.0: repeat step 2 points 1, 3, 6. FFB as without the driver; Live tab shows the effects.
+4. Thrustmaster's Control Panel on the virtual TMX: note what it shows (change nothing through it).
+5. Stop and uninstall: only WheelBri's marked registry entries go; Thrustmaster's stay (its Control Panel still
+   opens).
+
+## Step 6: Mode Shim (optional)
+
+No older DirectInput game with a TMX preset is known, and DiRT Rally 2.0, ACC and GRID (2019) don't take the shim.
+Only if one is found: Games tab, shim put in, repeat step 2 points 1 to 6. Else record "no game to test".
+
+## Step 7: Linux / Steam Deck (Proton)
+
+DiRT Rally 2.0 needs 103 GB (Deck had 75 GB free, `linux-test-plan.md` step 3): check space first.
+
+1. Desktop Mode: `wheelbri.sh --target tm_tmx %command%`; `PROTON_ENABLE_HIDRAW=0x044F/0xB67F` set by the script
+   (check the log).
+2. DiRT Rally 2.0 (or ACC, if it has the preset): step 2 points 1 to 6.
+3. FFB through the kernel's HID PID driver.
+4. Game Mode: launch option only; WheelBri starts and stops with the game.
+
+## Per-run checklist (every game x Mode x PEDAL MODE)
+
+1. Game sees "Thrustmaster TMX Racing Wheel" / its preset.
+2. Steering direction and rotation.
+3. Throttle, brake, clutch full range, no inversion.
+4. Buttons per the order in `target-tmx.md`; Xbox button never pressed.
+5. FFB felt; Live tab asked and played.
+6. Stop or quit: rig back, no stuck force.
+7. Logs kept: `wheelbri-service-*`, `telemetry-*`, `ffb-*`, `wheelbri-driver-*`.
+
+## Results
+
+Step 0 (2026-11-29): WheelBri drivers installed; DiRT Rally 2.0 and GRID (2019) installed; Thrustmaster's
+driver not installed (steps 1 to 4 run as they are); Logs Level trace. Open: About version (step 1), ACC TMX preset
+(step 3).
+
+Step 1 (2026-11-29): Mode Virtual Start: virtual TMX present, rig hidden, ACC sees the TMX. (A first Start in
+Mode Shim showed no TMX, as designed: Mode Shim makes no virtual wheel and no hide filter.)
+
+Step 1, first try (2026-11-29, `wheelbri-service-2026-11-29-07.log`): Start ran Mode Shim (12:21:22) with the
+Helper not running (12:11:16), so no virtual TMX and the R3 not hidden, as Mode Shim does by design; not a TMX fault
+(B67F is in every list the hide filter and virtual wheel use). Start also set `target_profile = tm_tmx` in the 5
+shim games; Stop removes shims only after a game loaded one (`shim_at_stop`), so they stay. Retry in Mode Virtual.
+
+| # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| | | | | | | | | | |
+
+Buttons seen in the game's TMX preset:
+
+| # | Name in `target-tmx.md` | DiRT Rally 2.0 | GRID (2019) | ACC |
+|---|---|---|---|---|
+| 1-12, hat | | | | |
+
+## Done when
+
+Every step has a row or a recorded blocker; README Status, `games.md` (DiRT Rally 2.0, others tried),
+`targets.md` and `target-tmx.md` Known updated ("not yet tested in a game" gone); `CLAUDE.md` Verified / Not
+verified changed to match.
