@@ -107,7 +107,7 @@ DiRT Rally 2.0 needs 103 GB (Deck had 75 GB free, `linux-test-plan.md` step 3): 
 ## Results
 
 Step 0 (2026-11-29): WheelBri drivers installed; DiRT Rally 2.0 and GRID (2019) installed; Thrustmaster's
-driver not installed (steps 1 to 4 run as they are); Logs Level trace. Open: About version (step 1).
+driver not installed (steps 1 to 4 run as they are); Logs Level trace.
 ACC: has a TMX preset, listed and loads (ACC joins step 3).
 
 Step 1, first try (2026-11-29, `wheelbri-service-2026-11-29-07.log`): Start ran Mode Shim (12:21:22) with the
@@ -116,9 +116,13 @@ Helper not running (12:11:16), so no virtual TMX and the R3 not hidden, as Mode 
 shim games; Stop removes shims only after a game loaded one (`shim_at_stop`), so they stay. Retry in Mode Virtual.
 
 Step 1 (2026-11-29), Mode Virtual: virtual TMX present, rig hidden, ACC sees the TMX.
-Item 4: joy.cpl X steering, Rz throttle, Y brake, Slider 0 clutch, 13 buttons (pass; hat and pedals at rest not
-noted). Item 8: Shadow view, every mapped button and the pedals at their places (pass). Open: items 1, 2, 3 (Xbox
-button added since, 2026-11-29), 5, 6, 7, 9.
+Item 4: joy.cpl X steering, Rz throttle, Y brake, Slider 0 clutch, 13 buttons, hat, pedals rest at the top and
+press down fully (pass). Item 8: Shadow view, every mapped button and the pedals at their places (pass).
+About: 1.0.5. Item 1: 450 degrees each side, 900 in all (pass). Item 2: Auto-map from the Rig: A B X Y, paddles,
+D-pad; no gears (pass). Item 5 (`telemetry-2026-11-29-16.log`, by raw pedal): Swapped: clutch -> Rz, throttle ->
+Slider 0, both rest at max and press to 0; back to Normal: throttle Rz, clutch Slider 0 (pass). Item 6: combined:
+throttle Rz middle -> 0, brake Rz middle -> max, Y rests in the middle, clutch Slider 0 max -> 0 (pass).
+Item 3: XBOX group shown hidden, mapped (rig 24, 22:58:51); a press not yet seen in telemetry. Open: items 3, 7, 9.
 
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
