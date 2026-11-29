@@ -207,6 +207,38 @@ TEST(ButtonLayout, EveryNamedButtonOnceInGroups) {
     }
 }
 
+// The cell of target button `b` in `layout`, or column -1.
+static ButtonCell cellOf(const ButtonLayout& layout, const std::size_t b) {
+    for (const ButtonCell& cell : layout.cells) {
+        if (!cell.heading && cell.button == b) return cell;
+    }
+    return ButtonCell{-1, 0.0F, false, {}, 0};
+}
+
+// G25: PADDLES and WHEEL side by side on top, RED under PADDLES, BLACK under WHEEL; the columns as tall.
+TEST(ButtonLayout, G25WheelGroupsSideBySideShifterButtonsUnder) {
+    const DeviceProfile profile(g25Spec());
+    const ButtonLayout layout = layoutButtons(profile);
+    EXPECT_EQ(cellOf(layout, 5).column, 0);   // L Paddle
+    EXPECT_EQ(cellOf(layout, 7).column, 1);   // L Wheel, on the same row
+    EXPECT_FLOAT_EQ(cellOf(layout, 5).y, cellOf(layout, 7).y);
+    EXPECT_EQ(cellOf(layout, 0).column, 0);    // Red 1 under the paddles
+    EXPECT_EQ(cellOf(layout, 15).column, 1);   // Blk top under the wheel's buttons, on Red 1's row
+    EXPECT_FLOAT_EQ(cellOf(layout, 0).y, cellOf(layout, 15).y);
+    EXPECT_FLOAT_EQ(cellOf(layout, 3).y, cellOf(layout, 18).y);   // Red 4 and Blk right: the columns' last
+    EXPECT_FLOAT_EQ(cellOf(layout, 8).y, cellOf(layout, 3).y + kButtonRowH + kButtonHeadingH);   // Gear 1 next
+}
+
+// TMX: XBOX under PADDLES (left), DIAMOND right, WHEEL below right after the taller one.
+TEST(ButtonLayout, TmxXboxUnderThePaddles) {
+    const DeviceProfile profile(tmxSpec());
+    const ButtonLayout layout = layoutButtons(profile);
+    EXPECT_EQ(cellOf(layout, 12).column, 0);   // Xbox
+    EXPECT_GT(cellOf(layout, 12).y, cellOf(layout, 1).y);   // under R Paddle
+    EXPECT_EQ(cellOf(layout, 4).column, 1);    // A, DIAMOND's last
+    EXPECT_FLOAT_EQ(cellOf(layout, 3).y, cellOf(layout, 4).y + kButtonRowH + kButtonHeadingH);   // LB next
+}
+
 TEST(ButtonLayout, G920DiamondOnTheRightAndTheShifterBelow) {
     const DeviceProfile profile(g920Spec());
     const ButtonLayout layout = layoutButtons(profile);

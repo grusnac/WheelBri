@@ -275,11 +275,12 @@ DeviceProfileSpec g25Spec() {
         "Blk top", "Blk left", "Blk bottom", "Blk right",
     };
     using Place = ButtonGroup::Place;
-    // The wheel's on the left, the shifter unit's on the right, as the G27's.
+    // The wheel's two groups side by side on top, the shifter unit's under them: both columns as tall (the wheel's
+    // left and the shifter's right, as the G27's, left one column much shorter).
     spec.buttonGroups = {
         {"PADDLES", {5, 4}, Place::Left},                // L Paddle, R Paddle
-        {"WHEEL", {7, 6}, Place::Left},                  // L Wheel, R Wheel
-        {"RED", {0, 1, 2, 3}, Place::Right},             // the shifter's red buttons, left to right
+        {"WHEEL", {7, 6}, Place::Right},                 // L Wheel, R Wheel
+        {"RED", {0, 1, 2, 3}, Place::Left},              // the shifter's red buttons, left to right
         {"BLACK", {15, 16, 17, 18}, Place::Right},       // the shifter's black diamond
         {"SHIFTER", {8, 9, 10, 11, 12, 13, 14}, Place::Below},
     };
@@ -396,11 +397,12 @@ DeviceProfileSpec tmxSpec() {
     using Place = ButtonGroup::Place;
     spec.buttonGroups = {
         {"PADDLES", {0, 1}, Place::Left},                // L Paddle, R Paddle
+        {"XBOX", {12}, Place::Left},                     // the Xbox button, on the base: under PADDLES, so both
+                                                         // columns are about as tall as DIAMOND
         // LB, LSB, RSB, RB, View, Menu: two a row, as on the wheel (the lower pods outer and inner, then the bottom
         // spoke's pair), left to right
         {"WHEEL", {3, 5, 10, 11, 6, 7}, Place::Below},
         {"DIAMOND", {9, 2, 8, 4}, Place::Right},         // Y, X, B, A: the diamond top, left, right, bottom
-        {"XBOX", {12}, Place::Right},                    // the Xbox button, on the base
     };
     spec.coreButtons = {4, 8, 2, 9, 0, 1};   // A, B, X, Y, L Paddle, R Paddle
     return spec;
