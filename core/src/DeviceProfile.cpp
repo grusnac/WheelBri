@@ -232,11 +232,11 @@ DeviceProfileSpec g920Spec() {
     spec.pedalsReleasedAtMax = true;
     // DirectInput button order in PC mode (joy.cpl buttons 1..11), then the Driving Force Shifter on the wheel's
     // shifter port: joy.cpl 13..18 for gears 1..6 and 19 for reverse (Logitech's Driving Force Shifter FAQ). joy.cpl
-    // 12 exists on the G920 but nothing presses it. joy.cpl 11, the Xbox button, is left out (it only powers an Xbox
-    // on): never pressed, so every other button keeps its number.
+    // 12 exists on the G920 but nothing presses it. joy.cpl 11 is the Xbox button: mappable as any other, never
+    // auto-mapped.
     spec.buttonNames = {
         "A",      "B",      "X",      "Y",      "R Paddle", "L Paddle", "Menu", "View", "RSB", "LSB",
-        "",       "",       "Gear 1", "Gear 2", "Gear 3",   "Gear 4",   "Gear 5", "Gear 6", "Gear R",
+        "Xbox",   "",       "Gear 1", "Gear 2", "Gear 3",   "Gear 4",   "Gear 5", "Gear 6", "Gear R",
     };
     // As the G25's and G27's: the paddles; the rim's other buttons (View, Menu, LSB, RSB) as WHEEL; A, B, X, Y as
     // DIAMOND, by place. The D-pad is a hat.
@@ -245,6 +245,7 @@ DeviceProfileSpec g920Spec() {
         {"PADDLES", {5, 4}, Place::Left},                // L Paddle, R Paddle
         {"WHEEL", {7, 6, 9, 8}, Place::Left},            // View, Menu, LSB, RSB: left and right, top to bottom
         {"DIAMOND", {3, 2, 1, 0}, Place::Right},         // Y, X, B, A: the diamond top, left, right, bottom
+        {"XBOX", {10}, Place::Right},                    // the Xbox button, on the bottom spoke
         {"SHIFTER", {12, 13, 14, 15, 16, 17, 18}, Place::Below},
     };
     spec.coreButtons = {0, 1, 2, 3, 5, 4};   // A, B, X, Y, L Paddle, R Paddle
@@ -337,6 +338,7 @@ DeviceProfileSpec g923Spec() {
         {"ROCKER", {19, 20}, Place::Left},               // Plus, Minus
         {"DIAMOND", {3, 2, 1, 0}, Place::Right},         // Y, X, B, A: the diamond top, left, right, bottom
         {"DIAL", {22, 21, 23}, Place::Right},            // Dial Left, Dial Right, Dial Enter
+        {"XBOX", {10}, Place::Right},                    // the Xbox button, on the bottom spoke
         {"SHIFTER", {12, 13, 14, 15, 16, 17, 18}, Place::Below},
     };
     return spec;
@@ -387,10 +389,10 @@ DeviceProfileSpec tmxSpec() {
     spec.pedalsReleasedAtMax = true;   // a real TMX's pedals rest at 1023 of 0..1023 (captures/tmx)
     // As two games' TMX presets (044F:B67F) name them: Project Motor Racing's Thrustmaster_TMX.xml (each button's
     // label) and Forza Horizon 5's TMX profile (UI_OK 4, UI_CANCEL 8, UI_X 2, UI_Y 9, UI_BACK 6, UI_START 7, shift
-    // down 0, up 1); DiRT Rally 2.0's agrees. LSB and RSB (5, 10): Project Motor Racing's only. 12, the Xbox
-    // button, is left out (it only powers an Xbox on): never pressed.
+    // down 0, up 1); DiRT Rally 2.0's agrees. LSB and RSB (5, 10): Project Motor Racing's only. 12: the Xbox
+    // button, on the base (Thrustmaster's TMX PRO manual, "PC mapping": 13); mappable, never auto-mapped.
     spec.buttonNames = {"L Paddle", "R Paddle", "X", "LB", "A", "LSB", "View",
-                        "Menu",     "B",        "Y", "RSB", "RB", ""};
+                        "Menu",     "B",        "Y", "RSB", "RB", "Xbox"};
     using Place = ButtonGroup::Place;
     spec.buttonGroups = {
         {"PADDLES", {0, 1}, Place::Left},                // L Paddle, R Paddle
@@ -398,6 +400,7 @@ DeviceProfileSpec tmxSpec() {
         // spoke's pair), left to right
         {"WHEEL", {3, 5, 10, 11, 6, 7}, Place::Below},
         {"DIAMOND", {9, 2, 8, 4}, Place::Right},         // Y, X, B, A: the diamond top, left, right, bottom
+        {"XBOX", {12}, Place::Right},                    // the Xbox button, on the base
     };
     spec.coreButtons = {4, 8, 2, 9, 0, 1};   // A, B, X, Y, L Paddle, R Paddle
     return spec;

@@ -304,7 +304,7 @@ inline constexpr std::size_t kRgtForceButton = kRgtButtons;
 
 // The TMX's buttons (Thrustmaster TMX PRO Force Feedback, 044F:B67F, docs/target-tmx.md): 13, as the real wheel's
 // HID report has them (captures/tmx): 0 L Paddle, 1 R Paddle, 2 X, 3 LB, 4 A, 5 LSB, 6 View, 7 Menu, 8 B, 9 Y,
-// 10 RSB, 11 RB (two games' TMX presets; LSB, RSB from one: tmxSpec); 12, the Xbox button, never pressed.
+// 10 RSB, 11 RB (two games' TMX presets; LSB, RSB from one: tmxSpec), 12 Xbox (on the base).
 inline constexpr std::size_t kTmxButtons = 13;
 // Thrustmaster TMX PRO Force Feedback (the TMX with its three T3PA pedals; 044F:B67F), as games see it with
 // Thrustmaster's driver: named "Thrustmaster TMX Racing Wheel" (the product string and the name Thrustmaster's

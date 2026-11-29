@@ -21,8 +21,8 @@ have a preset for it. All Targets: [targets.md](targets.md).
 ## Set up
 
 1. Mapping tab: **Target G920**, **Mode** Virtual (or Shim for an older DirectInput game).
-2. Check the Rig mapped A, B, X, Y, the paddles and the D-pad; map Menu, View, the stick buttons and the
-   shifter gears yourself if the game uses them.
+2. Check the Rig mapped A, B, X, Y, the paddles and the D-pad; map Menu, View, the stick buttons, Xbox and
+   the shifter gears yourself if the game uses them.
 3. **Steering rotation**: the game's full lock; the same in your wheel's software.
 
 ## Axes
@@ -42,7 +42,7 @@ Numbers as the game and the app count them (from 1). `target_N` in the INI is th
 | 8 | View | |
 | 9 | RSB (right stick button) | |
 | 10 | LSB (left stick button) | |
-| 11 | (unused: the real wheel's Xbox button, which only powers an Xbox on; WheelBri never presses it) | |
+| 11 | Xbox | |
 | 12 | (unused: the real wheel has it, nothing presses it) | |
 | 13-18 | Driving Force Shifter: gears 1-6 | |
 | 19 | Driving Force Shifter: reverse | |
@@ -62,7 +62,7 @@ The order is the G920's in PC mode (`joy.cpl` 1-11), then Logitech's Driving For
 ## Shadow view
 
 The G920 as it looks, with the Driving Force Shifter's gate. Buttons carry their printed labels
-(A B X Y, LSB / RSB, View, Menu); the paddles carry none. The Xbox button is left out.
+(A B X Y, LSB / RSB, View, Menu, Xbox); the paddles carry none.
 
 ## Known
 

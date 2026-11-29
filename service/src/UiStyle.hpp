@@ -50,6 +50,7 @@ inline constexpr ui::Colour kShadowOff{36, 39, 46};     // a control nothing dri
 inline constexpr ui::Colour kShadowRed{128, 50, 50};    // a red button at rest
 inline constexpr ui::Colour kShadowRedOff{70, 44, 48};  // a red button nothing drives
 inline constexpr ui::Colour kShadowBlack{24, 26, 30};   // a black button at rest
+inline constexpr ui::Colour kShadowLamp{220, 220, 220}; // the little light over its Xbox button
 inline constexpr ui::Colour kShadowKnob{30, 32, 38};    // the gear knob
 inline constexpr ui::Colour kShadowKnobTop{64, 68, 78}; // its highlight
 inline constexpr ui::Colour kActiveDeep{28, 104, 52};   // holes in a lit pedal

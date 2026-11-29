@@ -8,7 +8,8 @@
   feedback driver installed, WheelBri leaves it in place and Start says so in the log. Not yet tested in a game.
 - Mapping tab: every Target's buttons grouped by where they sit on the wheel (Paddles, Wheel, Diamond, Shifter...);
   groups with nothing mapped are left out, named on one line with **Unhide**.
-- The G920's, G923's and TMX's Xbox button is left out (it only powers an Xbox on).
+- The G920's, G923's and TMX's Xbox button: mappable in its own group (Xbox; never auto-mapped), drawn in the Shadow
+  view.
 - Changes while running, for every Target: a session started on WheelBri's default mapping uses your own mapping from
   your first change; Combined pedals, Centring spring, the RGT's AXES and PEDAL SET and the TMX's PEDAL MODE are used
   at once (Order and TrueForce still at the next Start).

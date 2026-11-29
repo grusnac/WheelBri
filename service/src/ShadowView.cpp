@@ -37,11 +37,12 @@ constexpr std::size_t kLWheel3 = 22;
 constexpr std::size_t kG25Buttons = 19;
 constexpr std::size_t kG27Buttons = 23;
 
-// The G920's (g920Spec): A B X Y 0..3, the paddles as above, Menu, View, RSB, LSB 6..9, gears 1-6 and R 12..18.
+// The G920's (g920Spec): A B X Y 0..3, the paddles as above, Menu, View, RSB, LSB, Xbox 6..10, gears 1-6 and R 12..18.
 constexpr std::size_t kMenu = 6;
 constexpr std::size_t kView = 7;
 constexpr std::size_t kRsb = 8;
 constexpr std::size_t kLsb = 9;
+constexpr std::size_t kXbox = 10;
 constexpr std::size_t kG920Gear1 = 12;
 constexpr std::size_t kG920Buttons = 19;
 // The G923 (Xbox and PC): the G920's 0..18, then its Plus / Minus rocker and the dial (g923Spec).
@@ -63,8 +64,8 @@ constexpr float kRgtWheelY = 238.0F;
 constexpr float kRgtWheelR = 140.0F;
 
 // The TMX's (tmxSpec): the paddles 0 and 1, X 2, the lower left pod's outer and inner 3 and 5, A 4, View and Menu 6
-// and 7, B 8, Y 9, the lower right pod's inner and outer 10 and 11 (Thrustmaster's TMX PRO manual, "PC mapping":
-// 1-12). 12, the base's Xbox button, is left out (tmxSpec): not drawn.
+// and 7, B 8, Y 9, the lower right pod's inner and outer 10 and 11, the base's Xbox button 12 (Thrustmaster's TMX PRO
+// manual, "PC mapping": 1-13).
 constexpr std::size_t kTmxLPaddle = 0;
 constexpr std::size_t kTmxRPaddle = 1;
 constexpr std::size_t kTmxX = 2;
@@ -77,6 +78,7 @@ constexpr std::size_t kTmxB = 8;
 constexpr std::size_t kTmxY = 9;
 constexpr std::size_t kTmxRightInner = 10;
 constexpr std::size_t kTmxRightOuter = 11;
+constexpr std::size_t kTmxXbox = 12;
 // The TMX's wheel: a little bigger than the RGT's, its face (pods, buttons, hub) the RGT's size, so the paddles fit
 // between the pods and the rim with room either side; a little lower, its steering line clear of the heading.
 constexpr float kTmxWheelY = 250.0F;
@@ -335,7 +337,7 @@ std::string ShadowView::printed(const std::size_t target) const {
     if (picture_ == Picture::G923 && target == kPlus) return "+";
     if (picture_ == Picture::G923 && target == kMinus) return "-";
     if (target >= gear1_ && target <= gear1_ + 6) return target == gear1_ + 6 ? "R" : std::to_string(target - gear1_ + 1);
-    return {};   // View, Menu: symbols; the paddles: nothing
+    return {};   // View, Menu, Xbox: symbols; the paddles: nothing
 }
 
 std::string ShadowView::axisLabel(const PedalConfig& pedal, const char* const fallback) const {
@@ -455,6 +457,14 @@ void ShadowView::printedOn(const float x, const float y, const std::size_t targe
         window_.fill(x, y, 4, 3, under);
     } else if (target == kMenu) {   // three lines
         for (const float k : {-3.0F, 0.0F, 3.0F}) window_.fill(x - 4, y + k - 1, 9, 1.6F, ink);
+    } else if (target == kXbox) {   // the sphere with its X
+        window_.fillEllipse(x, y, 6, 6, ink);
+        for (const float d : {1.0F, -1.0F}) {
+            constexpr float kW = 0.7F;
+            polygon({{x - 4 - kW, y - d * (4 - kW)}, {x - 4 + kW, y - d * (4 + kW)}, {x + 4 + kW, y + d * (4 - kW)},
+                     {x + 4 - kW, y + d * (4 + kW)}},
+                    under);
+        }
     } else {
         const std::string text = printed(target);
         if (!text.empty()) textCentred(x, y - 4, text, ink);
@@ -827,7 +837,7 @@ void ShadowView::drawRgtWheel(const WheelState& state, const std::uint32_t press
 // The TMX (Thrustmaster's front view of the TMX, its TMX PRO manual's PC mapping for the numbers): the long paddles
 // behind the side spokes, the black plate under the rim, the raised pods (Y X and A B over the hub's sides, two
 // buttons each lower down, "LB" and "RB" printed under them), the D-pad left of the hub, View and Menu at the top of
-// the bottom spoke. The face the RGT's size
+// the bottom spoke, and the base's Xbox button where it shows through the wheel, lower right. The face the RGT's size
 // in a slightly bigger rim (kTmxWheelR), so the curved paddles fit between them. The face buttons in their own colours,
 // the game's number on each button.
 void ShadowView::drawTmxWheel(const WheelState& state, const std::uint32_t pressed, const std::int8_t hat) {
@@ -980,6 +990,11 @@ void ShadowView::drawTmxWheel(const WheelState& state, const std::uint32_t press
     button(menu, kTmxMenu, kSmallR * F, style::kShadowBlack, style::kText);
     beside(view.y - 4, kTmxView, true);
     beside(menu.y - 4, kTmxMenu, false);
+
+    // The base's Xbox button, where it shows through the wheel (between the bottom spoke and the rim, lower right).
+    const ShapePoint xboxButton = at(0.51F, 0.60F);
+    button(xboxButton, kTmxXbox, kFaceR * F, style::kShadowKey, style::kDark);
+    beside(xboxButton.y - 4, kTmxXbox, false);
 }
 
 // The RGT's sequential shifter on its base, the base's bottom level with the pedals': the knob leans to the side the
@@ -1352,6 +1367,15 @@ void ShadowView::drawG920Buttons(const float cx, const float cy, const float r, 
             window_.text(rightX, c.y - 4, name, labelColour(key.target, pressed));
         }
     }
+
+    // The Xbox button on the bottom spoke, its little light above it; its label under it.
+    const ShapePoint xb = at(0, 0.57F);
+    window_.fillEllipse(xb.x, xb.y - 0.10F * r, 1.2F, 1.2F, style::kShadowLamp);
+    const Colour colour = controlColour(kXbox, pressed, style::kShadowBlack);
+    window_.fillEllipse(xb.x, xb.y, 0.065F * r + 1, 0.065F * r + 1, style::kShadowEdge);
+    window_.fillEllipse(xb.x, xb.y, 0.065F * r, 0.065F * r, colour);
+    printedOn(xb.x, xb.y, kXbox, inkOn(kXbox, pressed), colour);
+    textCentred(xb.x, xb.y + 0.09F * r, cut(label(kXbox), 12), labelColour(kXbox, pressed));
 
     if (g923) drawG923Extras(at, r, leftX, rightX, pressed);
 }

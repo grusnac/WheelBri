@@ -64,7 +64,7 @@ TEST(DeviceIdentity, DirectInputProductGuidForG920) {
 TEST(DeviceProfile, G920ButtonNames) {
     const DeviceProfile profile(g920Spec());
     EXPECT_EQ(profile.buttonName(0), "A");
-    EXPECT_TRUE(profile.buttonName(10).empty());       // joy.cpl 11, the Xbox button: left out
+    EXPECT_EQ(profile.buttonName(10), "Xbox");         // joy.cpl 11
     EXPECT_TRUE(profile.buttonName(11).empty());       // joy.cpl 12: there, but nothing presses it
     EXPECT_EQ(profile.buttonName(12), "Gear 1");       // joy.cpl 13, Logitech's shifter FAQ
     EXPECT_EQ(profile.buttonName(17), "Gear 6");
@@ -79,8 +79,7 @@ TEST(DeviceProfile, OnlyTheG920sOwnButtonsReachTheGame) {
     WheelState state;
     state.buttons = 0xFFFFFFFFU;
     const std::uint32_t buttons = profile.encode(state).buttons;
-    EXPECT_EQ(buttons, 0x7F3FFU);            // 0-9 and 12-18
-    EXPECT_EQ(buttons & (1U << 10), 0U);     // Xbox: left out (it only powers an Xbox on)
+    EXPECT_EQ(buttons, 0x7F7FFU);            // 0-10 (10: Xbox) and 12-18
     EXPECT_EQ(buttons & (1U << 11), 0U);     // the unused 12th
     EXPECT_EQ(buttons >> 19, 0U);            // nothing above the shifter
 }
@@ -185,7 +184,7 @@ TEST(DeviceProfile, G923IsTheG920WithFiveMoreButtons) {
     const TargetReport wheelReport = g920.encode(state);
     EXPECT_EQ(g923Report.steering, wheelReport.steering);
     EXPECT_EQ(g923Report.throttle, wheelReport.throttle);
-    EXPECT_EQ(g923Report.buttons, ((1U << kG923Buttons) - 1U) & ~(1U << 10) & ~(1U << 11));   // all but Xbox, 12th
+    EXPECT_EQ(g923Report.buttons, ((1U << kG923Buttons) - 1U) & ~(1U << 11));   // all 24 but the unused 12th
 }
 
 // The Mapping tab's button groups: every named button once, related ones together.
@@ -227,6 +226,8 @@ TEST(ButtonLayout, G920DiamondOnTheRightAndTheShifterBelow) {
     for (const std::size_t b : {7, 6, 9, 8}) {   // View, Menu, LSB, RSB: WHEEL, the left column
         EXPECT_EQ(find(b).column, 0) << b;
     }
+    EXPECT_EQ(find(10).column, 1);   // Xbox: XBOX, the right column, under DIAMOND
+    EXPECT_GT(find(10).y, find(0).y);
     // The gears below both columns, two a row: Gear 1 left, Gear 2 right on one row.
     const ButtonCell gear1 = find(kG920FirstGear);
     const ButtonCell gear2 = find(kG920FirstGear + 1);
@@ -234,7 +235,7 @@ TEST(ButtonLayout, G920DiamondOnTheRightAndTheShifterBelow) {
     EXPECT_EQ(gear2.column, 1);
     EXPECT_FLOAT_EQ(gear1.y, gear2.y);
     EXPECT_GT(gear1.y, find(8).y);    // below RSB, the left column's last
-    EXPECT_GT(gear1.y, find(0).y);    // and A, the right column's
+    EXPECT_GT(gear1.y, find(10).y);   // and Xbox, the right column's
     EXPECT_FLOAT_EQ(layout.height, find(kG920FirstGear + 6).y + kButtonRowH);
 }
 
@@ -493,6 +494,12 @@ TEST(DeviceProfile, TmxIsThrustmastersName) {
     ASSERT_NE(wheel, groups.end());
     EXPECT_EQ(wheel->place, ButtonGroup::Place::Below);
     EXPECT_EQ(wheel->buttons, (std::vector<std::size_t>{3, 5, 10, 11, 6, 7}));
+    // The Xbox button (on the base): its own group, never auto-mapped.
+    EXPECT_EQ(tmx->buttonName(12), "Xbox");
+    const auto xbox =
+        std::find_if(groups.begin(), groups.end(), [](const ButtonGroup& g) { return g.name == "XBOX"; });
+    ASSERT_NE(xbox, groups.end());
+    EXPECT_EQ(xbox->buttons, (std::vector<std::size_t>{12}));
     EXPECT_EQ(tmx->coreButton(CoreButton::LPaddle), 0);
     EXPECT_EQ(tmx->coreButton(CoreButton::RPaddle), 1);
     // Pedals released at the top, as a real TMX's (1023 of 0..1023 at rest).

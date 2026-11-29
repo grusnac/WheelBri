@@ -219,7 +219,7 @@ receives after your mapping, so it is the place to check a mapping in action.
 
 - **Buttons** light while pressed. On each is its number as the game counts it (from 1 in Logitech order, from
   0 in Native); on the G920 and G923, what is printed on the real button instead (A B X Y, LSB / RSB, View, Menu,
-  the G923's + and -), and nothing on their paddles.
+  Xbox, the G923's + and -), and nothing on their paddles.
 - **Beside each button**: the label you gave its control in the Rig tab, or the wheel's own name (Red 2, a gear) when
   the control has none.
 - **Faint** controls have nothing mapped to them: the quick way to spot what is left to map.

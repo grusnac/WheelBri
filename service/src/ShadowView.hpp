@@ -23,7 +23,7 @@ namespace wheelbri::service {
 // The Mapping tab's Shadow view while a session runs: the target drawn as flat shapes (its wheel, pedals and shifter,
 // as they sit on the real one), every control lit while the game sees it pressed. On each button its number as the
 // game numbers it (gameButtonNumber: from 1 in Logitech's driver order, from 0 in the native order), or, on the G920,
-// what the real one has printed there (A, LSB, the View / Menu symbols, the gears); beside it the rig's label
+// what the real one has printed there (A, LSB, the View / Menu / Xbox symbols, the gears); beside it the rig's label
 // for what drives it (Rig tab, [button_labels]), or the target's own name when that control has none; a control
 // nothing drives is faint. On the right, what is pressed now ("yours -> target"). It shows what the game
 // gets (the mapped report), not the rig's raw input: the List view (MappingView's live page) has that.
@@ -67,7 +67,7 @@ public:
     [[nodiscard]] std::string number(std::size_t target) const;
     [[nodiscard]] std::string label(std::size_t target) const;
     // What the G920 has printed on target button `target` ("A", "LSB", a gear's "1".."R"); "" where it is a symbol
-    // (View, Menu), nothing (the paddles) or the target is not the G920.
+    // (View, Menu, Xbox), nothing (the paddles) or the target is not the G920.
     [[nodiscard]] std::string printed(std::size_t target) const;
     // Whether anything drives target button `target` (its main source or one of its secondaries).
     [[nodiscard]] bool driven(std::size_t target) const;
@@ -92,7 +92,7 @@ private:
     void roundedRectBelow(float x, float y, float w, float h, float r, float fromY, ui::Colour colour);
     void annularArc(float cx, float cy, float outer, float inner, float fromDeg, float toDeg, ui::Colour colour);
     void numberOn(float x, float y, std::size_t target, bool pressed);
-    // The G920's print on a button in `ink`: its letters, or View's and Menu's symbols drawn small; `under`
+    // The G920's print on a button in `ink`: its letters, or View's, Menu's and Xbox's symbols drawn small; `under`
     // is the button's own colour (the symbols' cut-outs).
     void printedOn(float x, float y, std::size_t target, ui::Colour ink, ui::Colour under);
     // The print's colour: dark on a lit button, `idle` on a driven one, faint on one nothing drives.

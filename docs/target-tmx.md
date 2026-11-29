@@ -7,7 +7,7 @@ GRID (2019). All Targets: [targets.md](targets.md).
 | | |
 |---|---|
 | Ids | 044F:B67F, "Thrustmaster TMX Racing Wheel" (the name Thrustmaster's driver gives it, and the one games look for) |
-| Buttons | 12 (the real wheel's 13th, its Xbox button, is left out), D-pad as a hat |
+| Buttons | 13 (the 13th: Xbox, on the base), D-pad as a hat |
 | Rotation | up to 900 degrees, as the real wheel |
 | Modes | Virtual (Windows 11, Linux) and Shim |
 | Extras | PEDAL MODE (Normal / Swapped), as the wheel's MODE button; centring spring |
@@ -25,7 +25,7 @@ same to games. The clutch is always there, as the T3PA has one.
 ## Set up
 
 1. Mapping tab: **Target TMX**, **Mode** Virtual (or Shim for a DirectInput game).
-2. The Rig maps A, B, X, Y and the paddles (below). Map LB, RB, View, Menu, LSB and RSB yourself.
+2. The Rig maps A, B, X, Y and the paddles (below). Map LB, RB, View, Menu, LSB, RSB and Xbox yourself.
 3. **Steering rotation**: the game's full lock, at most 900; the same in your wheel's software.
 4. **PEDAL MODE** (Normal by default): as the real wheel's MODE button (held 2 seconds; its light red when normal,
    green when swapped), Swapped trades the throttle and the clutch. Thrustmaster says to keep it normal with the T3PA.
@@ -64,7 +64,7 @@ the one Thrustmaster's driver gives. Names as two games' TMX presets give them (
 | 10 | Y | upper left pod, outer | Y |
 | 11 | RSB | lower right pod, inner | |
 | 12 | RB | lower right pod, outer | |
-| 13 | (unused: the real wheel's Xbox button, on the base; WheelBri never presses it) | | |
+| 13 | Xbox | on the base | |
 | hat | D-pad | left of the hub | D-pad |
 
 Not checked on a real TMX: the manual's Xbox page calls the lower pods' inner buttons LB and RB, the games' presets
@@ -85,7 +85,7 @@ the outer ones. The numbers are right either way.
 
 The TMX from the front: the curved paddles, Y X and A B on the upper pods in their colours (letters printed above
 them), the D-pad, the lower pods with LB and RB printed under them, View and Menu on the bottom spoke, the game's
-number on each button, the three pedals. The Xbox button is left out.
+number on each button, the base's Xbox button where it shows through the wheel, lower right, the three pedals.
 
 ![The Shadow view with Target TMX, running](images/live-shadow-tmx.png)
 
