@@ -113,6 +113,12 @@ public:
     }
     [[nodiscard]] bool has(const std::string& value) const { return find(value) != nullptr; }
     [[nodiscard]] bool hasPart(const std::string& part) const { return holding(part) != nullptr; }
+    // Every text drawn, in order, one space between: a hover text wrapped over lines reads as one again.
+    [[nodiscard]] bool hasWrapped(const std::string& part) const {
+        std::string all;
+        for (const Text& text : texts) all += text.value + " ";
+        return all.find(part) != std::string::npos;
+    }
     [[nodiscard]] std::size_t count(const std::string& value) const {
         std::size_t n = 0;
         for (const Text& text : texts) n += text.value == value ? 1 : 0;
@@ -608,7 +614,7 @@ TEST_F(EditView, AControlUsedTwiceIsNotSaved) {
     EXPECT_EQ(own(), before);
     // The save state: red, blinking (lit, unlit, lit every half second); its hover text says why and what to do.
     ASSERT_TRUE(stateIs(style::kWarning));
-    EXPECT_TRUE(window_.hasPart("Change it again, or press Default."));
+    EXPECT_TRUE(window_.hasWrapped("Change it again, or press Default."));
     nowMs_ += 500;
     frame();
     ASSERT_TRUE(window_.stateBox().has_value());
@@ -822,12 +828,12 @@ TEST_F(EditView, DefaultDropsTheOwnMapping) {
     open();
     frame();
     ASSERT_TRUE(stateIs(style::kActive));   // green: WheelBri's default, saved
-    EXPECT_TRUE(window_.hasPart("WheelBri's default mapping for the G920, saved."));
+    EXPECT_TRUE(window_.hasWrapped("WheelBri's default mapping for the G920, saved."));
     ASSERT_TRUE(click("Invert"));
     frame();
     ASSERT_TRUE(std::filesystem::exists(picker_->ownPath()));
     ASSERT_TRUE(stateIs(style::kMine));   // violet: yours, saved
-    EXPECT_TRUE(window_.hasPart("Your own mapping for the G920, saved."));
+    EXPECT_TRUE(window_.hasWrapped("Your own mapping for the G920, saved."));
     // Default right of the save state, next to the version; no Undo.
     const Window::Text* const defaultText = window_.find("Default");
     ASSERT_NE(defaultText, nullptr);
@@ -3378,7 +3384,7 @@ TEST_F(EditView, TheMappingPageScrollsWhenItDoesNotFit) {
     frame();
     EXPECT_EQ(picker_->buttonOrder(), ButtonOrder::Native);
     EXPECT_FALSE(window_.hasPart("Saved"));   // no status line
-    EXPECT_TRUE(stateIs(style::kMine));
+    EXPECT_TRUE(stateIs(style::kActive));      // Native with no mapping of the user's: WheelBri's default
     view_->onKey(ui::kHome);
     frame();
     EXPECT_EQ(view_->scrolled(), 0.0F);

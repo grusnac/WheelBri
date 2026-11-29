@@ -832,6 +832,7 @@ TEST_F(AppRun, SideBySide) {
 // Stopped, the Live tab is greyed: a click (or S) only says it needs Start, and the tab stays as it was.
 TEST_F(AppRun, LiveTabNeedsStart) {
     setUpRig();
+    listGame();   // Mode Shim is Ready only with a game listed
     plugWheel();
     waitFor("Ready", false);
     press("m");
