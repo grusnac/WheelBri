@@ -90,6 +90,34 @@ Windows 7, 8 and 8.1 without Microsoft's Universal C Runtime (update KB2999226),
 `WheelBri-<version>-setup.exe /Q` runs `wheelbri-setup.exe --quiet` too. Exit code 0: installed; 1: failed. Either way
 the log says what happened: `%LOCALAPPDATA%\wheelbri\logs\wheelbri-install-<date>-<NN>.log`.
 
+## Windows: run from the zip, without installing
+
+To try a release without installing it: unzip `WheelBri-<version>.zip` into a folder of your own and start
+`wheelbri.exe` there. Nothing goes into Program Files, the Start menu or Settings > Apps, and there is no WheelBri
+Helper, so:
+
+| Mode | Start `wheelbri.exe` |
+|---|---|
+| Mode Shim (any Windows) | as usual |
+| Mode Virtual (Windows 11) | right-click > **Run as administrator**; else the app shows `HELPER NOT INSTALLED` |
+
+The first **Start** in Mode Virtual installs the virtual wheel driver and its certificate from the folder's `driver\`,
+then puts the hiding filter on your rig's devices; Windows restarts those devices (no restart of Windows). Settings and
+logs are the same as an installed WheelBri's (`%LOCALAPPDATA%\wheelbri`).
+
+**Remove:** the Uninstaller does not know about this folder. Close WheelBri, open PowerShell as Administrator in the
+folder and run, in this order (the certificate stays while the hiding filter is installed):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\driver\hide\uninstall-hide.ps1
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\driver\uninstall-driver.ps1 -RemoveCertificate
+```
+
+Then delete the folder. Your rig, mappings and settings stay in `%LOCALAPPDATA%\wheelbri`.
+
 ## Windows: the uninstaller
 
 Start menu > WheelBri > **Uninstaller** (or Settings > Apps > WheelBri, or `Uninstaller.exe` in the install folder).
