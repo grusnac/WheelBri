@@ -112,13 +112,7 @@ void MappingEditView::refreshDevices() {
 }
 
 void MappingEditView::load() {
-    // Another Target: its own mapping, its own undo list.
-    if (const int target = static_cast<int>(picker_.target()); target != undoTarget_) {
-        undo_.clear();
-        undoTarget_ = target;
-    }
     notSaved_.reset();
-    undoing_ = false;
     mode_ = Mode::Idle;
     field_ = Field::None;
     dragging_ = false;
@@ -227,8 +221,6 @@ void MappingEditView::autoSave() {
     if (!loaded_ || !dirty()) return;   // while a session runs too: it takes the mapping at once (LiveMapping.hpp)
     if (field_ != Field::None || dragging_ || thresholdDragging_ || mode_ != Mode::Idle) return;   // not done yet
     if (notSaved_ && *notSaved_ == edit_) return;                           // said why already: not again
-    const MappingModel before = saved_;
-    const bool undoing = std::exchange(undoing_, false);
     save();
     if (statusError_ || dirty()) {   // not saved (or read back differently): not tried again until the next change
         notSaved_ = edit_;
@@ -236,31 +228,17 @@ void MappingEditView::autoSave() {
     }
     notSaved_.reset();
     toast_.clear();   // every change saves: no message for each
-    status_ = undoing        ? (inUseNow() ? "Undone and saved: in use now." : "Undone and saved.")
-              : inUseNow()   ? "Saved: in use now."
-              : locked_      ? "Saved. The next Start uses it."
-                             : "Saved. Start uses it.";
-    if (!undoing) {
-        undo_.push_back(before);
-        if (undo_.size() > kMaxUndo) undo_.erase(undo_.begin());
-    }
+    status_ = inUseNow() ? "Saved: in use now." : locked_ ? "Saved. The next Start uses it." : "Saved. Start uses it.";
 }
 
-void MappingEditView::undo() {
-    if (!loaded_) return;
-    field_ = Field::None;
-    if (dirty()) {   // a change that could not be saved: dropped
-        edit_ = saved_;
-        notSaved_.reset();
-        status_ = "Change dropped.";
-        statusError_ = false;
-        return;
+std::string MappingEditView::saveStateText(const std::string& target) const {
+    if (dirty()) {
+        // The status says why ("Not saved: a control is used twice ..."), when it has.
+        return (statusError_ && !status_.empty() ? status_ : std::string("Not saved.")) +
+               " Change it again, or press Default.";
     }
-    if (undo_.empty()) return;
-    edit_ = undo_.back();
-    undo_.pop_back();
-    undoing_ = true;   // autoSave writes it, without putting it on the list again
-    WE_LOG_INFO(log(), "mapping: undo ({} more)", undo_.size());
+    return builtIn_ ? "WheelBri's default mapping for the " + target + ", saved."
+                    : "Your own mapping for the " + target + ", saved. Default goes back to WheelBri's.";
 }
 
 bool MappingEditView::gameValuesChanged() const {
@@ -931,20 +909,13 @@ void MappingEditView::draw() {
                                                    : std::string(ConfigPicker::targetName(picker_.target()));
     // The scrolled part first: the top rows below are drawn over what is scrolled up under them.
     if (page_ == Page::Mapping && loaded_) drawScrolled(28 + picker_.rowsHeight(), target);
-    // The top row: the title left; Default, Save and Revert right, left of the version (Version.hpp). The second row:
-    // Target and Mode left; with Mode Shim, the app draws the shim's game at its right (App: gamesRowX).
-    const float revertX = canvasW() - kVersionReserve - 80;
-    const float saveX = revertX - 8 - 80;
-    const float defaultX = saveX - 8 - 104;
-    // Left of Default: "custom" while the user's own saved mapping is in use, nothing with WheelBri's default.
-    constexpr std::string_view kCustom = "custom";
-    const float customX = defaultX - 10 - static_cast<float>(kCustom.size()) * ui::kCharWidth;
-    if (!builtIn_ && page_ != Page::Games) {
-        window_.text(customX, 6, std::string(kCustom), kMine);
-        tip(customX - 4, 2, defaultX - customX, 16, "Your saved mapping, not the default.");
-    }
-    // The Games page has no Default, Save or Revert: its subtitle reaches the version.
-    const float titleEnd = page_ == Page::Games ? revertX + 80 : builtIn_ ? defaultX : customX;
+    // The top row: the title left; the save state and Default right, Default next to the version (Version.hpp). The
+    // second row: Target and Mode left.
+    const float versionX = canvasW() - kVersionReserve;
+    const float defaultX = versionX - 104;
+    const float stateX = defaultX - 8 - style::kStateBoxWidth;
+    // The Games page has neither: its subtitle reaches the version.
+    const float titleEnd = page_ == Page::Games ? versionX : stateX;
     const auto subtitle = [&](const float x, const std::string& text, const ui::Colour colour = kDim) {
         window_.text(x, 4, fit(text, static_cast<std::size_t>(std::max(0.0F, (titleEnd - 12 - x) / ui::kCharWidth))),
                      colour);
@@ -977,7 +948,7 @@ void MappingEditView::draw() {
         }
     }
 
-    // The target (fixed inputs, picked with < >) and how it runs, "custom", Default, Save and Revert: the Mapping tab's
+    // The target (fixed inputs, picked with < >) and how it runs, the save state and Default: the Mapping tab's
     // alone. The Games page saves its own values as they change (saveGameValues).
     if (page_ == Page::Games) {
         // Which Target and Mode the values below are for (each target keeps its own): shown here, changed on the
@@ -1035,20 +1006,16 @@ void MappingEditView::draw() {
     picker_.draw(4, 18, !locked_, [this](const float x, const float y, const float w, const float h, std::string text) {
         tip(x, y, w, h, std::move(text));
     });
-    // Saved as you change it: where Save was, whether it is ("saved", or "not saved" in red); Undo instead of Revert.
-    // Not while a session runs: it deletes the file the session reads.
+    // Default: not while a session runs (it deletes the file the session reads).
     button(defaultX, 2, "Default", [this] { dropOwnEdits(); }, false, !builtIn_ && !locked_, 104);
-    const bool unsaved = loaded_ && dirty();
-    const std::string saveState = unsaved ? "not saved" : "saved";
-    window_.text(saveX + 80 - static_cast<float>(saveState.size()) * ui::kCharWidth, 6, saveState,
-                 unsaved ? kWarning : kDim);
-    tip(saveX, 2, 80, 16,
-        unsaved ? "This change could not be saved: the red line right of MAPPING says why. Undo drops it."
-                : "Every change is saved at once; Start uses what you see. Accessories it uses must be plugged in to "
-                  "start.");
-    const bool canUndo = loaded_ && (unsaved || !undo_.empty());
-    button(revertX, 2, "Undo", [this] { undo(); }, false, canUndo, 80);
-    tip(revertX, 2, 80, 16, "Goes back one change, as many times as you like (until the Target changes).");
+    // Saved as you change it; the state left of Default: green WheelBri's default, violet the user's own mapping, red
+    // and blinking a change that could not be saved. Its hover text says it in words.
+    if (loaded_) {
+        const bool unsaved = dirty();
+        const bool lit = !unsaved || (nowMs() / kBlinkMs) % 2 == 0;
+        style::stateBox(window_, stateX, 2, unsaved ? kWarning : builtIn_ ? kActive : kMine, lit);
+        tip(stateX, 2, style::kStateBoxWidth, 16, saveStateText(target));
+    }
     tip(defaultX, 2, 104, 16,
         locked_ ? "Deletes your own mapping for this Target: once stopped (the running session reads it)."
                 : "Deletes your own mapping for this Target: WheelBri's default mapping again.");

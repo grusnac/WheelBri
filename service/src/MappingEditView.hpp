@@ -90,7 +90,7 @@ public:
     // may just have saved it; the rig's mapping follows it).
     void update();
     void draw();
-    // The hover text, after everything else in the window (the app draws the shim's game row over the tab).
+    // The hover text, after everything else in the window.
     void drawTooltip();
     // While a session runs or starts: the Target, the Mode, Default, Delete, Button order and TrueForce are fixed. The
     // rest stays editable: each change is saved, and the session uses it at once when it runs this file or started on
@@ -233,11 +233,11 @@ private:
     [[nodiscard]] bool missing(const SourceRef& source, bool axis) const;
     void save();
     // Save as you change (the Mapping page): once a change is done (no typing, dragging or picker open), it is
-    // written, and the mapping before it goes on the undo list (at most kMaxUndo). Not saved (a control used twice,
-    // a file that cannot be written): the status says why, and it is not tried again until the next change.
+    // written. Not saved (a control used twice, a file that cannot be written): the status says why, and it is not
+    // tried again until the next change.
     void autoSave();
-    // Undo: drops a change that could not be saved, else goes back to the mapping before the last one (saved again).
-    void undo();
+    // The save state's hover text: WheelBri's default or the user's own mapping, saved; or why a change is not.
+    [[nodiscard]] std::string saveStateText(const std::string& target) const;
     // The Games page's values ([game_rotation], [game_settings], [game_tuning]) differ from the saved ones.
     [[nodiscard]] bool gameValuesChanged() const;
     void saveGameValues();   // saves those alone, as they change
@@ -508,11 +508,7 @@ private:
     std::unique_ptr<IDeviceProfile> profile_;
     MappingModel saved_;
     MappingModel edit_;
-    static constexpr std::size_t kMaxUndo = 50;
-    std::vector<MappingModel> undo_;           // the saved mappings before each change, oldest first
-    int undoTarget_ = -1;                      // the Target they are for (another Target: the list starts again)
     std::vector<std::size_t> renumbered_;      // readRenumbered: rows marked "number changed", ascending
-    bool undoing_ = false;                     // the next save is an Undo's: nothing goes on the list
     std::optional<MappingModel> notSaved_;     // the change that could not be saved (not tried again)
     std::vector<DeviceLabels> devices_;
     std::uint64_t devicesReadMs_ = 0;

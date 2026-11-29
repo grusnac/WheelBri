@@ -66,18 +66,12 @@ constexpr ui::Colour kDark = style::kDark;
 // (kWidth x kHeight) and grows with the window (UiWindow.hpp). Every tab has the controls at the right end of the tab
 // bar, which is at the bottom: the status (ready, what is missing, running...), then Start (Stop while a session runs),
 // as tall as the tab buttons, kept at the right edge (App::startX, stopX, tabBarTop); the greyed Start's list says what
-// is missing (App::showChecklist). The shim's games row is on the Mapping tab only, in its top row.
+// is missing (App::showChecklist).
 constexpr float kWidth = MappingView::kWidth;
 constexpr float kViewTop = 0;
 constexpr float kHeight = MappingView::kHeight;
-constexpr float kControlsY = 0;            // the top row: the shim's games
-constexpr float kControlsHeight = 16;
 constexpr float kButtonWidth = 68;         // Start (Stop while a session runs): one button, at the right end
-constexpr float kGamesX = 220;              // the live view: the shim's games ("Game < name > Games (N)"), 370 wide
-constexpr float kGamesWidth = 370;
-constexpr float kGamesEditorY = 18;         // the Mapping tab's editor: its second row, at the right edge
-constexpr std::size_t kHeaderChars = 50;    // the live view's title on the Mapping tab...
-constexpr std::size_t kHeaderCharsShim = 26;   // ...and with the games row next to it
+constexpr std::size_t kHeaderChars = 50;    // the live view's title on the Mapping tab
 // The app's popups (a question or a notice), over everything: centred (App::popupX, popupY).
 constexpr float kPopupW = 600;
 constexpr std::size_t kPopupChars = 70;
@@ -422,8 +416,7 @@ private:
                                                     }
                                                     const GameProfile* const known = gameInFolder(folder, games);
                                                     return known != nullptr ? known->label : std::string();
-                                                },
-                                                [this] { openGamesTab(); }});
+                                                }});
         mapping_->setShimGames(games_.get());
         // The Logs tab while no session shows (stopped, starting): a view of its own, used for that page only.
         logsProfile_ = makeProfile("g920");
@@ -485,13 +478,6 @@ private:
                     } else {
                         idleTab_ = IdleTab::Mapping;
                     }
-                    continue;
-                }
-                // The shim's game (only with Mode Shim), where gamesRowX / gamesRowY put it.
-                if (showingMapping() && shimTarget() && !(editingMapping && mapping_->popupOpen()) &&
-                    click.y >= gamesRowY() && click.y < gamesRowY() + kControlsHeight && click.x >= gamesRowX() &&
-                    click.x < gamesRowX() + kGamesWidth) {
-                    games_->onClick(click.x, click.y);
                     continue;
                 }
                 // The panel, in its own coordinates; the tab bar at its bottom.
@@ -648,13 +634,6 @@ private:
     // Where things are on the canvas now (it grows with the window): the tab bar at the bottom, Start and Stop at its
     // right end, popups centred.
     [[nodiscard]] float tabBarTop() const { return window_->height() - MappingView::kTabBarHeight; }
-    // The shim's game row: in the Mapping tab's editor its second row at the right edge (where Default, Save and Revert
-    // were: they are in the top row now); in the live view the top row, next to the title.
-    [[nodiscard]] float gamesRowX() const {
-        return showingMappingEditor() ? editorPane_->width() - 4 - kGamesWidth : kGamesX;
-    }
-    // The editor's place also while it shows during a session (the live view's Edit).
-    [[nodiscard]] float gamesRowY() const { return showingMappingEditor() ? kGamesEditorY : kControlsY; }
     [[nodiscard]] float buttonsY() const { return tabBarTop() + 4; }   // Start / Stop, level with the tab buttons
     // Start and Stop are one button (Start while stopped, Stop from Starting to Stopped), at the bar's right end.
     [[nodiscard]] float stopX() const { return window_->width() - 4 - kButtonWidth; }
@@ -803,8 +782,7 @@ private:
         pendingWayNotice_ = Notice{title, text};
     }
 
-    // The Mapping tab (the editor) or the Live tab (running): the only places with the shim's games row (Start, Stop
-    // and the status are on every tab).
+    // The Mapping tab (the editor) or the Live tab (running).
     [[nodiscard]] bool showingMapping() const {
         return view_ != nullptr ? view_->tab() == MappingView::Tab::Mapping || view_->tab() == MappingView::Tab::Live
                                 : idleTab_ == IdleTab::Mapping;
@@ -888,7 +866,7 @@ private:
         }
     }
 
-    // The target is G920 in-game shim: the games row shows, and Start needs a game.
+    // The target is G920 in-game shim: Start needs a listed game.
     [[nodiscard]] bool shimTarget() const { return picker_ != nullptr && !picker_->virtualDevice(); }
 
     Button startButton() const {
@@ -1145,7 +1123,7 @@ private:
                 view_->setButtonOrder(info->buttonOrder);
                 view_->setRgtMode(info->rgtMode);
                 mappingShown_ = 0;   // the session's count starts again with it
-                view_->setHeaderChars(sessionShim_ ? kHeaderCharsShim : kHeaderChars);
+                view_->setHeaderChars(kHeaderChars);
                 view_->setShimMode(sessionShim_);
                 view_->setSessionLine(std::string("Target ") + ConfigPicker::targetName(picker_->target()) +
                                       "  Mode " + ConfigPicker::wayName(picker_->way()));
@@ -1237,20 +1215,11 @@ private:
         }
         drawControls();   // every tab
         drawVersion();
-        // The editor's hover text over everything it shares the window with (the shim's game row), under the panels.
+        // The editor's hover text over everything it shares the window with, under the panels.
         if (showingEditor() && !popup_) mapping_->drawTooltip();
         if (showingSetup() && !popup_) setup_->drawHoverText();
         if (popup_) drawPopup();
         window_->present();
-    }
-
-    // The Games tab, from the Mapping tab's game row (its Games button), stopped or running.
-    void openGamesTab() {
-        if (view_ != nullptr) {
-            view_->setTab(MappingView::Tab::Games);
-        } else {
-            idleTab_ = IdleTab::Games;
-        }
     }
 
     // What the session bar shows: the target, the mode, the game (the shim's, or what runs), and whether that game does
@@ -1357,7 +1326,7 @@ private:
         window_->text(right - 4 - static_cast<float>(version.size()) * ui::kCharWidth, 6, version, kDim);
     }
 
-    // The controls at the tab bar's right end, on every tab: the status, Start, Stop; the games row on the Mapping tab.
+    // The controls at the tab bar's right end, on every tab: the status, Start, Stop.
     void drawControls() {
         std::string status;
         ui::Colour colour = kText;
@@ -1379,6 +1348,9 @@ private:
                     status = "Looking for the rig...";
                     colour = kDim;
 
+                } else if (shimTarget() && !games_->hasGame()) {
+                    status = "NO GAME: GAMES TAB";   // Mode Shim readies the listed games: add one on the Games tab
+                    colour = kWarning;
                 } else if (lastResult_ && *lastResult_ != 0) {
                     status = "Start failed (Logs)";   // the Logs tab says why, in red
                     colour = kWarning;
@@ -1443,9 +1415,6 @@ private:
             }
         }
         status = fit(status, static_cast<std::size_t>(std::max(4.0F, room / ui::kCharWidth)));
-        if (shimTarget() && showingMapping()) {
-            games_->draw(gamesRowX(), gamesRowY(), state_ == State::Stopped && !popup_);
-        }
         const float statusX = startX() - 12 - static_cast<float>(status.size()) * ui::kCharWidth;
         window_->text(statusX, tabBarTop() + 10, status, colour);
         chipW_ = 0;

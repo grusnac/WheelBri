@@ -29,7 +29,7 @@ A one-page list. How to use each: [user-guide.md](user-guide.md).
   11 and 12 on the stick's base.
 - **TMX**: PEDAL MODE (Normal or Swapped), as the real wheel's MODE button; centring spring 0-100%.
 - **Live editing**: every change is saved and used at once, even while a game runs (only Target, Mode, Order and
-  TrueForce wait for the next Start). **Undo** one change at a time; **Default** back to WheelBri's mapping.
+  TrueForce wait for the next Start). A light shows whether it is saved; **Default** back to WheelBri's mapping.
 - **Side by side**: the editor and the Live tab in one window.
 
 ## While you play

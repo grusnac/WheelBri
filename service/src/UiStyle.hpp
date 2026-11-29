@@ -95,6 +95,15 @@ inline void checkbox(ui::UiWindow& window, const float x, const float y, const f
     window.text(x + 22, y + 4, label, enabled ? kText : kDim);
 }
 
+// A state light in the checkbox's look, with no label: its frame (x, y, kStateBoxWidth, 16) and the box in `colour`,
+// filled while `lit` (unlit: the box's edge only, for a blink). The caller adds the hover text that says the state.
+inline constexpr float kStateBoxWidth = 20;
+inline void stateBox(ui::UiWindow& window, const float x, const float y, const ui::Colour colour, const bool lit) {
+    window.outline(x, y, kStateBoxWidth, 16, kFrame);
+    window.outline(x + 5, y + 3, 10, 10, colour);
+    if (lit) window.fill(x + 7, y + 5, 6, 6, colour);
+}
+
 // A gear (a settings sign) of radius `r` around (cx, cy): a ring with a hole, eight teeth round it.
 inline void gear(ui::UiWindow& window, const float cx, const float cy, const float r, const ui::Colour colour) {
     constexpr int kTeeth = 8;

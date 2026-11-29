@@ -604,10 +604,12 @@ TEST_F(AppRun, RigNotConnected) {
     EXPECT_EQ(run(), 0);
 }
 
-// Mode Shim with no game listed: Start greyed; the session bar says "no game" in amber; Before Start says to add one.
+// Mode Shim with no game listed: Start greyed; the status says so in red, the session bar "no game" in amber; Before
+// Start says to add one.
 TEST_F(AppRun, ShimWithoutGames) {
     setUpRig();
     plugWheel();
+    waitFor("NO GAME: GAMES TAB");
     waitFor("G920 - Shim - no game", true);
     once([this](ScriptedWindow&) { return clickStart(); });
     waitFor("Games: add at least one on the Games tab (G)", true);
@@ -841,18 +843,6 @@ TEST_F(AppRun, LiveTabNeedsStart) {
         ASSERT_NE(w.find("Live (S)"), nullptr);
         EXPECT_EQ(w.find("Live (S)")->colour.r, style::kFaint.r);
     });
-    EXPECT_EQ(run(), 0);
-}
-
-// Mode Shim on the Mapping tab: the games row's Games button goes to the Games tab (greyed while a session runs).
-TEST_F(AppRun, GamesRowOpensTheGamesTab) {
-    setUpRig();
-    listGame();
-    plugWheel();
-    waitFor("Ready", false);
-    press("m");
-    clickWhenShown("Games");
-    waitFor("GAMES");
     EXPECT_EQ(run(), 0);
 }
 

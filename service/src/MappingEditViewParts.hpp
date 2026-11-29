@@ -49,6 +49,7 @@ constexpr Colour kMine = style::kMine;
 constexpr Colour kDark = style::kDark;
 
 constexpr std::uint64_t kDevicesEveryMs = 2000;
+constexpr std::uint64_t kBlinkMs = 500;   // a change that could not be saved: the save state lit, unlit, ...
 constexpr std::array<const char*, MappingModel::kAxisCount> kAxisNames = {"Steering", "Throttle",   "Brake",
                                                                          "Clutch",   "Left lever", "Right lever"};
 constexpr std::array<const char*, 4> kHatNames = {"Up", "Right", "Down", "Left"};

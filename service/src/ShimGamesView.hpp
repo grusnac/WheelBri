@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include "HitList.hpp"
 #include "UiWindow.hpp"
 
 #include "wheelbri/GameProfiles.hpp"
@@ -21,8 +20,7 @@ namespace wheelbri::service {
 // The game folders the in-game shim goes into (shimGamesFile()): each folder's shim (put in, older, none, another
 // mod's) and the wheel it presents, and what is done to them (put in, deleted, forgotten, the hot swap, Start). There
 // is no game to pick: Start readies every listed folder, and the app sees which game runs. The Games tab
-// (MappingEditView's Games page) shows and changes them per game; the Mapping tab shows them in a row, "Game <names>
-// [Games]", whose button opens the Games tab (Settings::openGames). A game whose shim was deleted stays in the list,
+// (MappingEditView's Games page) shows and changes them per game. A game whose shim was deleted stays in the list,
 // marked "no shim"; Start puts it back. (The list file's "selected" line, from older versions, is kept but not used.)
 class ShimGamesView {
 public:
@@ -34,17 +32,9 @@ public:
         // The name of the game in a folder when WheelBri knows it ("NFS Unbound" for its Excalibur folder), else
         // empty: the folder's name is shown. Null: folder names only.
         std::function<std::string(const std::filesystem::path& folder)> gameLabel;
-        // The row's Games button: the app opens the Games tab.
-        std::function<void()> openGames;
     };
 
     ShimGamesView(ui::UiWindow& window, Settings settings);
-
-    // The row at (x, y), 370 wide: the listed games. `canChange` is false while a session runs or starts, or a popup
-    // is open.
-    void draw(float x, float y, bool canChange);
-    // A click on the row; true if it was on it.
-    bool onClick(float x, float y);
 
     // The folders, in the list's order; and each one's shim and the wheel it presents (read again when older than
     // 2 s, or now with refresh(true)).
@@ -124,7 +114,6 @@ private:
     ui::UiWindow& window_;
     Settings settings_;
     ShimGameList list_;
-    HitList hits_;
     std::vector<ShimState> states_;          // per folder
     std::vector<std::string> targets_;       // per folder, the wheel its shim presents (target_profile)
     std::vector<bool> asiLoaders_;           // per folder: asiLoaderAt, oldAsiLoaderAt, chainedAt, chainProblemAt

@@ -117,7 +117,7 @@ protected:
     }
     [[nodiscard]] std::filesystem::path listFile() const { return dir_ / "state" / "shim-games.txt"; }
     [[nodiscard]] ShimGamesView::Settings shimSettings() const {
-        return {listFile(), ShimSources{dir_ / "shim" / kShimDll, {}}, dir_ / "shim" / kShimSettings, {}, {}, {}};
+        return {listFile(), ShimSources{dir_ / "shim" / kShimDll, {}}, dir_ / "shim" / kShimSettings, {}, {}};
     }
     void frame(MappingEditView& view) {
         window_.texts.clear();

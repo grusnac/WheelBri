@@ -394,8 +394,7 @@ void MappingView::drawHeader() {
                   profile_.identity().productName.c_str());
     if (livePage()) {
         // The app's controls are at the top right of this tab: what is left of them (more in a wider window).
-        // (With the shim its games row is right of the title: that stays as it is.)
-        line[std::min(headerChars_ + (shimMode_ ? 0 : extraChars()), sizeof(line) - 1)] = '\0';
+        line[std::min(headerChars_ + extraChars(), sizeof(line) - 1)] = '\0';
     }
     text(window_, 4, 4, line, kHeading);
     // The second line: the devices (or the hint), and on the Mapping tab what the session runs as at its right end.

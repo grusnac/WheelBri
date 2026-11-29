@@ -32,7 +32,9 @@ Two choices decide how WheelBri works:
 
 The tabs are along the bottom: Rig, Mapping, Live, Games, Logs (keys R, M, S, G, L; **B** puts Mapping and Live side by
 side), with the status and **Start** / **Stop** at the right. Point at any button to see what it does. Every change is
-saved at once; **Undo** goes back one change at a time. The first time, the app opens on the Rig tab; once you have a
+saved at once; on the Rig tab **Undo** goes back one change at a time. On Mapping, the light left of **Default** is
+green for WheelBri's mapping, violet for your own, and blinks red when a change could not be saved (point at it to see
+why). The first time, the app opens on the Rig tab; once you have a
 rig, on Mapping. Start shows the Logs while the session comes up, then Live; a game with a profile opens the Games tab
 on it when it starts.
 

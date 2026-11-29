@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ShimGamesView.hpp"
-#include "UiStyle.hpp"
 
 #include "Platform.hpp"
 
@@ -22,24 +21,7 @@ const logging::Logger& log() {
     return logger;
 }
 
-using Colour = ui::Colour;
-
-// The same colours as the rest of the window (App.cpp, ConfigPicker.cpp).
-constexpr Colour kStripe = style::kField;
-constexpr Colour kText = style::kText;
-constexpr Colour kDim = style::kDim;
-constexpr Colour kHeading = style::kHeading;
-constexpr Colour kCaution = style::kCaution;
-
-constexpr float kRowHeight = 16;
-constexpr float kFieldWidth = 230;
-constexpr float kGamesWidth = 96;
 constexpr std::uint64_t kStateEveryMs = 2000;
-
-std::string fit(std::string text, const std::size_t chars) {
-    if (text.size() > chars) text = text.substr(0, chars - 2) + "..";
-    return text;
-}
 
 }  // namespace
 
@@ -360,38 +342,6 @@ bool ShimGamesView::takeProblem(std::string& problem) {
     problem = std::move(problem_);
     problem_.clear();
     return true;
-}
-
-bool ShimGamesView::onClick(const float x, const float y) {
-    return hits_.dispatch(x, y);
-}
-
-void ShimGamesView::draw(const float x0, const float y, const bool canChange) {
-    hits_.clear();
-    window_.text(x0, y + 4, "Game", kDim);
-    const float fieldX = x0 + 38;
-    window_.fill(fieldX, y, kFieldWidth, kRowHeight, kStripe);
-    const auto chars = static_cast<std::size_t>((kFieldWidth - 10) / ui::kCharWidth);
-    if (!hasGame()) {
-        window_.text(fieldX + 5, y + 4, fit("no game: add one on the Games tab", chars), kCaution);
-    } else {
-        // Every listed game, by name (Start readies them all; whichever starts is the one played).
-        std::string shown = list_.games.size() == 1 ? std::string() : std::to_string(list_.games.size()) + ": ";
-        for (std::size_t i = 0; i < list_.games.size(); ++i) {
-            // The game's own name when WheelBri knows it ("NFS Unbound" for its Excalibur folder).
-            const std::string label = labelOf(list_.games[i].folder);
-            shown += (i > 0 ? ", " : "") + (label.empty() ? list_.games[i].name : label);
-        }
-        window_.text(fieldX + 5, y + 4, fit(shown, chars), canChange ? kHeading : kText);
-    }
-    const float x = fieldX + kFieldWidth + 6;
-    const std::string label = "Games";
-    style::button(window_, x, y, kGamesWidth, kRowHeight, label, false, canChange);
-    if (canChange) {
-        hits_.add(x, y, kGamesWidth, kRowHeight, [this] {
-            if (settings_.openGames) settings_.openGames();
-        });
-    }
 }
 
 }  // namespace wheelbri::service
