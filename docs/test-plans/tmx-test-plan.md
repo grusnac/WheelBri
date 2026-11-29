@@ -32,9 +32,11 @@ plans).
 ## Step 1: app, no game
 
 1. Mapping tab: Target TMX; rotation slider stops at 900.
-2. Auto-map: A, B, X, Y, paddles, D-pad (no H-shifter gears: the TMX Target has no gear buttons); LB, RB, View, Menu, LSB, RSB left for the user (map them).
-3. Xbox button: not in the Mapping tab, not in the Shadow view.
-4. Start (Mode Virtual): `joy.cpl` shows "Thrustmaster TMX Racing Wheel", 13 buttons listed (the 13th, the Xbox button, never lights), hat;
+2. Auto-map: A, B, X, Y, paddles, D-pad (no H-shifter gears: the TMX Target has no gear buttons); LB, RB, View, Menu, LSB, RSB, Xbox left for the user (map them).
+3. Xbox button: its own XBOX group in the Mapping tab (hidden until mapped: Unhide); in the Shadow view on the base,
+   lower right, through the wheel. Pressed: lights in Shadow and `joy.cpl` 13; no Windows Game Bar or other Xbox
+   reaction.
+4. Start (Mode Virtual): `joy.cpl` shows "Thrustmaster TMX Racing Wheel", 13 buttons listed (the 13th: Xbox), hat;
    axes X, Rz throttle, Y brake, Slider 0 clutch; pedals rest at the top.
 5. PEDAL MODE Swapped (next Start): Rz carries the clutch, Slider 0 the throttle. Back to Normal.
 6. Combined pedals on: one axis as on the other Targets. Off again.
@@ -105,16 +107,18 @@ DiRT Rally 2.0 needs 103 GB (Deck had 75 GB free, `linux-test-plan.md` step 3): 
 ## Results
 
 Step 0 (2026-11-29): WheelBri drivers installed; DiRT Rally 2.0 and GRID (2019) installed; Thrustmaster's
-driver not installed (steps 1 to 4 run as they are); Logs Level trace. Open: About version (step 1), ACC TMX preset
-(step 3).
-
-Step 1 (2026-11-29): Mode Virtual Start: virtual TMX present, rig hidden, ACC sees the TMX. (A first Start in
-Mode Shim showed no TMX, as designed: Mode Shim makes no virtual wheel and no hide filter.)
+driver not installed (steps 1 to 4 run as they are); Logs Level trace. Open: About version (step 1).
+ACC: has a TMX preset, listed and loads (ACC joins step 3).
 
 Step 1, first try (2026-11-29, `wheelbri-service-2026-11-29-07.log`): Start ran Mode Shim (12:21:22) with the
 Helper not running (12:11:16), so no virtual TMX and the R3 not hidden, as Mode Shim does by design; not a TMX fault
 (B67F is in every list the hide filter and virtual wheel use). Start also set `target_profile = tm_tmx` in the 5
 shim games; Stop removes shims only after a game loaded one (`shim_at_stop`), so they stay. Retry in Mode Virtual.
+
+Step 1 (2026-11-29), Mode Virtual: virtual TMX present, rig hidden, ACC sees the TMX.
+Item 4: joy.cpl X steering, Rz throttle, Y brake, Slider 0 clutch, 13 buttons (pass; hat and pedals at rest not
+noted). Item 8: Shadow view, every mapped button and the pedals at their places (pass). Open: items 1, 2, 3 (Xbox
+button added since, 2026-11-29), 5, 6, 7, 9.
 
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
