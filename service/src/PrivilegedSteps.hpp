@@ -52,7 +52,10 @@ public:
     // The virtual wheel (`wheel`: the G920 or the G25), there until removeVirtualWheel or the end of this object.
     // `instanceId`: Windows' id for it.
     // `trueForceProbe`: also its TrueForce interface, when it has one (TrueForce.hpp).
-    virtual bool createVirtualWheel(const VirtualWheel& wheel, bool trueForceProbe, const Cancelled& cancelled,
+    // `accessories`: also these of its accessories, each a device of its own ("TH8A", "TSS": mappedAccessories); one
+    // that cannot be made is left out (the log says why), the wheel is made without it.
+    virtual bool createVirtualWheel(const VirtualWheel& wheel, bool trueForceProbe,
+                                    const std::vector<std::string>& accessories, const Cancelled& cancelled,
                                     std::string& instanceId, std::string& error) = 0;
     virtual void removeVirtualWheel() = 0;
     // Only this process may open the rig's filtered devices, until showRig or the end of this object.

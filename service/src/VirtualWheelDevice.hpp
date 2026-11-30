@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace wheelbri {
 struct VirtualWheel;
@@ -34,12 +35,15 @@ public:
     // `wheel`: which one (virtualWheel("g920"), virtualWheel("g25")); it must outlive this (the table is static).
     // `trueForce`: for a wheel that has it (VirtualWheel::trueForce), also its TrueForce interface, a second software
     // device in the wheel's container (TrueForce.hpp); if that fails the wheel is still made, the log says why.
+    // `accessories`: those of the wheel's accessories to present (VirtualAccessory names, "TH8A", "TSS"), each a
+    // software device of its own; one that fails is left out, the log says why.
     // DirectInput's force feedback driver entry for the wheel's model (LogitechFfbDriver.hpp): for the G920 and G923
     // Logitech's stays when its software wrote one, for the G25 and G27 any other program's goes; checked every 2 s.
     [[nodiscard]] static std::unique_ptr<VirtualWheelDevice> create(const VirtualWheel& wheel, std::string& error,
                                                              const std::function<bool()>& cancelled = {},
                                                              bool userHive = true,
-                                                             bool trueForce = false);
+                                                             bool trueForce = false,
+                                                             const std::vector<std::string>& accessories = {});
     ~VirtualWheelDevice();
 
     VirtualWheelDevice(const VirtualWheelDevice&) = delete;

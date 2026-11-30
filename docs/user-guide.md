@@ -395,6 +395,7 @@ session without the app; `--help` prints this list. Stop the app first: one sess
 |---|---|
 | `--config FILE` | the mapping to use (default: WheelBri's built-in one, Target G920) |
 | `--list` | lists the game controllers it sees, then exits |
+| `--mapped-accessories` | prints the Target's accessories the mapping uses (`TH8A,TSS`; empty: none), then exits |
 | `--print` | shows each control's raw and mapped value live |
 | `--ui` | a window showing the session (no editor) |
 | `--ffb-test` | plays a short, gentle force feedback sequence on the wheel, then exits |

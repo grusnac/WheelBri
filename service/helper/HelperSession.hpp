@@ -99,6 +99,7 @@ private:
     Steps steps_;
     std::unique_ptr<service::VirtualWheelDevice> device_;
     const VirtualWheel* deviceWheel_ = nullptr;   // which one device_ is
+    std::vector<std::string> deviceAccessories_;  // and the accessories asked for with it (requestAccessories)
     bool hid_ = false;
     std::vector<std::string> filterOn_;   // interfaces PutHideFilter put the filter in, until TakeHideFilterOff
     std::filesystem::path logFolder_;   // the caller's, checked by shareLogFolder: never written as SYSTEM

@@ -112,6 +112,7 @@ struct Options {
     // The app's Start: its Order and TrueForce choices win over the file, at Start and when the session reads it again.
     bool appStart = false;
     bool list = false;
+    bool mappedAccessories = false;             // --mapped-accessories: print them and exit (wheelbri.sh)
     bool print = false;
     bool ui = false;
     bool ffbTest = false;
@@ -378,12 +379,15 @@ bool stopRequested() {
 
 void printUsage() {
     std::puts(
-        "usage: wheelbri-service [--config FILE] [--list] [--print] [--ui] [--ffb-test] [--old-files ACTION]\n"
+        "usage: wheelbri-service [--config FILE] [--list] [--mapped-accessories] [--print] [--ui] [--ffb-test]\n"
+        "                        [--old-files ACTION]\n"
         "                        [--stop-file FILE] [--virtual-wheel [--no-hide]] [--virtual-wheel-outside]\n"
         "                        [--unhide] [--prepare-hide]\n"
         "                        [--app [--no-virtual-wheel]] [--telemetry-tab] [--ffb-tab]\n"
         "  --config FILE  INI configuration (see config/g920.ini)\n"
         "  --list         list joysticks and exit\n"
+        "  --mapped-accessories\n"
+        "                 print the target's accessories the mapping uses (\"TH8A,TSS\"; empty: none) and exit\n"
         "  --print        show live raw and mapped values\n"
         "  --ui           open a window showing how every axis and button maps to the emulated wheel\n"
         "  --ffb-test     play a short, gentle force feedback sequence on the wheel and exit\n"
@@ -418,6 +422,8 @@ bool parseOptions(const int argc, char** argv, Options& options) {
             options.configPath = argv[++i];
         } else if (arg == "--list") {
             options.list = true;
+        } else if (arg == "--mapped-accessories") {
+            options.mappedAccessories = true;
         } else if (arg == "--print") {
             options.print = true;
         } else if (arg == "--ui") {
@@ -849,12 +855,15 @@ struct DeviceSummary {
 // The rotation follows the session's (setRotation): the mapping's, or a running game's own, changed live too.
 class TeePublisher final : public wheelbri::IStatePublisher {
 public:
-    TeePublisher(wheelbri::IStatePublisher& first, wheelbri::IStatePublisher* second, const float rotationDeg)
-        : first_(first), second_(second), rotationDeg_(toWire(rotationDeg)) {}
+    // `others`: where the same packet goes too (the G923's TrueForce interface, the TMX's accessories' devices); their
+    // failures do not count. Fixed at the start, so publishing never allocates.
+    TeePublisher(wheelbri::IStatePublisher& first, std::vector<wheelbri::IStatePublisher*> others,
+                 const float rotationDeg)
+        : first_(first), others_(std::move(others)), rotationDeg_(toWire(rotationDeg)) {}
     bool publish(const wheelbri::StatePacket& packet) override {
         wheelbri::StatePacket withRotation = packet;
         withRotation.rotationDeg = rotationDeg_.load(std::memory_order_relaxed);
-        if (second_ != nullptr) (void)second_->publish(withRotation);
+        for (wheelbri::IStatePublisher* other : others_) (void)other->publish(withRotation);
         return first_.publish(withRotation);
     }
     // From the window's thread; the next packet carries it. Whether it changed.
@@ -868,7 +877,7 @@ private:
     }
 
     wheelbri::IStatePublisher& first_;
-    wheelbri::IStatePublisher* second_;
+    std::vector<wheelbri::IStatePublisher*> others_;
     std::atomic<std::uint16_t> rotationDeg_;
 };
 
@@ -1232,7 +1241,8 @@ int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const 
             const std::string& followPath, const std::string& configText,
             const std::filesystem::path& logFolder, const bool logToFile, wheelbri::service::Wheel& source,
             const Accessories& accessories, const bool print, wheelbri::service::UiHost* const host,
-            const DeviceSummary& devices, std::optional<UiFrame>& lastFrame, const bool routePedals) {
+            const DeviceSummary& devices, std::optional<UiFrame>& lastFrame, const bool routePedals,
+            const std::vector<std::uint16_t>& accessoryStatePorts) {
     const auto profile = wheelbri::makeProfile(config.targetProfile);
     if (profile == nullptr) {
         WE_LOG_CRITICAL(log(), "unknown target_profile '{}' (known: {})", config.targetProfile,
@@ -1253,7 +1263,20 @@ int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const 
                         wheelbri::kTrueForceStatePort);
         }
     }
-    TeePublisher statePublisher(*publisher, trueForceState.get(), config.mapper.steering.targetRotationDeg);
+    // The accessories' devices (Windows: wheelbri\TM_TH8A, TM_TSS) read the same packet, each on its own port.
+    std::vector<std::unique_ptr<wheelbri::UdpLoopbackPublisher>> accessoryStates;
+    std::vector<wheelbri::IStatePublisher*> others;
+    if (trueForceState) others.push_back(trueForceState.get());
+    for (const std::uint16_t port : accessoryStatePorts) {
+        if (auto made = wheelbri::UdpLoopbackPublisher::create(port)) {
+            others.push_back(made.get());
+            accessoryStates.push_back(std::move(made));
+            WE_LOG_INFO(log(), "accessories: the state goes to 127.0.0.1:{} too", port);
+        } else {
+            WE_LOG_WARN(log(), "accessories: cannot publish to 127.0.0.1:{}: that accessory gets no input", port);
+        }
+    }
+    TeePublisher statePublisher(*publisher, std::move(others), config.mapper.steering.targetRotationDeg);
 
     const wheelbri::Mapper mapper(config.mapper);
     wheelbri::Pipeline pipeline(source, mapper, *profile, statePublisher);
@@ -1896,6 +1919,14 @@ int runSession(const Options& options, const LoadedConfig& loaded, const bool lo
         }
     }
     const std::string wheelName = virtualWheel != nullptr ? std::string(virtualWheel->instancePrefix) : "G920";
+    // The target's accessories the mapping uses, each a device of its own next to the virtual wheel (the TMX's TH8A,
+    // TSS Handbrake). A mapping changed while running takes them at the next Start.
+    std::vector<std::string> accessoryNames;
+    if (const auto target = wheelbri::makeProfile(config.targetProfile)) {
+        for (const wheelbri::Accessory& accessory : wheelbri::mappedAccessories(*target, config.mapper)) {
+            accessoryNames.emplace_back(accessory.name);
+        }
+    }
     bool g920 = false;
     if (steps != nullptr) {
         if (virtualWheel == nullptr) {
@@ -1904,7 +1935,7 @@ int runSession(const Options& options, const LoadedConfig& loaded, const bool lo
         }
         std::string error;
         std::string wheelId;
-        g920 = steps->createVirtualWheel(*virtualWheel, config.trueForce, cancelled, wheelId, error);
+        g920 = steps->createVirtualWheel(*virtualWheel, config.trueForce, accessoryNames, cancelled, wheelId, error);
         if (!g920) {
             if (cancelled()) {
                 WE_LOG_INFO(log(), "stopped while the virtual {} was being created", wheelName);
@@ -1926,6 +1957,16 @@ int runSession(const Options& options, const LoadedConfig& loaded, const bool lo
             }
         }
     }
+    // Windows: the accessories' devices read the state on ports of their own (the wheel's, 41329, takes one reader);
+    // on Linux wheelbri-uhid feeds them from the wheel's.
+    std::vector<std::uint16_t> accessoryStatePorts;
+    if (g920 && virtualWheel != nullptr) {
+        for (const wheelbri::VirtualAccessory* accessory : wheelbri::virtualAccessoriesOf(virtualWheel->profile)) {
+            if (std::find(accessoryNames.begin(), accessoryNames.end(), accessory->name) != accessoryNames.end()) {
+                accessoryStatePorts.push_back(accessory->statePort);
+            }
+        }
+    }
 #ifndef _WIN32
     // Linux: the virtual wheel is wheelbri-uhid, there until this function returns (Stop, or the window closed).
     std::unique_ptr<wheelbri::service::UhidProcess> uhid;
@@ -1935,7 +1976,7 @@ int runSession(const Options& options, const LoadedConfig& loaded, const bool lo
             return 1;
         }
         std::string error;
-        uhid = wheelbri::service::UhidProcess::start(logFolder, config.targetProfile, error);
+        uhid = wheelbri::service::UhidProcess::start(logFolder, config.targetProfile, accessoryNames, error);
         if (uhid == nullptr) {
             WE_LOG_CRITICAL(log(), "virtual {}: {}", wheelName, error);
             return 1;
@@ -2002,7 +2043,8 @@ int runSession(const Options& options, const LoadedConfig& loaded, const bool lo
         const std::uint64_t sessionStartMs = platform::nowMs();
         result = runLoop(config, reload, options.configPath, options.followPath, loaded.text, logFolder, logFileOk,
                          *source, accessories, options.print, host, devices, lastFrame,
-                         /*routePedals=*/options.virtualDevice || options.uhid || options.virtualWheelOutside);
+                         /*routePedals=*/options.virtualDevice || options.uhid || options.virtualWheelOutside,
+                         accessoryStatePorts);
         if (result != kWheelLost || gStop) {
             break;
         }
@@ -2052,9 +2094,28 @@ int runSession(const Options& options, const LoadedConfig& loaded, const bool lo
     return result;
 }
 
+// --mapped-accessories: the target's accessories the config's mapping uses (with its Rig, as Start reads it), one
+// line "TH8A,TSS" (empty for none) on stdout for wheelbri.sh, which starts wheelbri-uhid with them. 1: the config
+// cannot be used.
+int printMappedAccessories(const LoadedConfig& loaded) {
+    if (!loaded.problems.empty()) {
+        for (const std::string& problem : loaded.problems) std::fprintf(stderr, "config: %s\n", problem.c_str());
+        return 1;
+    }
+    std::string names;
+    if (const auto target = wheelbri::makeProfile(loaded.config.targetProfile)) {
+        for (const wheelbri::Accessory& accessory : wheelbri::mappedAccessories(*target, loaded.config.mapper)) {
+            names += (names.empty() ? "" : ",") + std::string(accessory.name);
+        }
+    }
+    std::puts(names.c_str());
+    return 0;
+}
+
 // The command line service: one session, with the --ui window when asked for.
 int run(const Options& options) {
     const LoadedConfig loaded = loadForRun(options);
+    if (options.mappedAccessories) return printMappedAccessories(loaded);
     const bool logFileOk = startProcess(options, loaded.config.logging, true);
     wheelbri::service::shareLogFolder(logFolderOf(loaded.config));
     std::unique_ptr<wheelbri::service::UiHost> window;

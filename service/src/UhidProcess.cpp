@@ -45,11 +45,26 @@ bool uhidRunning() {
     return found;
 }
 
+std::vector<std::string> UhidProcess::arguments(const std::string& program, const std::string& stopFile,
+                                                const int parentPid, const std::string& target,
+                                                const std::vector<std::string>& accessories) {
+    std::vector<std::string> args = {program, "--stop-file", stopFile, "--parent", std::to_string(parentPid),
+                                     "--target", target};
+    if (!accessories.empty()) {
+        std::string names;
+        for (const std::string& name : accessories) names += (names.empty() ? "" : ",") + name;
+        args.insert(args.end(), {"--accessories", names});
+    }
+    return args;
+}
+
 std::unique_ptr<UhidProcess> UhidProcess::start(const std::filesystem::path& stopFolder, const std::string& target,
-                                                std::string& error) {
+                                                const std::vector<std::string>& accessories, std::string& error) {
     if (uhidRunning()) {
         WE_LOG_INFO(log(), "wheelbri-uhid is already running (wheelbri.sh?): using its virtual wheel (it was started "
-                           "for its own target; this config's is {})", target);
+                           "for its own target and accessories; this config's is {}{})",
+                    target, accessories.empty() ? std::string() : " with " + std::to_string(accessories.size()) +
+                                                                      " accessories");
         return std::unique_ptr<UhidProcess>(new UhidProcess(nullptr, {}, "wheelbri-uhid (already running)"));
     }
     const std::filesystem::path program = findUhid();
@@ -62,9 +77,7 @@ std::unique_ptr<UhidProcess> UhidProcess::start(const std::filesystem::path& sto
     std::error_code ec;
     std::filesystem::remove(stopFile, ec);
     auto child = platform::ChildProcess::start(
-        {pathToUtf8(program), "--stop-file", pathToUtf8(stopFile), "--parent", std::to_string(::getpid()), "--target",
-         target},
-        error);
+        arguments(pathToUtf8(program), pathToUtf8(stopFile), ::getpid(), target, accessories), error);
     if (child == nullptr) return nullptr;
     // A missing /dev/uhid permission or a taken port ends it at once: wait that long before calling it started.
     for (int i = 0; i < 10; ++i) {

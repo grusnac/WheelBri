@@ -544,6 +544,48 @@ HSWDEVICE_ createTrueForce(SwDeviceCreateFn swCreate, SwDeviceCloseFn swClose, c
     return nullptr;
 }
 
+// A target's accessory (VirtualAccessory: the TMX's TH8A, TSS Handbrake): its own software device, in a container of its
+// own as a separate USB device on a real PC. Spare identities as for the wheel. Null when it could not be made; the
+// wheel does not depend on it.
+HSWDEVICE_ createAccessory(SwDeviceCreateFn swCreate, SwDeviceCloseFn swClose, const VirtualAccessory& accessory,
+                           std::string& instanceId) {
+    std::wstring hardwareIds = widen(accessory.hardwareId);
+    hardwareIds.push_back(L'\0');
+    const std::wstring description = widen(accessory.product) + L" (wheelbri)";
+    const std::wstring name = widen(accessory.instancePrefix);
+    for (const std::wstring& instance : {name + L"_0", name + L"_1", name + L"_2", name + L"_3"}) {
+        SwDeviceCreateInfo info{};
+        info.cbSize = sizeof(info);
+        info.pszInstanceId = instance.c_str();
+        info.pszzHardwareIds = hardwareIds.c_str();
+        info.CapabilityFlags = kRemovable | kSilentInstall | kDriverRequired;
+        info.pszDeviceDescription = description.c_str();
+        auto* wait = new CreateWait;   // leaked if Windows never answers, as for the wheel
+        HSWDEVICE_ device = nullptr;
+        const HRESULT hr = swCreate(L"wheelbri", L"HTREE\\ROOT\\0", &info, 0, nullptr, onCreated, wait, &device);
+        if (FAILED(hr)) {
+            delete wait;
+            WE_LOG_WARN(log(), "{}: SwDeviceCreate {} failed (0x{:08X})", accessory.name, narrow(instance),
+                        static_cast<unsigned long>(hr));
+            continue;
+        }
+        bool finished = false;
+        HRESULT result = E_PENDING;
+        {
+            std::unique_lock guard(wait->lock);
+            finished = wait->done.wait_for(guard, std::chrono::seconds(15), [wait] { return wait->finished; });
+            result = wait->result;
+            instanceId = narrow(wait->instanceId);
+        }
+        if (finished) delete wait;
+        if (finished && SUCCEEDED(result)) return device;
+        WE_LOG_WARN(log(), "{}: {} was not set up (0x{:08X}): is the driver new enough?", accessory.name,
+                    narrow(instance), static_cast<unsigned long>(result));
+        swClose(device);
+    }
+    return nullptr;
+}
+
 }  // namespace
 
 struct VirtualWheelDevice::Impl {
@@ -554,6 +596,12 @@ struct VirtualWheelDevice::Impl {
     bool userHive = true;
     HSWDEVICE_ trueForceDevice = nullptr;   // its TrueForce interface, when asked for and made
     std::string trueForceId;
+    struct AccessoryDevice {
+        const VirtualAccessory* accessory = nullptr;
+        HSWDEVICE_ device = nullptr;
+        std::string instanceId;
+    };
+    std::vector<AccessoryDevice> accessories;   // those asked for and made
     std::thread watcher;
     std::mutex lock;
     std::condition_variable wake;
@@ -566,6 +614,11 @@ struct VirtualWheelDevice::Impl {
         }
         wake.notify_all();
         if (watcher.joinable()) watcher.join();
+        for (const AccessoryDevice& a : accessories) {
+            if (close == nullptr) break;
+            close(a.device);
+            WE_LOG_INFO(log(), "virtual {} {} removed", a.accessory->name, a.instanceId);
+        }
         if (trueForceDevice != nullptr && close != nullptr) {
             close(trueForceDevice);
             WE_LOG_INFO(log(), "virtual {} TrueForce {} removed", wheel->instancePrefix, trueForceId);
@@ -611,7 +664,8 @@ VirtualWheelDevice::DriverState VirtualWheelDevice::driverState() {
 
 std::unique_ptr<VirtualWheelDevice> VirtualWheelDevice::create(const VirtualWheel& wheel, std::string& error,
                                                  const std::function<bool()>& cancelled, const bool userHive,
-                                                 const bool trueForce) {
+                                                 const bool trueForce,
+                                                 const std::vector<std::string>& accessories) {
     const auto stopNow = [&cancelled] { return cancelled && cancelled(); };
     // Loaded once for the process (it was loaded again at every Start, and never freed), from System32 only.
     static const HMODULE cfg = LoadLibraryExW(L"cfgmgr32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -766,6 +820,20 @@ std::unique_ptr<VirtualWheelDevice> VirtualWheelDevice::create(const VirtualWhee
                 WE_LOG_INFO(log(), "{} TrueForce interface {} created", label, impl->trueForceId);
             } else {
                 WE_LOG_WARN(log(), "{}: no TrueForce interface, the wheel works without it", label);
+            }
+        }
+        for (const VirtualAccessory* accessory : virtualAccessoriesOf(wheel.profile)) {
+            if (std::find(accessories.begin(), accessories.end(), accessory->name) == accessories.end()) continue;
+            Impl::AccessoryDevice made{accessory, nullptr, {}};
+            made.device = createAccessory(swCreate, swClose, *accessory, made.instanceId);
+            if (made.device != nullptr) {
+                WE_LOG_INFO(log(), "virtual {} {} created next to the {} (\"{}\", its state on 127.0.0.1:{})",
+                            accessory->name, made.instanceId, wheel.instancePrefix, accessory->product,
+                            accessory->statePort);
+                impl->accessories.push_back(std::move(made));
+            } else {
+                WE_LOG_WARN(log(), "virtual {}: not made, games will not see it; the {} works without it",
+                            accessory->name, wheel.instancePrefix);
             }
         }
         Impl* raw = impl.get();
@@ -966,7 +1034,8 @@ DirectInputUserEntries::DirectInputUserEntries(const VirtualWheel&) {}
 DirectInputUserEntries::~DirectInputUserEntries() = default;
 
 std::unique_ptr<VirtualWheelDevice> VirtualWheelDevice::create(const VirtualWheel&, std::string& error,
-                                                 const std::function<bool()>&, bool, bool) {
+                                                 const std::function<bool()>&, bool, bool,
+                                                 const std::vector<std::string>&) {
     error = "the virtual wheel exists on Windows only";
     return nullptr;
 }

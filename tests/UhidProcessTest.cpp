@@ -63,12 +63,22 @@ protected:
 };
 
 // Not built (nothing next to the program, nor in build/tools/uhid when that is not built either): Start says so.
+// Its command line: the target, and the mapped accessories only when there are some.
+TEST(UhidProcessArguments, AccessoriesOnlyWhenMapped) {
+    const std::vector<std::string> plain = UhidProcess::arguments("uhid", "/s", 42, "tm_tmx", {});
+    EXPECT_EQ(plain, (std::vector<std::string>{"uhid", "--stop-file", "/s", "--parent", "42", "--target", "tm_tmx"}));
+    const std::vector<std::string> both = UhidProcess::arguments("uhid", "/s", 42, "tm_tmx", {"TH8A", "TSS"});
+    ASSERT_EQ(both.size(), 9U);
+    EXPECT_EQ(both[7], "--accessories");
+    EXPECT_EQ(both[8], "TH8A,TSS");
+}
+
 TEST_F(UhidProcessTest, NotFoundSaysWhere) {
     if (fs::exists(platform::executablePath().parent_path().parent_path() / "tools" / "uhid" / "wheelbri-uhid")) {
         GTEST_SKIP() << "wheelbri-uhid is built in this tree";
     }
     std::string error;
-    EXPECT_EQ(UhidProcess::start(dir_, "g920", error), nullptr);
+    EXPECT_EQ(UhidProcess::start(dir_, "g920", {}, error), nullptr);
     EXPECT_EQ(error.rfind("wheelbri-uhid not found next to ", 0), 0U) << error;
 }
 
@@ -76,7 +86,7 @@ TEST_F(UhidProcessTest, NotFoundSaysWhere) {
 TEST_F(UhidProcessTest, OneThatStopsAtOnceIsAnError) {
     fake("exit 4\n");
     std::string error;
-    EXPECT_EQ(UhidProcess::start(dir_, "g25", error), nullptr);
+    EXPECT_EQ(UhidProcess::start(dir_, "g25", {}, error), nullptr);
     EXPECT_EQ(error, "wheelbri-uhid stopped at once (exit 4): its log says why (scripts/linux/install-udev-rules.sh run "
                      "once?)");
 }
@@ -86,7 +96,7 @@ TEST_F(UhidProcessTest, OneThatCannotRunIsAnError) {
     fake("exit 0\n");
     fs::permissions(fake_, fs::perms::owner_read | fs::perms::owner_write);
     std::string error;
-    EXPECT_EQ(UhidProcess::start(dir_, "g920", error), nullptr);
+    EXPECT_EQ(UhidProcess::start(dir_, "g920", {}, error), nullptr);
     EXPECT_NE(error.find("cannot start"), std::string::npos) << error;
 }
 
@@ -96,7 +106,7 @@ TEST_F(UhidProcessTest, OursStartsAndStopsByItsStopFile) {
     fake("while [ ! -f \"$2\" ]; do sleep 0.02; done\nexit 0\n");
     std::ofstream(dir_ / "uhid-app.stop") << "left over\n";
     std::string error;
-    auto uhid = UhidProcess::start(dir_, "g923", error);
+    auto uhid = UhidProcess::start(dir_, "g923", {}, error);
     ASSERT_NE(uhid, nullptr) << error;
     EXPECT_EQ(uhid->describe(), "wheelbri-uhid");
     EXPECT_TRUE(uhid->running());
@@ -112,7 +122,7 @@ TEST_F(UhidProcessTest, OursStartsAndStopsByItsStopFile) {
 TEST_F(UhidProcessTest, OneThatEndsByItselfIsNotRunning) {
     fake("sleep 0.7\nexit 0\n");
     std::string error;
-    auto uhid = UhidProcess::start(dir_, "g920", error);
+    auto uhid = UhidProcess::start(dir_, "g920", {}, error);
     ASSERT_NE(uhid, nullptr) << error;
     const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (uhid->running() && std::chrono::steady_clock::now() < until) {
@@ -127,7 +137,7 @@ TEST_F(UhidProcessTest, OneThatEndsByItselfIsNotRunning) {
 TEST_F(UhidProcessTest, OneThatIgnoresTheStopFileIsKilled) {
     fake("trap '' TERM\nwhile :; do sleep 0.05; done\n");
     std::string error;
-    auto uhid = UhidProcess::start(dir_, "g920", error);
+    auto uhid = UhidProcess::start(dir_, "g920", {}, error);
     ASSERT_NE(uhid, nullptr) << error;
     const auto before = std::chrono::steady_clock::now();
     uhid.reset();
@@ -146,7 +156,7 @@ TEST_F(UhidProcessTest, OneAlreadyRunningIsUsedAndLeftAlone) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     ASSERT_TRUE(uhidRunning());
-    auto uhid = UhidProcess::start(dir_, "g920", error);
+    auto uhid = UhidProcess::start(dir_, "g920", {}, error);
     ASSERT_NE(uhid, nullptr) << error;
     EXPECT_EQ(uhid->describe(), "wheelbri-uhid (already running)");
     EXPECT_TRUE(uhid->running());
