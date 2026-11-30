@@ -7,6 +7,8 @@
 ; wheelbri\G923_TF is the G923's TrueForce interface, a second device the service makes with it on request.
 ; wheelbri\G25_LOGI and wheelbri\G27_LOGI are those wheels' classic identities, for Logitech's own force feedback driver.
 ; wheelbri\TM_RGT_TM is the RGT's maker's identity (the real wheel's descriptor), for Thrustmaster's own driver.
+; wheelbri\TM_TH8A and wheelbri\TM_TSS are the TMX's accessories (TH8A shifter, TSS Handbrake), devices of their own
+; the service makes next to it when the mapping uses them.
 ; Install: driver\install-driver.ps1 (Administrator).
 ; Needs Windows 11 (MsHidUmdf.inf, 22000+).
 ;
@@ -42,6 +44,8 @@ wheelbri-wheel.dll=1
 %DeviceDescRgtTm%=WheelbriWheel, wheelbri\TM_RGT_TM
 %DeviceDescTmx%=WheelbriWheel, wheelbri\TM_TMX
 %DeviceDescG923TF%=WheelbriWheel, wheelbri\G923_TF
+%DeviceDescTh8a%=WheelbriWheel, wheelbri\TM_TH8A
+%DeviceDescTss%=WheelbriWheel, wheelbri\TM_TSS
 
 [WheelbriWheel.NT]
 CopyFiles=UMDriverCopy
@@ -94,3 +98,5 @@ DeviceDescRgt="Thrustmaster RGT Force Feedback Pro (wheelbri)"
 DeviceDescRgtTm="Thrustmaster RGT Force Feedback Pro (wheelbri, Thrustmaster driver)"
 DeviceDescTmx="Thrustmaster TMX Racing Wheel (wheelbri)"
 DeviceDescG923TF="Logitech G923 Racing Wheel for Xbox One and PC TrueForce (wheelbri)"
+DeviceDescTh8a="T500 RS Gear Shift (wheelbri)"
+DeviceDescTss="TSS Handbrake (wheelbri)"
