@@ -125,8 +125,9 @@ throttle Rz middle -> 0, brake Rz middle -> max, Y rests in the middle, clutch S
 Item 3: XBOX group hidden until mapped; rig 24 (HOME) -> Xbox lights in Shadow and joy.cpl 13; telemetry
 (`telemetry-2026-11-29-17.log`, 23:04:43) raw bit 24 -> out bit 12 (pass).
 Item 7: centring spring felt, but weak even at 100%: linear, percent x position (`CentringSpring.hpp`), so 100%
-gave full force only at 450 degrees (the run reached 0.6 = 60%). Changed to a curve the user drew (2026-11-30,
-`kCentringSpringCurve`): ~47% at 0.2, all at the lock; retest.
+gave full force only at 450 degrees (the run reached 0.6 = 60%).
+Changed to a curve the user drew, in degrees (2026-11-30, `kCentringSpringCurveDeg`): 900 wheel ~47% at 90 degrees,
+all at the lock; retested: felt (pass, 2026-11-30).
 Item 9: Stop: R3 back, virtual TMX gone (pass).
 
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
