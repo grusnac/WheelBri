@@ -40,7 +40,7 @@ plans).
    axes X, Rz throttle, Y brake, Slider 0 clutch; pedals rest at the top.
 5. PEDAL MODE Swapped (next Start): Rz carries the clutch, Slider 0 the throttle. Back to Normal.
 6. Combined pedals on: one axis as on the other Targets. Off again.
-7. Centring spring 50%: felt after Start.
+7. Centring spring 50%: felt after Start; at 100%, turned and let go, it settles at the centre without wobbling.
 8. Shadow view: each button lights at its place with the game's number.
 9. Stop: rig back, virtual TMX gone.
 
@@ -122,7 +122,12 @@ About: 1.0.5. Item 1: 450 degrees each side, 900 in all (pass). Item 2: Auto-map
 D-pad; no gears (pass). Item 5 (`telemetry-2026-11-29-16.log`, by raw pedal): Swapped: clutch -> Rz, throttle ->
 Slider 0, both rest at max and press to 0; back to Normal: throttle Rz, clutch Slider 0 (pass). Item 6: combined:
 throttle Rz middle -> 0, brake Rz middle -> max, Y rests in the middle, clutch Slider 0 max -> 0 (pass).
-Item 3: XBOX group shown hidden, mapped (rig 24, 22:58:51); a press not yet seen in telemetry. Open: items 3, 7, 9.
+Item 3: XBOX group hidden until mapped; rig 24 (HOME) -> Xbox lights in Shadow and joy.cpl 13; telemetry
+(`telemetry-2026-11-29-17.log`, 23:04:43) raw bit 24 -> out bit 12 (pass).
+Item 7: centring spring felt, but weak even at 100%: linear, percent x position (`CentringSpring.hpp`), so 100%
+gave full force only at 450 degrees (the run reached 0.6 = 60%). Changed to a curve the user drew (2026-11-30,
+`kCentringSpringCurve`): ~47% at 0.2, all at the lock; retest.
+Item 9: Stop: R3 back, virtual TMX gone (pass).
 
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
