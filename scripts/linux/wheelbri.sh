@@ -110,6 +110,9 @@ case "$target" in
     tm_tmx) wheel=TMX; wheel_id=0x044F/0xB67F ;;
     *) echo "wheelbri.sh: --target $target: expected g25, g27, g920, g923, tm_rgt or tm_tmx" >&2; exit 2 ;;
 esac
+# What Proton reads raw (PROTON_ENABLE_HIDRAW): the wheel, and in Mode Virtual its accessories the mapping uses.
+raw_ids=$wheel_id
+accessories=""
 # --order as the config writes it ([buttons] order = driver | native).
 order_asked=$order
 case "$order" in
@@ -560,22 +563,34 @@ start() {
     fi
 
     if [ "$mode" = uhid ]; then
+        # The Target's accessories the mapping uses (the TMX's TH8A shifter, TSS Handbrake): wheelbri-uhid presents
+        # each as a device of its own, and Proton reads them raw too.
+        accessories=$("${clean_env[@]}" "$service" --config "$config" --mapped-accessories \
+            2>>"$state/wheelbri-service.console") || accessories=""
+        local uhid_args=(--stop-file "$uhid_stop" --target "$target")
+        [ -n "$accessories" ] && uhid_args+=(--accessories "$accessories")
+        local name
+        for name in ${accessories//,/ }; do
+            case "$name" in
+                TH8A) raw_ids="$raw_ids,0x044F/0xB660" ;;
+                TSS) raw_ids="$raw_ids,0x044F/0xB695" ;;
+            esac
+        done
         if pgrep -f '(^|/)wheelbri-uhid( |$)' >/dev/null; then
             say "wheelbri-uhid is already running: using it"
         else
-            "${clean_env[@]}" "$uhid" --stop-file "$uhid_stop" --target "$target" \
-                >>"$state/wheelbri-uhid.console" 2>&1 &
+            "${clean_env[@]}" "$uhid" "${uhid_args[@]}" >>"$state/wheelbri-uhid.console" 2>&1 &
             uhid_pid=$!
             sleep 1
             if ! kill -0 "$uhid_pid" 2>/dev/null; then
                 say "wheelbri-uhid stopped at once: see $state/wheelbri-uhid-*.log (install-udev-rules.sh run?)"
                 return 1
             fi
-            say "virtual $wheel created (wheelbri-uhid)"
+            say "virtual $wheel created (wheelbri-uhid)${accessories:+ with $accessories}"
         fi
         # Raw HID for the virtual wheel (its force feedback is HID PID), and the real wheel hidden from the game.
         say "hidden from the game: ${hide:-nothing}"
-        export PROTON_ENABLE_HIDRAW="${PROTON_ENABLE_HIDRAW:+$PROTON_ENABLE_HIDRAW,}$wheel_id"
+        export PROTON_ENABLE_HIDRAW="${PROTON_ENABLE_HIDRAW:+$PROTON_ENABLE_HIDRAW,}$raw_ids"
         export SDL_GAMECONTROLLER_IGNORE_DEVICES="${SDL_GAMECONTROLLER_IGNORE_DEVICES:+$SDL_GAMECONTROLLER_IGNORE_DEVICES,}$hide"
         # Steam's virtual pad (28de:11ff) is never hidden: it is the only thing that controls the Steam Deck.
     else
@@ -682,7 +697,7 @@ if [ ${#game[@]} -gt 0 ]; then
     exit $status
 fi
 
-say "running ($mode). Start the game$([ "$mode" = uhid ] && echo " with the launch option: PROTON_ENABLE_HIDRAW=$wheel_id SDL_GAMECONTROLLER_IGNORE_DEVICES=$hide %command%" || echo " with: WINEDLLOVERRIDES=\"dinput8=n,b\" %command%")"
+say "running ($mode). Start the game$([ "$mode" = uhid ] && echo " with the launch option: PROTON_ENABLE_HIDRAW=$raw_ids SDL_GAMECONTROLLER_IGNORE_DEVICES=$hide %command%" || echo " with: WINEDLLOVERRIDES=\"dinput8=n,b\" %command%")"
 say "press Enter (or Ctrl+C) here to stop everything"
 while :; do
     read -r -t 2

@@ -44,6 +44,10 @@ SUBSYSTEM=="hidraw", KERNELS=="0006:046D:C29B.*", MODE="0660", TAG+="uaccess"
 SUBSYSTEM=="hidraw", KERNELS=="0006:046D:C26E.*", MODE="0660", TAG+="uaccess"
 SUBSYSTEM=="hidraw", KERNELS=="0006:044F:B653.*", MODE="0660", TAG+="uaccess"
 SUBSYSTEM=="hidraw", KERNELS=="0006:044F:B67F.*", MODE="0660", TAG+="uaccess"
+# The TMX's accessories (wheelbri-uhid --accessories), on the virtual bus too: TH8A (0x044F/0xB660), TSS Handbrake
+# (0x044F/0xB695).
+SUBSYSTEM=="hidraw", KERNELS=="0006:044F:B660.*", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNELS=="0006:044F:B695.*", MODE="0660", TAG+="uaccess"
 # wheelbri-service reads the rig's devices (any game controller) and writes force feedback through evdev.
 SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_JOYSTICK}=="1", MODE="0660", TAG+="uaccess"
 RULES

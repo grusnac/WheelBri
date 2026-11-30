@@ -94,4 +94,5 @@ number on each button, the base's Xbox button where it shows through the wheel, 
 - Not yet tested in a game. DiRT Rally 2.0 is the reference game, GRID (2019) the second check.
 - Linux: built, not yet tested. `wheelbri.sh --target tm_tmx`; Proton reads it raw with
   `PROTON_ENABLE_HIDRAW=0x044F/0xB67F` (`wheelbri.sh` sets it). Force feedback through the kernel's HID PID driver,
-  as the other Targets.
+  as the other Targets. With the TH8A or the TSS Handbrake mapped, `wheelbri.sh` adds `0x044F/0xB660` and
+  `0x044F/0xB695` (run `install-udev-rules.sh` again once for them).
