@@ -20,6 +20,13 @@ plans).
 | Mode Shim | built; no known older DirectInput game with a TMX preset |
 | Linux / Steam Deck | built, not tried |
 
+## Accessories (first, 2026-11-30)
+
+The TMX's accessories, to add to the Target and then test: H-pattern shifter (7+1), sequential shifter (+/-),
+handbrake. The pedals are in already; nothing else exists for a TMX (the wheel is not detachable). On a real PC
+setup Thrustmaster's shifters and handbrake are their own USB devices next to the TMX; a TH8A on the TMX's DIN port
+gives sequential only (Thrustmaster KB 1801). How WheelBri presents them: to decide (sketch first).
+
 ## Step 0: preconditions (check, don't assume)
 
 1. Build and drivers are this version (installer or `drivers.sh -Install`); About shows 1.0.5.
@@ -127,7 +134,8 @@ Item 3: XBOX group hidden until mapped; rig 24 (HOME) -> Xbox lights in Shadow a
 Item 7: centring spring felt, but weak even at 100%: linear, percent x position (`CentringSpring.hpp`), so 100%
 gave full force only at 450 degrees (the run reached 0.6 = 60%).
 Changed to a curve the user drew, in degrees (2026-11-30, `kCentringSpringCurveDeg`): 900 wheel ~47% at 90 degrees,
-all at the lock; retested: felt (pass, 2026-11-30).
+all at the lock; retested: felt (pass, 2026-11-30). Reverted to the straight line the same day
+(`d6df98b`): the Moza's own rotation lock (Pit House) seemed gone with full force at the lock; Moza's limits stay.
 Item 9: Stop: R3 back, virtual TMX gone (pass).
 
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
