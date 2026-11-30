@@ -472,6 +472,12 @@ TEST(VirtualAccessory, TssReportsItsLeverOnY) {
     EXPECT_EQ(packAccessoryInput(*virtualAccessoriesOf("tm_tmx").at(0), report)[4], 0x80);
 }
 
+// While no state arrives (before Start, or the service gone quiet) the TSS reads released, not pulled.
+TEST(VirtualAccessory, NeutralReportHasTheHandbrakeReleased) {
+    EXPECT_EQ(neutralReport().handbrake, 65535);
+    EXPECT_EQ(packAccessoryInput(*virtualAccessoriesOf("tm_tmx").at(1), neutralReport())[4], 0xFF);
+}
+
 TEST(VirtualAccessory, Th8aDescriptorHasItsButtonsAndStick) {
     const VirtualAccessory& th8a = *virtualAccessoriesOf("tm_tmx").at(0);
     const std::span<const std::uint8_t> d = accessoryReportDescriptor(th8a);
