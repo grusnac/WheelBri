@@ -2,6 +2,8 @@
 #include "UhidLoop.hpp"
 
 #include <algorithm>
+#include <cctype>
+#include <string_view>
 
 namespace wheelbri::uhid {
 
@@ -29,18 +31,54 @@ std::optional<int> parsePid(const std::string& text) {
     return value;
 }
 
+bool sameText(const std::string_view a, const std::string_view b) {
+    return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](const char x, const char y) {
+               return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y));
+           });
+}
+
+// "TH8A,TSS" against `target`'s accessories: their names, or the problem.
+std::optional<std::vector<std::string>> parseAccessories(const std::string& text, const std::string& target,
+                                                         std::string& error) {
+    const std::vector<const VirtualAccessory*> known = virtualAccessoriesOf(target);
+    std::vector<std::string> names;
+    std::size_t start = 0;
+    while (start <= text.size()) {
+        const std::size_t comma = std::min(text.find(',', start), text.size());
+        const std::string name = text.substr(start, comma - start);
+        const auto found = std::find_if(known.begin(), known.end(),
+                                        [&name](const VirtualAccessory* a) { return sameText(a->name, name); });
+        if (found == known.end()) {
+            std::string offered;
+            for (const VirtualAccessory* a : known) offered += (offered.empty() ? "" : ", ") + std::string(a->name);
+            error = "--accessories: '" + name + "' is not an accessory of " + target +
+                    (offered.empty() ? " (it has none)" : " (" + offered + ")");
+            return std::nullopt;
+        }
+        if (std::find(names.begin(), names.end(), (*found)->name) != names.end()) {
+            error = "--accessories: " + std::string((*found)->name) + " twice";
+            return std::nullopt;
+        }
+        names.emplace_back((*found)->name);
+        start = comma + 1;
+    }
+    return names;
+}
+
 }  // namespace
 
 ParsedOptions parseOptions(const std::vector<std::string>& args) {
     ParsedOptions result;
     Options o;
+    std::optional<std::string> accessories;   // checked once the target is known
     for (std::size_t i = 0; i < args.size(); ++i) {
         const std::string& arg = args[i];
         if (arg == "-h" || arg == "--help") {
             return result;
         }
         const bool takesValue = arg == "--state-port" || arg == "--ffb-port" || arg == "--stop-file" ||
-                                arg == "--device" || arg == "--parent" || arg == "--target";
+                                arg == "--device" || arg == "--parent" || arg == "--target" ||
+                                arg == "--accessories";
         if (!takesValue) {
             result.error = "unknown option " + arg;
             return result;
@@ -74,11 +112,18 @@ ParsedOptions parseOptions(const std::vector<std::string>& args) {
                 return result;
             }
             o.target = value;
+        } else if (arg == "--accessories") {
+            accessories = value;
         } else if (arg == "--stop-file") {
             o.stopFile = value;
         } else {
             o.device = value;
         }
+    }
+    if (accessories) {
+        auto names = parseAccessories(*accessories, o.target, result.error);
+        if (!names) return result;
+        o.accessories = std::move(*names);
     }
     if (o.statePort == o.ffbPort) {
         result.error = "--state-port and --ffb-port are both " + std::to_string(o.statePort);

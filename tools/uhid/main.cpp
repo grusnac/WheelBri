@@ -12,12 +12,14 @@
 // hidden from the game).
 // scripts/linux/wheelbri.sh does all of this. Needs access to /dev/uhid (scripts/linux/install-udev-rules.sh, once).
 
+#include "UhidAccessory.hpp"
 #include "UhidWheel.hpp"
 #include "UhidLoop.hpp"
 
 #include "wheelbri/FfbPacket.hpp"
 #include "wheelbri/HidWheelDevice.hpp"
 #include "wheelbri/Logging.hpp"
+#include "wheelbri/MapperConfig.hpp"
 #include "wheelbri/StatePacket.hpp"
 #include "wheelbri/UdpLoopback.hpp"
 
@@ -129,15 +131,19 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    const auto writeEvent = [fd](const uhid_event& event) {
-        const ssize_t written = ::write(fd, &event, sizeof(event));
-        if (written != static_cast<ssize_t>(sizeof(event))) {
-            static wheelbri::logging::RateLimiter limiter(std::chrono::seconds(5));
-            WE_LOG_WARN_LIMITED(log(), limiter, "uhid: write failed: {}", std::strerror(errno));
-            return false;
-        }
-        return true;
+    // One uhid_event to the kernel on `node` (each device has a /dev/uhid of its own).
+    const auto writerTo = [](const int node) {
+        return [node](const uhid_event& event) {
+            const ssize_t written = ::write(node, &event, sizeof(event));
+            if (written != static_cast<ssize_t>(sizeof(event))) {
+                static wheelbri::logging::RateLimiter limiter(std::chrono::seconds(5));
+                WE_LOG_WARN_LIMITED(log(), limiter, "uhid: write failed: {}", std::strerror(errno));
+                return false;
+            }
+            return true;
+        };
     };
+    const auto writeEvent = writerTo(fd);
     const auto sendFfb = [&ffbOut](const wheelbri::FfbPacket& packet) { ffbOut->send(wheelbri::encode(packet)); };
     const auto logLine = [](const wheelbri::LogLevel level, const std::string& line) {
         switch (level) {
@@ -159,6 +165,32 @@ int main(int argc, char** argv) {
     WE_LOG_INFO(log(), "virtual '{}' created ({:04X}:{:04X}); Ctrl+C{} to stop", device.name(), wheel.vendorId,
                 wheel.productId, o.stopFile.empty() ? "" : " or " + o.stopFile);
 
+    // The target's accessories asked for (--accessories), each a device of its own: one /dev/uhid each, fed the
+    // wheel's state. One that cannot be made is logged and left out; the wheel works without it.
+    struct AccessoryNode {
+        int fd = -1;
+        std::unique_ptr<wheelbri::uhid::UhidAccessory> device;
+    };
+    std::vector<AccessoryNode> accessories;
+    for (const wheelbri::VirtualAccessory* accessory : wheelbri::virtualAccessoriesOf(o.target)) {
+        if (std::find(o.accessories.begin(), o.accessories.end(), accessory->name) == o.accessories.end()) continue;
+        const int node = ::open(o.device.c_str(), O_RDWR | O_CLOEXEC | O_NONBLOCK);
+        if (node < 0) {
+            WE_LOG_ERROR(log(), "the virtual {}: cannot open {}: {}; games will not see it", accessory->name, o.device,
+                         std::strerror(errno));
+            continue;
+        }
+        auto made = std::make_unique<wheelbri::uhid::UhidAccessory>(writerTo(node), logLine, *accessory);
+        if (!made->create()) {
+            WE_LOG_ERROR(log(), "the kernel refused the virtual {}; games will not see it", accessory->name);
+            ::close(node);
+            continue;
+        }
+        WE_LOG_INFO(log(), "virtual '{}' created ({:04X}:{:04X}), the {}'s {}", accessory->product,
+                    accessory->vendorId, accessory->productId, device.label(), accessory->name);
+        accessories.push_back({node, std::move(made)});
+    }
+
     wheelbri::uhid::InputFeed feed(nowMs());
     wheelbri::LogLevel appliedLevel = wheelbri::LogLevel::Off;   // none applied yet: the first packet is said
     std::int64_t lastTick = 0;
@@ -173,8 +205,14 @@ int main(int argc, char** argv) {
         const std::int64_t before = nowMs();
         const std::int64_t timeout =
             std::clamp<std::int64_t>(std::min(lastTick + kTickMs - before, feed.msUntilDue(before)), 0, kTickMs);
-        std::array<pollfd, 2> pfds{{{fd, POLLIN, 0}, {stateSocket, POLLIN, 0}}};
-        const int ready = ::poll(pfds.data(), pfds.size(), static_cast<int>(timeout));
+        std::array<pollfd, 2 + wheelbri::MapperConfig::kMaxAccessories> pfds{};
+        pfds[0] = {fd, POLLIN, 0};
+        pfds[1] = {stateSocket, POLLIN, 0};
+        std::size_t polled = 2;
+        for (const AccessoryNode& a : accessories) {
+            if (polled < pfds.size()) pfds[polled++] = {a.fd, POLLIN, 0};   // a negative fd (one given up) is skipped
+        }
+        const int ready = ::poll(pfds.data(), polled, static_cast<int>(timeout));
         if (ready < 0 && errno != EINTR) {
             WE_LOG_ERROR(log(), "poll: {}", std::strerror(errno));
             break;
@@ -211,6 +249,29 @@ int main(int argc, char** argv) {
             }
             if (failed) break;
         }
+        // The accessories' events (a game opening one, a report asked for): the same way, each its own queue.
+        for (std::size_t i = 0; ready > 0 && i < accessories.size() && 2 + i < polled; ++i) {
+            AccessoryNode& a = accessories[i];
+            const short flags = pfds[2 + i].revents;
+            if (a.fd < 0 || flags == 0) continue;
+            if ((flags & (POLLERR | POLLHUP | POLLNVAL)) != 0 && (flags & POLLIN) == 0) {
+                WE_LOG_ERROR(log(), "uhid: the virtual {} gave up (poll flags 0x{:x}): games no longer see it",
+                             a.device->label(), static_cast<unsigned>(flags));
+                ::close(a.fd);
+                a.fd = -1;
+                continue;
+            }
+            for (int n = 0; n < kMaxEventsPerWake; ++n) {
+                uhid_event event{};
+                const ssize_t got = ::read(a.fd, &event, sizeof(event));
+                if (got > 0) {
+                    a.device->handle(event);
+                    continue;
+                }
+                if (got < 0 && errno == EINTR) continue;
+                break;
+            }
+        }
 
         const auto packet = states->pollLatest();
         if (const auto level = states->takeLogLevel(); level && *level != appliedLevel) {
@@ -230,6 +291,10 @@ int main(int argc, char** argv) {
                             wheelbri::uhid::InputFeed::kStaleMs);
                 break;
             case wheelbri::uhid::InputFeed::Change::None: break;
+        }
+        // What the wheel's state (or its neutral one) says of each accessory, written when it changed.
+        for (AccessoryNode& a : accessories) {
+            if (a.fd >= 0) a.device->submit(feed.current());
         }
 
         if (now - lastTick >= kTickMs) {
@@ -264,6 +329,12 @@ int main(int argc, char** argv) {
     WE_LOG_INFO(log(), "stopping: {} force feedback reports from the game, {} packets to the service",
                 device.reportsHandled(), device.packetsSent());
     device.stopForces(nowMs());
+    for (AccessoryNode& a : accessories) {
+        if (a.fd < 0) continue;
+        a.device->destroy();
+        ::close(a.fd);
+        WE_LOG_INFO(log(), "virtual {} removed", a.device->label());
+    }
     device.destroy();
     ::close(fd);
     WE_LOG_INFO(log(), "virtual wheel removed");
