@@ -150,6 +150,35 @@ all at the lock; retested: felt (pass, 2026-11-30). Reverted to the straight lin
 (`d6df98b`): the Moza's own rotation lock (Pit House) seemed gone with full force at the lock; Moza's limits stay.
 Item 9: Stop: R3 back, virtual TMX gone (pass).
 
+Accessories A1-A3 (2026-11-30): the TH8A (H 7+1 and +/-, 044F:B660) and the TSS Handbrake (lever and +/-,
+044F:B695) are in the TMX Target: Mapping tab (SHIFTER, HANDBRAKE groups; Handbrake axis row; gears and the Rig's
+Handbrake auto-mapped), Live tab (Shadow: the TH8A's gate and the TSS's lever on the pedals' baseline; List: the
+Handbrake row, the accessories' buttons by their own names). Facts: `captures/tmx/README.md`. Still to do before a
+game can see them: the driver's two identities, the service creating them at Start, Linux uhid (see the test
+points under "Accessories" above).
+
+2026-11-30, the virtual TMX in joy.cpl, no input at all: the driver was built 2026-11-29 16:00, before StatePacket v4
+(`cc9f19a`, 2026-11-30); its decoder drops any other version without a log line (`StatePacket.cpp:42`,
+`Driver.cpp:790`). After `drivers.sh -Only wheel -Install`: the wheel works in joy.cpl (pass). No shifter or
+handbrake there yet: B1-B3 not built.
+
+B3 (Linux, code; 2026-11-30): `mappedAccessories` (core: an accessory button with a source, or the TSS's lever);
+`wheelbri-uhid --accessories TH8A,TSS` (one uhid device each, on the virtual bus, fed from the wheel's own packets on
+41329, so no ports of their own on Linux); the app passes the mapped ones; `wheelbri-service --mapped-accessories`
+for `wheelbri.sh`, which adds 0x044F/0xB660 and 0x044F/0xB695 to `PROTON_ENABLE_HIDRAW`; udev rules for both. Found
+by the new tests: `neutralReport()` had the handbrake at 0 (pulled); now 65535 (released). Linux build in the cloud
+workspace: 1971 tests pass (`ctest`), `wheelbri_ui_tests` 91 pass, 1 skipped. Still to see on a Linux PC or the
+Deck: both devices listed (`ls /dev/hidraw*`, the kernel log) and read by a Proton game (S7).
+
+B1-B2 (Windows, code; 2026-11-30): the driver presents `wheelbri\TM_TH8A` and `wheelbri\TM_TSS` (INF ids; its
+`Link` on the accessory's port 41332 / 41333, `packAccessoryInput`, no force feedback, writes and feature reports
+refused); `CreateVirtualWheel` takes the wheel's accessory names after the wheel (and trueforce-probe), an older
+helper's refusal falls back to the wheel alone; `VirtualWheelDevice` makes one software device each (its own
+container), the session sends the state to their ports; an accessory mapped or unmapped while running is said as
+waiting for the next Start. Linux tests as above (1973 pass); the Windows build (app, service, helper, tests)
+compiles with MinGW GCC 13 in the cloud workspace, no warnings. Still to do on the PC: build and install the
+driver, `app.sh --test`, then B4.
+
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | | | | | | | | | | |
