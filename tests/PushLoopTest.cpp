@@ -677,10 +677,10 @@ TEST(PushLoop, TheCentringSpringFollowsTheWheelWithNoInputComing) {
     const auto* const right = lastBefore(500 * kMs);
     ASSERT_NE(right, nullptr);
     EXPECT_EQ(right->effect.type, FfbEffectType::Constant);
-    EXPECT_NEAR(right->effect.constantLevel, 0.5F * 0.817574F, 1e-3F);   // 50%, the curve at 0.5
+    EXPECT_NEAR(right->effect.constantLevel, 0.25F, 1e-3F);
     const auto* const left = lastBefore(1 * kS);
     ASSERT_NE(left, nullptr);
-    EXPECT_NEAR(left->effect.constantLevel, -0.5F * 0.817574F, 1e-3F);
+    EXPECT_NEAR(left->effect.constantLevel, -0.25F, 1e-3F);
 }
 
 }  // namespace

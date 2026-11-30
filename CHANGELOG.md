@@ -14,8 +14,7 @@
   your first change; Combined pedals, Centring spring, the RGT's AXES and PEDAL SET and the TMX's PEDAL MODE are used
   at once (Order and TrueForce still at the next Start).
 - Centring spring: played as a force from the wheel's position, no longer as a spring effect, which made a Moza
-  wheel drop its rotation limit (Pit House's steering angle) so it turned past its lock. Firmer off the centre: about
-  half its strength a quarter turn out (90 degrees on a 900 wheel), all of it at the lock.
+  wheel drop its rotation limit (Pit House's steering angle) so it turned past its lock.
 
 ## 1.0.5 (2026-11-24)
 
