@@ -92,6 +92,11 @@ ctest --test-dir build                                    # -R Mapper for some
 ./build/tests/wheelbri_tests --gtest_filter='Pipeline.*'
 ```
 
+Build, then test as a separate step; never follow or tail their output. Filter it with grep for what failed only:
+the build for `error|warning:`, the tests for the summary and real failures
+(`grep -E 'tests passed|\((Failed|Timeout|SEGFAULT|Subprocess aborted)\)'`; a test's name may contain "Failed").
+After a fix, re-run the failed tests the same way.
+
 32-bit shim (only the shim is ever 32-bit): `.claude/rules/in-game-dll.md`.
 
 Drivers (VS + WDK, PowerShell): `driver/CLAUDE.md`.
