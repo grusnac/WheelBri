@@ -105,6 +105,7 @@ void runOne(const std::span<const std::uint8_t> input) {
                 std::string e2;
                 CHECK(helper::decodeRequest(e, e2).has_value());
                 (void)helper::requestProblem(*r);
+                (void)helper::requestAccessories(*r);
             }
             if (auto r = helper::decodeReply(bytes, error)) {
                 const auto e = helper::encode(*r);
