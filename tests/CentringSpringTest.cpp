@@ -67,19 +67,37 @@ EmulatorConfigResult load(const std::string& text) { return loadEmulatorConfig(I
 }  // namespace
 
 // A force from the wheel's position, never the wheel's own spring effect (a Moza R3 drops its rotation limit while one
-// plays): percent / 100 times the position, with the position's sign; 0..100 percent, NaN is none.
+// plays): percent / 100 times the curve at the position (kCentringSpringCurve), with the position's sign; 0..100
+// percent, NaN is none.
 TEST(CentringSpring, TheForceFollowsThePositionWithItsSign) {
     const FfbEffect e = centringSpringForce(25.0F, 0.8F);
     EXPECT_EQ(e.type, FfbEffectType::Constant);
-    EXPECT_FLOAT_EQ(e.constantLevel, 0.2F);
-    EXPECT_FLOAT_EQ(centringSpringForce(25.0F, -0.8F).constantLevel, -0.2F);
+    EXPECT_NEAR(e.constantLevel, 0.25F * 0.956925F, 1e-5F);
+    EXPECT_NEAR(centringSpringForce(25.0F, -0.8F).constantLevel, -0.25F * 0.956925F, 1e-5F);
     EXPECT_FLOAT_EQ(centringSpringForce(25.0F, 0.0F).constantLevel, 0.0F);
-    EXPECT_FLOAT_EQ(centringSpringForce(150.0F, 1.0F).constantLevel, 1.0F);
-    EXPECT_FLOAT_EQ(centringSpringForce(100.0F, 3.0F).constantLevel, 1.0F);   // past the end: full, no more
+    EXPECT_NEAR(centringSpringForce(150.0F, 1.0F).constantLevel, 1.0F, 1e-6F);
+    EXPECT_NEAR(centringSpringForce(100.0F, 3.0F).constantLevel, 1.0F, 1e-6F);   // past the end: full, no more
     EXPECT_FLOAT_EQ(centringSpringForce(-5.0F, 1.0F).constantLevel, 0.0F);
     constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
     EXPECT_FLOAT_EQ(centringSpringForce(kNaN, 1.0F).constantLevel, 0.0F);
     EXPECT_FLOAT_EQ(centringSpringForce(50.0F, kNaN).constantLevel, 0.0F);
+}
+
+// The curve the user drew: most of the strength soon after the centre, all of it at the lock; never above it.
+TEST(CentringSpring, MostOfTheForceSoonAfterTheCentre) {
+    const auto at = [](const float x) { return centringSpringForce(100.0F, x).constantLevel; };
+    EXPECT_NEAR(at(0.2F), 0.474829F, 1e-5F);   // 90 degrees on a 900 wheel: a plain line gave 0.2
+    EXPECT_NEAR(at(0.4F), 0.735420F, 1e-5F);
+    EXPECT_NEAR(at(0.6F), 0.878436F, 1e-5F);
+    EXPECT_NEAR(at(0.8F), 0.956925F, 1e-5F);
+    float before = 0.0F;
+    for (int i = 1; i <= 100; ++i) {   // rises all the way, never past the strength
+        const float now = at(static_cast<float>(i) / 100.0F);
+        EXPECT_GT(now, before) << i;
+        EXPECT_LE(now, 1.0F + 1e-6F) << i;
+        before = now;
+    }
+    EXPECT_NEAR(centringSpringForce(50.0F, 0.4F).constantLevel, 0.5F * 0.735420F, 1e-5F);   // the strength scales it
 }
 
 // Only the targets whose own software had one: the G25 and G27, not the G920 or G923.
@@ -147,14 +165,14 @@ TEST(CentringSpring, PlaysInItsOwnSlotThroughTheLimiter) {
     controller.update(2 * kMs);   // within minUpdateNs: held back
     EXPECT_EQ(sink.plays.size(), 1U);
     for (std::uint64_t t = 5; t <= 100; t += 4) controller.update(t * kMs);
-    EXPECT_FLOAT_EQ(sink.plays.back().effect.constantLevel, 0.6F);   // 0.9 asked, the cap
+    EXPECT_FLOAT_EQ(sink.plays.back().effect.constantLevel, 0.6F);   // more asked (0.9 turned), the cap
     const std::size_t settled = sink.springPlays();
     controller.update(200 * kMs);
     EXPECT_EQ(sink.springPlays(), settled);   // nothing changed
 
     controller.setSteering(-0.2F);   // turned left: the force follows, towards the centre
     for (std::uint64_t t = 204; t <= 300; t += 4) controller.update(t * kMs);
-    EXPECT_NEAR(sink.plays.back().effect.constantLevel, -0.2F, 1e-4F);
+    EXPECT_NEAR(sink.plays.back().effect.constantLevel, -0.474829F, 1e-4F);   // the curve at 0.2
 
     controller.setCentringSpring(0.0F);    // off: stopped
     controller.update(400 * kMs);

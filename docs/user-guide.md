@@ -99,7 +99,8 @@ car twitches as the wheel crosses the centre. Best set per game (Games tab).
 **G25 and G27 only:**
 
 - **Centring spring**: that wheel's own spring to the centre on top of the game's forces, 0 to 100% (off by default).
-  For games that send no centring of their own, such as Race Driver: GRID.
+  For games that send no centring of their own, such as Race Driver: GRID. Most of its strength comes soon after the
+  centre, all of it at the lock.
 - **Order**: how the game numbers the buttons. **Logitech** (default) for games of that era; **Native** for
   newer games' presets, such as ACC's. Each order has its own mapping. The first Native mapping starts as a copy of
   the other with its buttons in amber: their numbers changed, so check them against the game; **Got it** clears the

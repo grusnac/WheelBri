@@ -20,11 +20,16 @@ namespace wheelbri {
 // Moza R3 drops its rotation limit (Pit House's steering angle) while any spring effect plays on it, at any strength,
 // so the wheel turned past its lock (2026-11-27, G25 and RGT, 30% and 100%); with constant forces the lock holds.
 inline constexpr float kCentringSpringMaxPercent = 100.0F;
+// How steeply it rises off the centre: the force at position x (0 centre .. 1 the lock) is
+// (1 - e^(-k x)) / (1 - e^(-k)) of its strength: about 47% at 0.2 (90 degrees on a 900 wheel), 74% at 0.4, 88% at 0.6,
+// 96% at 0.8, all of it at the lock. A plain line (a DirectInput spring: 20% at 0.2) felt weak even at 100% on a Moza
+// R3 (TMX, 2026-11-29); the curve was drawn by the user. Nothing to tune: the strength stays the only setting.
+inline constexpr float kCentringSpringCurve = 3.0F;
 
-// The spring's force now: `percent` (clamped to 0..100; not a number: 0) / 100 times `steering` (the wheel's position,
-// -1 left .. 1 right, WheelState::steering; clamped; not a number: 0), as a constant force. The same force a
-// DirectInput spring of that coefficient gives (centred, no dead band, full saturation: 100% = the full force at the
-// end of the travel); the limiter's cap and slew then hold it.
+// The spring's force now: `percent` (clamped to 0..100; not a number: 0) / 100 times the curve above at `steering`
+// (the wheel's position, -1 left .. 1 right, WheelState::steering; clamped; not a number: 0), as a constant force:
+// the set strength reached at the end of the travel, most of it soon after the centre; the limiter's cap and slew
+// then hold it.
 // Its sign is the position's: on the rig a constant force with the sign of the wheel's position pulls it back to the
 // centre (MakerFfb.hpp: Thrustmaster's force, the other way pushed a Moza R3 away lock to lock; ClassicFfb.hpp: ACC's
 // steering force the same, 2026-11-03).
