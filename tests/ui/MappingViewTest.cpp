@@ -381,6 +381,53 @@ TEST_F(LiveView, ShadowViewHasEveryTmxButton) {
     EXPECT_TRUE(hasIn(window_, "D-pad", style::kDim));
 }
 
+// The TMX's accessories, devices of their own: the TH8A (its 7+1 gate printed 1..7 and R, its - and +) and the TSS
+// Handbrake (its lever labelled by what drives it, its travel in percent, its - and +) beside the pedals; Pressed now
+// names the TH8A's button by its device and the handbrake as a pedal. The List view: the Handbrake row, the TH8A's
+// buttons by its own name and numbers.
+TEST_F(LiveView, TmxShowsItsTh8aAndTss) {
+    profile_ = makeProfile("tm_tmx");
+    MapperConfig mapper = mozaRimMapping("tm_tmx", {{13, 112}, {20, 119}});   // Gear 1, Reverse
+    mapper.handbrake.sourceAxis = 3;
+    mapper.sourceAxisLabels[3] = "Hand";
+    auto view = makeView(8, 40, mapper);
+    view->showShadow(true);
+    WheelState state;
+    state.handbrake = 0.5F;
+    state.buttons = 1U << kTmxTh8aFirst;
+    TargetReport report;
+    report.buttons = 1U << kTmxTh8aFirst;
+    draw(*view, {}, state, report);
+    ASSERT_TRUE(view->showingShadow());
+    for (const char* text : {"TH8A", "TSS Handbrake", "R", "-", "+", "Hand", "50%"}) {
+        EXPECT_TRUE(window_.has(text)) << text << "\n" << window_.dump();
+    }
+    EXPECT_TRUE(hasPressedRow(window_, "Hand", "Handbrake 50%")) << window_.dump();
+    EXPECT_TRUE(hasPressedRow(window_, "Rig 112", "TH8A 1 Gear 1")) << window_.dump();
+
+    view->setTab(MappingView::Tab::Mapping);
+    view->showShadow(false);
+    draw(*view, {}, state, report);
+    EXPECT_TRUE(window_.has("Handbrake")) << window_.dump();
+    EXPECT_TRUE(window_.has("TH8A  1 Gear 1   <- Rig 112", true)) << window_.dump();
+    EXPECT_TRUE(window_.has("TH8A  8 Reverse  <- Rig 119", true)) << window_.dump();
+}
+
+// An accessory nothing drives is not shown to games: Nothing drives leaves its buttons out (the picture still shows
+// them, the TSS's - and + with their own names, as any button nothing drives).
+TEST_F(LiveView, TmxUnusedAccessoriesAreNotListed) {
+    profile_ = makeProfile("tm_tmx");
+    auto view = makeView(8, 40, mozaRimMapping("tm_tmx", {}));
+    view->showShadow(true);
+    draw(*view);
+    EXPECT_TRUE(window_.has("Nothing drives:")) << window_.dump();
+    EXPECT_TRUE(window_.has("Xbox", true)) << window_.dump();          // the wheel's own still listed
+    for (const char* name : {"Gear 7", "Reverse", "Shifter +", "TSS +,"}) {   // only that list would name them so
+        EXPECT_FALSE(window_.has(name, true)) << name << "\n" << window_.dump();
+    }
+    EXPECT_TRUE(window_.has("TH8A")) << window_.dump();   // the picture is there all the same
+}
+
 // The RGT's levers: with the pedal set at Levers each tab lights from the bottom by its travel and is labelled by what
 // drives it (an unmapped one by its own name, faint); with Clutch the RGT does not report them: both faint, "off: Clutch".
 TEST_F(LiveView, ShadowViewLightsRgtLeversByThePedalSet) {
