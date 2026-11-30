@@ -78,6 +78,16 @@ TEST(MapperPedals, TheLeversAreMappedAsThePedals) {
     EXPECT_NEAR(Mapper(MapperConfig{}).map(withAxis(4, 1.0F)).leftLever, 0.0F, kTolerance);
 }
 
+// The TMX's TSS Handbrake lever maps as the pedals; unmapped it stays released.
+TEST(MapperPedals, TheHandbrakeIsMappedAsThePedals) {
+    MapperConfig config;
+    config.handbrake.sourceAxis = 3;
+    const Mapper mapper(config);
+    EXPECT_NEAR(mapper.map(withAxis(3, 1.0F)).handbrake, 1.0F, kTolerance);
+    EXPECT_NEAR(mapper.map(withAxis(3, -1.0F)).handbrake, 0.0F, kTolerance);
+    EXPECT_NEAR(Mapper(MapperConfig{}).map(withAxis(3, 1.0F)).handbrake, 0.0F, kTolerance);
+}
+
 TEST(MapperPedals, InvertedAxis) {
     MapperConfig config = pedalConfig();
     config.brake.invert = true;

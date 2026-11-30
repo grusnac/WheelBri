@@ -73,6 +73,8 @@ public:
     // the next tick uses it.
     void setAntiDeadZone(const float percent) { antiDeadZone_.store(percent, std::memory_order_relaxed); }
     [[nodiscard]] float antiDeadZone() const { return antiDeadZone_.load(std::memory_order_relaxed); }
+    // The target's profile (as given to the constructor).
+    [[nodiscard]] const IDeviceProfile& profile() const { return profile_; }
 
 
     // The order the target's buttons reach the game in ([buttons] order, ButtonOrder): Native publishes them through

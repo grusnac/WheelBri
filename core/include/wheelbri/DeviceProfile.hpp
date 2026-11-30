@@ -62,6 +62,8 @@ struct TargetReport {
     // brake (Y), throttle (Rz), clutch (Slider 0) and rightLever (Slider 1); leftLever is then at rest.
     std::int32_t leftLever = 0;
     std::int32_t rightLever = 0;
+    // The TMX's TSS Handbrake lever (its accessory, docs/target-tmx.md), encoded as the pedals.
+    std::int32_t handbrake = 0;
 
     friend bool operator==(const TargetReport&, const TargetReport&) = default;
 };
@@ -123,6 +125,21 @@ inline constexpr std::size_t kReverseGear = kGearCount - 1;
 inline constexpr std::array<std::string_view, kGearCount> kGearKinds = {"Gear 1", "Gear 2", "Gear 3", "Gear 4",
                                                                        "Gear 5", "Gear 6", "Gear 7", "Reverse"};
 
+// An accessory a target has as a USB device of its own next to the wheel, as on a real PC (the TMX's TH8A shifter,
+// docs/target-tmx.md): a virtual device of its own (VirtualAccessory, HidWheelDevice.hpp). Its buttons are the last of
+// the target's, after the wheel's own (never reported by the wheel), and that device reports them from its button 1.
+struct Accessory {
+    std::string_view name;          // as the Mapping tab and the logs call it: "TH8A"
+    std::uint16_t vendorId = 0;
+    std::uint16_t productId = 0;
+    std::string_view productName;   // its HID product string, the name Windows shows: "T500 RS Gear Shift"
+    std::size_t firstButton = 0;    // the target button (0-based) that is its button 1
+    std::size_t buttonCount = 0;
+    bool handbrake = false;         // its lever is the handbrake (TargetReport::handbrake): the TSS Handbrake
+
+    friend bool operator==(const Accessory&, const Accessory&) = default;
+};
+
 // A wheel the emulator can impersonate. New targets (T300, G920, ...) are new implementations.
 class IDeviceProfile {
 public:
@@ -138,8 +155,10 @@ public:
     // included: the G920's button 12 (1-based) exists but nothing presses it.
     [[nodiscard]] virtual std::size_t buttonCount() const { return 0; }
     // How many of them the emulated wheel reports (DirectInput's dwButtons, the HID report's button count): all but
-    // the Force button.
+    // the Force button and the accessories' (accessories()).
     [[nodiscard]] virtual std::size_t reportedButtonCount() const { return buttonCount(); }
+    // Its accessories, each a device of its own (Accessory), in the order of their buttons. Empty: none.
+    [[nodiscard]] virtual std::vector<Accessory> accessories() const { return {}; }
     // The Force button (the RGT's, docs/target-rgt.md): the last target button, never reported to the game; each press
     // switches the target's centring spring off or on (ForceButton.hpp). nullopt: the target has none.
     [[nodiscard]] virtual std::optional<std::size_t> forceButton() const { return std::nullopt; }
@@ -159,8 +178,21 @@ public:
 // The number a game shows for target button `index` (0-based, as named), the way the real wheel numbers it there.
 // ButtonOrder::Driver (and every target without a native order): Logitech's driver counts from 1, as joy.cpl and
 // games' presets show it ("Button 7"), so index + 1. ButtonOrder::Native: the button's place in the wheel's own HID
-// order, from 0, as it reads without Logitech's driver. -1 for an index past 31.
+// order, from 0, as it reads without Logitech's driver. An accessory's button: its number on that device, from 1.
+// -1 for an index past 31.
 [[nodiscard]] int gameButtonNumber(const IDeviceProfile& profile, ButtonOrder order, std::size_t index);
+
+// The accessory (IDeviceProfile::accessories) target button `index` belongs to; nullopt: the wheel's own.
+[[nodiscard]] std::optional<Accessory> accessoryOf(const IDeviceProfile& profile, std::size_t index);
+// Whether one of its accessories is a handbrake (Accessory::handbrake): the target has a handbrake axis.
+[[nodiscard]] bool hasHandbrake(const IDeviceProfile& profile);
+
+// The buttons of `accessory` in `buttons` (bit n = target button n), from its button 1 at bit 0: what it reports.
+[[nodiscard]] constexpr std::uint32_t accessoryButtons(const Accessory& accessory, const std::uint32_t buttons) {
+    if (accessory.firstButton >= 32 || accessory.buttonCount == 0) return 0;
+    const std::uint32_t mask = accessory.buttonCount >= 32 ? ~0U : (1U << accessory.buttonCount) - 1U;
+    return (buttons >> accessory.firstButton) & mask;
+}
 
 // Where each heading and named button goes on the Mapping tab: column 0 (left) or 1 (right), and its row from the top
 // of the grid. A heading row is short (kButtonHeadingH), a button row kButtonRowH. Every named button appears once: one
@@ -202,6 +234,9 @@ struct DeviceProfileSpec {
     std::array<int, kGearCount> gearButtons = {-1, -1, -1, -1, -1, -1, -1, -1};
     // The last of buttonNames is the Force button (IDeviceProfile::forceButton): not reported.
     bool forceButton = false;
+    // Its accessories (IDeviceProfile::accessories): their buttons are the last of buttonNames, not reported by the
+    // wheel. Not with forceButton.
+    std::vector<Accessory> accessories;
 };
 
 // Data-driven profile: identity plus linear axis encodings.
@@ -213,9 +248,8 @@ public:
     [[nodiscard]] TargetReport encode(const WheelState& state) const override;
     [[nodiscard]] std::string_view buttonName(std::size_t index) const override;
     [[nodiscard]] std::size_t buttonCount() const override { return spec_.buttonNames.size(); }
-    [[nodiscard]] std::size_t reportedButtonCount() const override {
-        return spec_.buttonNames.size() - (spec_.forceButton && !spec_.buttonNames.empty() ? 1 : 0);
-    }
+    [[nodiscard]] std::size_t reportedButtonCount() const override;
+    [[nodiscard]] std::vector<Accessory> accessories() const override { return spec_.accessories; }
     [[nodiscard]] std::optional<std::size_t> forceButton() const override {
         if (!spec_.forceButton || spec_.buttonNames.empty()) return std::nullopt;
         return spec_.buttonNames.size() - 1;
@@ -306,6 +340,24 @@ inline constexpr std::size_t kRgtForceButton = kRgtButtons;
 // HID report has them (captures/tmx): 0 L Paddle, 1 R Paddle, 2 X, 3 LB, 4 A, 5 LSB, 6 View, 7 Menu, 8 B, 9 Y,
 // 10 RSB, 11 RB (two games' TMX presets; LSB, RSB from one: tmxSpec), 12 Xbox (on the base).
 inline constexpr std::size_t kTmxButtons = 13;
+// The TH8A shifter over USB (044F:B660, "T500 RS Gear Shift"), the TMX's accessory: 10 buttons, as DiRT Rally 2.0's
+// and GRID (2019)'s tm_shifter presets read them (captures/tmx): 0-6 gears 1-7, 7 reverse, 8 sequential down (-),
+// 9 up (+). On a real PC a TMX's H-pattern shifter is this device (a TH8A on the TMX's DIN port gives sequential
+// only: Thrustmaster KB 1801). Gears and +/- are reported together (a real one has one or the other by its plate).
+inline constexpr std::size_t kTh8aButtons = 10;
+inline constexpr std::size_t kTmxTh8aFirst = kTmxButtons;   // the TMX's target buttons 13..22
+inline constexpr std::uint16_t kTh8aVendorId = 0x044F;
+inline constexpr std::uint16_t kTh8aProductId = 0xB660;
+// The TSS Handbrake over USB (044F:B695, "TSS Handbrake": its firmware's USB descriptors, captures/tmx), the TMX's
+// other accessory: its lever on Y, resting at the top (TargetReport::handbrake), and in its sequential mode buttons 0
+// down (-) and 1 up (+), as DiRT Rally 2.0's and GRID (2019)'s tm_tss_hb presets read them. Its report has a third
+// button no game uses (not known what it is): never pressed. A TSS on the TMX's DIN port does not work (KB 1801).
+inline constexpr std::size_t kTssButtons = 2;
+inline constexpr std::size_t kTmxTssFirst = kTmxTh8aFirst + kTh8aButtons;   // the TMX's target buttons 23, 24
+inline constexpr std::uint16_t kTssVendorId = 0x044F;
+inline constexpr std::uint16_t kTssProductId = 0xB695;
+// Every target button of the TMX, its accessories' included.
+inline constexpr std::size_t kTmxAllButtons = kTmxTssFirst + kTssButtons;
 // Thrustmaster TMX PRO Force Feedback (the TMX with its three T3PA pedals; 044F:B67F), as games see it with
 // Thrustmaster's driver: named "Thrustmaster TMX Racing Wheel" (the product string and the name Thrustmaster's
 // installer registers for B67F), 900 degrees, pedals released at the top (1023 at rest on a real one), 13 buttons, a

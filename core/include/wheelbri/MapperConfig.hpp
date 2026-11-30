@@ -81,7 +81,7 @@ struct ButtonSource {
 // with [emulator] from_rig = true leaves out. Steering, throttle, brake, clutch; D-pad up, right, down, left; the
 // target buttons (only the target's core buttons get a source from the Rig, the others stay unmapped).
 struct AutoInputs {
-    std::array<bool, 4> axes{};
+    std::array<bool, 5> axes{};   // steering, throttle, brake, clutch, handbrake (AutoMap.hpp's kAutoAxisKinds)
     std::array<bool, 4> hat{};
     std::array<bool, 32> buttons{};
     friend bool operator==(const AutoInputs&, const AutoInputs&) = default;
@@ -102,6 +102,7 @@ struct MapperConfig {
     PedalConfig clutch;
     PedalConfig leftLever;    // [left_lever] / [right_lever]: the RGT's progressive levers (other targets have none)
     PedalConfig rightLever;
+    PedalConfig handbrake;    // [handbrake]: the TMX's TSS Handbrake lever (its accessory; other targets have none)
     HatButtons hatButtons;
 
     // What the physical wheel's buttons are called ("Start", "L paddle"), indexed by source button; empty =

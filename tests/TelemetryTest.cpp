@@ -436,7 +436,7 @@ TEST_F(TelemetryTest, NoFreeNumberForTheDayIsAnError) {
 // The keys telemetry_summary.sh reads by name: in their order, and every key a row carries is one of them.
 TEST_F(TelemetryTest, TheColumnsListEveryKeyInOrder) {
     const std::vector<std::string> columns = telemetryColumns();
-    ASSERT_EQ(columns.size(), 3U + RawInputState::kMaxAxes + 25U + IFfbSink::kMaxSlots * 4U + 2U);
+    ASSERT_EQ(columns.size(), 3U + RawInputState::kMaxAxes + 27U + IFfbSink::kMaxSlots * 4U + 2U);
     EXPECT_EQ(columns[0], "time");
     EXPECT_EQ(columns[1], "t_ms");
     EXPECT_EQ(columns[2], "seq");
@@ -503,6 +503,26 @@ TEST_F(TelemetryTest, RgtRowsHaveItsModeAndLevers) {
     EXPECT_EQ(value(data[1], "out_right_lever"), "16384");
     EXPECT_EQ(value(data[1], "pedals"), "");
     EXPECT_EQ(value(data[2], "rgt_mode"), "5axes_clutch");   // the mode alone made the row
+}
+
+// The TMX's TSS Handbrake: handbrake and out_handbrake only for a target that has one; the lever moving makes a row.
+TEST_F(TelemetryTest, HandbrakeKeysOnlyWithAHandbrake) {
+    auto recorder = open(at(10, 0, 0));
+    ASSERT_NE(recorder, nullptr);
+    TelemetrySample sample;
+    recorder->writeSample(sample);
+    sample.nowNs = 20 * kMs;
+    sample.handbrake = true;
+    sample.state.handbrake = 0.5F;
+    sample.report.handbrake = 32767;
+    recorder->writeSample(sample);
+    recorder.reset();
+
+    const auto data = lines(dir_ / "telemetry-2026-09-30-01.log");
+    ASSERT_EQ(data.size(), 2U);
+    EXPECT_EQ(value(data[0], "handbrake"), "");
+    EXPECT_EQ(value(data[1], "handbrake"), "0.5000");
+    EXPECT_EQ(value(data[1], "out_handbrake"), "32767");
 }
 
 // A lever moving makes a row, as a pedal does.

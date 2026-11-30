@@ -396,5 +396,114 @@ TEST(VirtualWheel, AClassicWheelHasNoReportIdsAndOneSevenByteOutput) {
     }
 }
 
+// The TMX's TH8A as a virtual device of its own: what the profile says it is (Accessory), its own hardware id and port.
+TEST(VirtualAccessory, Th8aIsTheTmxsAccessory) {
+    const auto tmx = makeProfile("tm_tmx");
+    ASSERT_NE(tmx, nullptr);
+    const std::vector<Accessory> fromProfile = tmx->accessories();
+    const std::vector<const VirtualAccessory*> virtuals = virtualAccessoriesOf("tm_tmx");
+    ASSERT_EQ(virtuals.size(), fromProfile.size());
+    ASSERT_EQ(virtuals.size(), 2U);
+    for (std::size_t i = 0; i < virtuals.size(); ++i) {   // the profile's, in its order
+        EXPECT_EQ(virtuals[i]->name, fromProfile[i].name);
+        EXPECT_EQ(virtuals[i]->vendorId, fromProfile[i].vendorId);
+        EXPECT_EQ(virtuals[i]->productId, fromProfile[i].productId);
+        EXPECT_EQ(virtuals[i]->product, fromProfile[i].productName);
+        EXPECT_EQ(virtuals[i]->firstButton, fromProfile[i].firstButton);
+        EXPECT_EQ(virtuals[i]->buttons, fromProfile[i].buttonCount);
+        EXPECT_EQ(virtuals[i]->handbrake, fromProfile[i].handbrake);
+    }
+    const VirtualAccessory& th8a = *virtuals[0];
+    EXPECT_EQ(th8a.name, fromProfile[0].name);
+    EXPECT_EQ(th8a.vendorId, fromProfile[0].vendorId);
+    EXPECT_EQ(th8a.productId, fromProfile[0].productId);
+    EXPECT_EQ(th8a.product, fromProfile[0].productName);
+    EXPECT_EQ(th8a.firstButton, fromProfile[0].firstButton);
+    EXPECT_EQ(th8a.buttons, fromProfile[0].buttonCount);
+    EXPECT_EQ(th8a.hardwareId, "wheelbri\\TM_TH8A");
+    EXPECT_EQ(th8a.statePort, kTh8aStatePort);
+    EXPECT_EQ(virtualAccessoryForHardwareId("WHEELBRI\\tm_th8a"), &th8a);
+    EXPECT_EQ(virtualAccessoryForHardwareId("wheelbri\\TM_TMX"), nullptr);
+    EXPECT_EQ(virtualWheelForHardwareId(th8a.hardwareId), nullptr);   // never taken for a wheel
+    EXPECT_TRUE(virtualAccessoriesOf("g920").empty());
+    EXPECT_TRUE(isVirtualWheelId(0x044F, 0xB660));   // never hidden
+    // Its own port: neither the wheel's (41329), the game's force feedback (41330) nor TrueForce's (41331).
+    EXPECT_NE(th8a.statePort, 41329);
+    EXPECT_NE(th8a.statePort, 41330);
+    EXPECT_NE(th8a.statePort, 41331);
+    const VirtualAccessory& tss = *virtuals[1];
+    EXPECT_EQ(tss.hardwareId, "wheelbri\\TM_TSS");
+    EXPECT_EQ(tss.statePort, kTssStatePort);
+    EXPECT_NE(tss.statePort, th8a.statePort);
+    EXPECT_EQ(virtualAccessoryForHardwareId("wheelbri\\tm_tss"), &tss);
+    EXPECT_TRUE(isVirtualWheelId(0x044F, 0xB695));
+}
+
+// The TSS's descriptor: as a real one's input (3 buttons, 13 padding bits, X, Y); no force feedback.
+TEST(VirtualAccessory, TssDescriptorHasThreeButtonsAndTheLever) {
+    const VirtualAccessory& tss = *virtualAccessoriesOf("tm_tmx").at(1);
+    const std::span<const std::uint8_t> d = accessoryReportDescriptor(tss);
+    const std::vector<std::uint8_t> bytes(d.begin(), d.end());
+    const auto has = [&](const std::vector<std::uint8_t> item) {
+        return std::search(bytes.begin(), bytes.end(), item.begin(), item.end()) != bytes.end();
+    };
+    EXPECT_TRUE(has({0x29, 0x03, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x03}));   // 3 buttons
+    EXPECT_TRUE(has({0x75, 0x0D, 0x95, 0x01, 0x81, 0x03}));                           // 13 padding bits
+    EXPECT_TRUE(has({0x09, 0x30, 0x09, 0x31}));
+    EXPECT_FALSE(has({0x05, 0x0F}));
+}
+
+// The lever on Y, its top byte: 255 released, 0 pulled fully; TSS - and + on bits 0 and 1.
+TEST(VirtualAccessory, TssReportsItsLeverOnY) {
+    const VirtualAccessory& tss = *virtualAccessoriesOf("tm_tmx").at(1);
+    TargetReport report = neutralReport();
+    report.handbrake = 65535;
+    report.buttons = (1U << kTmxTssFirst) | (1U << (kTmxTssFirst + 1)) | (1U << kTmxTh8aFirst);
+    auto packed = packAccessoryInput(tss, report);
+    EXPECT_EQ(packed[1], 0x03);
+    EXPECT_EQ(packed[2], 0x00);
+    EXPECT_EQ(packed[3], 0x80);
+    EXPECT_EQ(packed[4], 0xFF);
+    report.handbrake = 0;
+    EXPECT_EQ(packAccessoryInput(tss, report)[4], 0x00);
+    report.handbrake = 32768;
+    EXPECT_EQ(packAccessoryInput(tss, report)[4], 0x80);
+    // The TH8A's Y stays centred whatever the handbrake does.
+    EXPECT_EQ(packAccessoryInput(*virtualAccessoriesOf("tm_tmx").at(0), report)[4], 0x80);
+}
+
+TEST(VirtualAccessory, Th8aDescriptorHasItsButtonsAndStick) {
+    const VirtualAccessory& th8a = *virtualAccessoriesOf("tm_tmx").at(0);
+    const std::span<const std::uint8_t> d = accessoryReportDescriptor(th8a);
+    const std::vector<std::uint8_t> bytes(d.begin(), d.end());
+    const auto has = [&](const std::vector<std::uint8_t> item) {
+        return std::search(bytes.begin(), bytes.end(), item.begin(), item.end()) != bytes.end();
+    };
+    EXPECT_TRUE(has({0x09, 0x04, 0xA1, 0x01}));   // a joystick
+    EXPECT_TRUE(has({0x85, kAccessoryInputReportId}));
+    EXPECT_TRUE(has({0x29, 0x0A}));               // buttons up to 10
+    EXPECT_TRUE(has({0x09, 0x30, 0x09, 0x31}));   // X, Y
+    EXPECT_FALSE(has({0x05, 0x0F}));              // no force feedback (HID PID)
+    EXPECT_EQ(bytes.back(), 0xC0);
+}
+
+// Gear 1, reverse and + pressed: bits 0, 7 and 9 of its report; the wheel's own buttons never reach it.
+TEST(VirtualAccessory, Th8aReportsItsButtonsFromOne) {
+    const VirtualAccessory& th8a = *virtualAccessoriesOf("tm_tmx").at(0);
+    TargetReport report = neutralReport();
+    report.buttons = (1U << 4) | (1U << 12) | (1U << kTmxTh8aFirst) | (1U << (kTmxTh8aFirst + 7)) |
+                     (1U << (kTmxTh8aFirst + 9));
+    const auto packed = packAccessoryInput(th8a, report);
+    EXPECT_EQ(packed[0], kAccessoryInputReportId);
+    EXPECT_EQ(packed[1], 0x81);   // buttons 1 and 8
+    EXPECT_EQ(packed[2], 0x02);   // button 10
+    EXPECT_EQ(packed[3], 0x80);   // the stick centred
+    EXPECT_EQ(packed[4], 0x80);
+    report.buttons = (1U << 12) | (1U << kTmxAllButtons);
+    const auto none = packAccessoryInput(th8a, report);
+    EXPECT_EQ(none[1], 0x00);
+    EXPECT_EQ(none[2], 0x00);
+}
+
 }  // namespace
 }  // namespace wheelbri

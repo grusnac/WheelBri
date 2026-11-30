@@ -35,6 +35,7 @@
 #include <cstdlib>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace wheelbri::service {
 
@@ -1089,13 +1090,29 @@ float MappingEditView::drawMappingBody(const float top, const std::string& targe
     const float half = extraW() / 2;
     window_.text(620 + half, y, "D-PAD", kHeading);
     // The RGT has its levers too, under the clutch: the rows its pedal set does not report greyed (the clutch's with
-    // the levers, the levers' with the clutch). Their names are longer: the sources start further right.
+    // the levers, the levers' with the clutch); the TMX its TSS Handbrake's lever. Their names are longer: the sources
+    // start further right.
     const bool rgt = picker_.target() == ConfigPicker::Target::RGT;
-    const std::size_t axisRows = rgt ? MappingModel::kAxisCount : kHatNames.size();
-    const float labelW = static_cast<float>(rgt ? 11 : 8) * ui::kCharWidth;   // "Right lever", "Steering"
+    const bool tmx = picker_.target() == ConfigPicker::Target::TMX;
+    std::vector<std::size_t> axisList = {MappingModel::kSteering, MappingModel::kThrottle, MappingModel::kBrake,
+                                         MappingModel::kClutch};
+    if (tmx) axisList.push_back(MappingModel::kHandbrake);
+    if (rgt) {
+        axisList.push_back(MappingModel::kLeftLever);
+        axisList.push_back(MappingModel::kRightLever);
+    }
+    const std::size_t axisRows = std::max(axisList.size(), kHatNames.size());
+    // "Right lever", "Handbrake", "Steering"
+    const float labelW = static_cast<float>(rgt ? 11 : tmx ? 9 : 8) * ui::kCharWidth;
     const bool levers = edit_.rgt.pedalSet == RgtPedalSet::Levers;
-    for (std::size_t i = 0; i < axisRows; ++i) {
-        const float row = y + 16 + static_cast<float>(i) * 20;
+    for (std::size_t r = 0; r < axisRows; ++r) {
+        const float row = y + 16 + static_cast<float>(r) * 20;
+        if (r < kHatNames.size()) {
+            window_.text(620 + half, row + 4, kHatNames[r], kText);
+            drawSource(620 + half + 5 * ui::kCharWidth + kLabelGap, row, 284 + half, Slot::Hat, r);   // "Right"
+        }
+        if (r >= axisList.size()) continue;
+        const std::size_t i = axisList[r];
         const bool lever = i >= MappingModel::kLeftLever;
         const bool off = rgt && (i == MappingModel::kClutch ? levers : lever && !levers);
         const bool wanted = rgt && lever && levers && !edit_.axes[i].mapped();   // Start waits for it
@@ -1109,9 +1126,6 @@ float MappingEditView::drawMappingBody(const float top, const std::string& targe
         drawSource(4 + labelW + kLabelGap, row, 420 + half - (labelW - 8 * ui::kCharWidth), Slot::Axis, i, !off);
         button(508 + half, row, "Invert", [this, i] { edit_.invert[i] = !edit_.invert[i]; }, edit_.invert[i], !off, 70);
         tip(508 + half, row, 70, 16, "The axis the other way round: for a pedal that reads pressed at rest.");
-        if (i >= kHatNames.size()) continue;
-        window_.text(620 + half, row + 4, kHatNames[i], kText);
-        drawSource(620 + half + 5 * ui::kCharWidth + kLabelGap, row, 284 + half, Slot::Hat, i);   // "Right"
     }
 
     // The target's buttons (the ones its profile names; the others are not seen by games).

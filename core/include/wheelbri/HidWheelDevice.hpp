@@ -166,7 +166,7 @@ private:
 // "g25-logi", "g27-logi", or the maker's identity's "tm_rgt-tm"; and the wheel for such a name (null when it is none).
 [[nodiscard]] std::string requestNameOf(const VirtualWheel& wheel);
 [[nodiscard]] const VirtualWheel* virtualWheelForRequestName(std::string_view name);
-// Whether vid:pid is one of the virtual wheels' ids (never hidden: games are meant to see it).
+// Whether vid:pid is one of the virtual wheels' or their accessories' ids (never hidden: games are meant to see it).
 [[nodiscard]] bool isVirtualWheelId(std::uint16_t vendorId, std::uint16_t productId);
 
 // `buttons`: the wheel's (VirtualWheel::buttons): the G920's and G25's 19, the G27's 23 or the G923's 24 (the same
@@ -246,5 +246,45 @@ struct InputReport {
 
 // Centred wheel, released pedals, no buttons: what games see while no state arrives.
 [[nodiscard]] TargetReport neutralReport();
+
+// A target's accessory (Accessory, DeviceProfile.hpp) as a virtual device of its own next to the virtual wheel, as on
+// a real PC (the TMX's TH8A shifter over USB: docs/target-tmx.md). The same driver (wheelbri-wheel) presents it,
+// picked by its hardware id; it reads the same StatePacket as the wheel, on a port of its own (the wheel's, 41329,
+// takes one reader), and reports the accessory's buttons from its button 1, a handbrake's lever on Y. No force
+// feedback.
+struct VirtualAccessory {
+    std::string_view profile;          // the target it belongs to: "tm_tmx"
+    std::string_view name;             // Accessory::name: "TH8A"
+    std::string_view hardwareId;       // the software device's hardware id: wheelbri\TM_TH8A
+    std::string_view instancePrefix;   // its instance ids: TH8A_0 ..
+    std::uint16_t vendorId = 0;
+    std::uint16_t productId = 0;
+    std::string_view product;          // the HID product string: "T500 RS Gear Shift"
+    std::uint16_t statePort = 0;       // where its driver takes the StatePacket from (127.0.0.1)
+    std::size_t firstButton = 0;       // Accessory::firstButton: the target button that is its button 1
+    std::size_t buttons = 0;           // Accessory::buttonCount
+    bool handbrake = false;            // Accessory::handbrake: Y carries TargetReport::handbrake
+};
+// Their state ports: the next after the TrueForce interface's (41331, TrueForce.hpp).
+inline constexpr std::uint16_t kTh8aStatePort = 41332;
+inline constexpr std::uint16_t kTssStatePort = 41333;
+inline constexpr std::uint8_t kAccessoryInputReportId = 0x01;
+// Their input report: report ID, the buttons in two bytes (the rest padding), X, Y (0..255): the TH8A's stick
+// centred; the TSS's X centred, Y its lever (255 released, as the games' presets read it: "negative").
+inline constexpr std::size_t kAccessoryInputReportSize = 5;
+
+[[nodiscard]] std::span<const VirtualAccessory> virtualAccessories();
+// Those of target `profile` ("tm_tmx"), in its accessories' order; empty for a target with none.
+[[nodiscard]] std::vector<const VirtualAccessory*> virtualAccessoriesOf(std::string_view profile);
+// By hardware id (any case); null when it is none of them.
+[[nodiscard]] const VirtualAccessory* virtualAccessoryForHardwareId(std::string_view hardwareId);
+// Its report descriptor: WheelBri's, the input a real one's has (a joystick, report 1: its buttons, padding to 16
+// bits, X and Y 8 bits; captures/tmx: the TH8A 10 buttons, the TSS 3), without its vendor reports. The same on
+// Windows and Linux.
+[[nodiscard]] std::span<const std::uint8_t> accessoryReportDescriptor(const VirtualAccessory& accessory);
+// Its input report for `report`: its buttons (accessoryButtons); Y the handbrake (its top byte) for a handbrake,
+// else centred; X centred.
+[[nodiscard]] std::array<std::uint8_t, kAccessoryInputReportSize> packAccessoryInput(const VirtualAccessory& accessory,
+                                                                                     const TargetReport& report);
 
 }  // namespace wheelbri

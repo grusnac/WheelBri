@@ -51,7 +51,21 @@ TEST(StatePacket, LayoutIsLittleEndianWithMagicFirst) {
     EXPECT_EQ(bytes[32], 7);                    // hat
     EXPECT_EQ(bytes[33], 0xCD);                 // combined, low byte first
     EXPECT_EQ(bytes[34], 0xAB);
-    EXPECT_EQ(bytes.size(), 45U);
+    EXPECT_EQ(bytes.size(), 49U);
+}
+
+// The TMX's TSS Handbrake lever after the levers: at 45, low byte first; clamped as the other axes.
+TEST(StatePacket, CarriesTheHandbrake) {
+    StatePacket packet = samplePacket();
+    packet.report.handbrake = 0x9ABC;
+    const auto bytes = encode(packet);
+    EXPECT_EQ(bytes[45], 0xBC);
+    EXPECT_EQ(bytes[46], 0x9A);
+    const auto decoded = decodeStatePacket(bytes);
+    ASSERT_TRUE(decoded.has_value());
+    EXPECT_EQ(decoded->report.handbrake, 0x9ABC);
+    packet.report.handbrake = -5;
+    EXPECT_EQ(decodeStatePacket(encode(packet))->report.handbrake, 0);
 }
 
 // The RGT's levers after combined: left at 37, right at 41, low byte first; clamped as the other axes.

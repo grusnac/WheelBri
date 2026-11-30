@@ -69,12 +69,33 @@ std::optional<ButtonOrder> parseButtonOrder(const std::string_view text) {
 
 int gameButtonNumber(const IDeviceProfile& profile, const ButtonOrder order, const std::size_t index) {
     if (index >= 32) return -1;
+    if (const std::optional<Accessory> accessory = accessoryOf(profile, index)) {
+        return static_cast<int>(index - accessory->firstButton) + 1;
+    }
     if (order != ButtonOrder::Native || !profile.hasNativeButtonOrder()) return static_cast<int>(index) + 1;
     const std::uint32_t native = profile.nativeButtons(1U << index);
     for (int bit = 0; bit < 32; ++bit) {
         if ((native >> bit) & 1U) return bit;
     }
     return -1;
+}
+
+std::optional<Accessory> accessoryOf(const IDeviceProfile& profile, const std::size_t index) {
+    for (const Accessory& accessory : profile.accessories()) {
+        if (index >= accessory.firstButton && index < accessory.firstButton + accessory.buttonCount) return accessory;
+    }
+    return std::nullopt;
+}
+
+bool hasHandbrake(const IDeviceProfile& profile) {
+    const std::vector<Accessory> accessories = profile.accessories();
+    return std::any_of(accessories.begin(), accessories.end(), [](const Accessory& a) { return a.handbrake; });
+}
+
+std::size_t DeviceProfile::reportedButtonCount() const {
+    std::size_t count = spec_.buttonNames.size() - (spec_.forceButton && !spec_.buttonNames.empty() ? 1 : 0);
+    for (const Accessory& accessory : spec_.accessories) count -= std::min(count, accessory.buttonCount);
+    return count;
 }
 
 DeviceProfile::DeviceProfile(DeviceProfileSpec spec) : spec_(std::move(spec)) {
@@ -105,6 +126,7 @@ TargetReport DeviceProfile::encode(const WheelState& state) const {
     report.clutch = encodePedal(state.clutch);
     report.leftLever = encodePedal(state.leftLever);
     report.rightLever = encodePedal(state.rightLever);
+    report.handbrake = encodePedal(state.handbrake);
     report.buttons = state.buttons & buttonMask_;   // a mapped button the wheel does not have never reaches the game
     // (The Force button stays in: the Live tab shows it pressed; the game never gets it, as the wheel reports
     // reportedButtonCount() buttons.)
@@ -393,7 +415,13 @@ DeviceProfileSpec tmxSpec() {
     // down 0, up 1); DiRT Rally 2.0's agrees. LSB and RSB (5, 10): Project Motor Racing's only. 12: the Xbox
     // button, on the base (Thrustmaster's TMX PRO manual, "PC mapping": 13); mappable, never auto-mapped.
     spec.buttonNames = {"L Paddle", "R Paddle", "X", "LB", "A", "LSB", "View",
-                        "Menu",     "B",        "Y", "RSB", "RB", "Xbox"};
+                        "Menu",     "B",        "Y", "RSB", "RB", "Xbox",
+                        // the TH8A's (kTh8aButtons), its own device
+                        "Gear 1", "Gear 2", "Gear 3", "Gear 4", "Gear 5", "Gear 6", "Gear 7", "Reverse",
+                        "Shifter -", "Shifter +",
+                        // the TSS Handbrake's (kTssButtons), its own device
+                        "TSS -", "TSS +"};
+    static_assert(kTmxAllButtons == 25, "13 on the wheel, 10 on the TH8A, 2 on the TSS");
     using Place = ButtonGroup::Place;
     spec.buttonGroups = {
         {"PADDLES", {0, 1}, Place::Left},                // L Paddle, R Paddle
@@ -403,8 +431,17 @@ DeviceProfileSpec tmxSpec() {
         // spoke's pair), left to right
         {"WHEEL", {3, 5, 10, 11, 6, 7}, Place::Below},
         {"DIAMOND", {9, 2, 8, 4}, Place::Right},         // Y, X, B, A: the diamond top, left, right, bottom
+        // The TH8A: two a row as on its gate (1 2, 3 4, 5 6, 7 R), then - and +
+        {"SHIFTER", {13, 14, 15, 16, 17, 18, 19, 20, 21, 22}, Place::Below},
+        // The TSS Handbrake's sequential mode (its lever is an axis: the Mapping tab's AXES)
+        {"HANDBRAKE", {23, 24}, Place::Below},
     };
     spec.coreButtons = {4, 8, 2, 9, 0, 1};   // A, B, X, Y, L Paddle, R Paddle
+    spec.gearButtons = {13, 14, 15, 16, 17, 18, 19, 20};   // Gear 1 .. Gear 7, Reverse: the TH8A's buttons 1-8
+    spec.accessories = {
+        {"TH8A", kTh8aVendorId, kTh8aProductId, "T500 RS Gear Shift", kTmxTh8aFirst, kTh8aButtons, false},
+        {"TSS", kTssVendorId, kTssProductId, "TSS Handbrake", kTmxTssFirst, kTssButtons, true},
+    };
     return spec;
 }
 

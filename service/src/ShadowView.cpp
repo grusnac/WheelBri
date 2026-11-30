@@ -79,6 +79,12 @@ constexpr std::size_t kTmxY = 9;
 constexpr std::size_t kTmxRightInner = 10;
 constexpr std::size_t kTmxRightOuter = 11;
 constexpr std::size_t kTmxXbox = 12;
+// The TMX's accessories beside its pedals (the pedals end at x 410): the TH8A, then the TSS Handbrake.
+constexpr float kTh8aX = 426.0F;
+constexpr float kTh8aW = 256.0F;
+constexpr float kTh8aH = 200.0F;
+constexpr float kTssX = 700.0F;
+constexpr float kTssW = 110.0F;
 // The TMX's wheel: a little bigger than the RGT's, its face (pods, buttons, hub) the RGT's size, so the paddles fit
 // between the pods and the rim with room either side; a little lower, its steering line clear of the heading.
 constexpr float kTmxWheelY = 250.0F;
@@ -100,6 +106,7 @@ constexpr float kDfsH = 250.0F;
 // Pedals.
 constexpr float kPedalsX = 30.0F;
 constexpr float kPedalsY = 412.0F;
+constexpr float kPedalsH = 230.0F;   // their base's bottom: the baseline the TMX's accessories stand on too
 // Shifter (its button panel left, the gate right).
 constexpr float kShifterX = 450.0F;
 constexpr float kShifterY = 404.0F;
@@ -249,7 +256,7 @@ bool ShadowView::hasPicture(const IDeviceProfile& profile) {
            (name == "G920" && profile.buttonCount() == kG920Buttons) ||
            (name == "G923" && profile.buttonCount() == kG923Buttons) ||
            (name == "RGT" && profile.buttonCount() == kRgtForceButton + 1) ||
-           (name == "TMX" && profile.buttonCount() == kTmxButtons);
+           (name == "TMX" && profile.buttonCount() == kTmxAllButtons);
 }
 
 ShadowView::ShadowView(ui::UiWindow& window, const IDeviceProfile& profile, const MapperConfig& mapper)
@@ -330,6 +337,12 @@ std::string ShadowView::printed(const std::size_t target) const {
         if (target == kTmxY || target == kTmxX || target == kTmxA || target == kTmxB) {
             return std::string(profile_.buttonName(target));
         }
+        // The TH8A's gate (1..7, R) and the accessories' - and +.
+        if (target >= kTmxTh8aFirst && target < kTmxTh8aFirst + kGearCount) {
+            return target == kTmxTh8aFirst + kReverseGear ? "R" : std::to_string(target - kTmxTh8aFirst + 1);
+        }
+        if (target == kTmxTh8aFirst + 8 || target == kTmxTssFirst) return "-";
+        if (target == kTmxTh8aFirst + 9 || target == kTmxTssFirst + 1) return "+";
         return {};
     }
     if (!xbox()) return {};
@@ -531,7 +544,9 @@ void ShadowView::draw(const WheelState& state, const TargetReport& report, const
     }
     drawPedals(state);
     if (picture_ == Picture::TMX) {
-        // No shifter: the TMX has none of its own.
+        // No shifter of its own: its accessories, devices of their own (as on a real PC).
+        drawTh8a(report.buttons);
+        drawTss(state, report.buttons);
     } else if (picture_ == Picture::RGT) {
         drawRgtShifter(report.buttons);
     } else if (xbox()) {
@@ -1476,6 +1491,125 @@ void ShadowView::drawDrivingForceShifter(const std::uint32_t pressed) {
     textCentred(bcx, y + kDfsH + 8, "Driving Force Shifter", style::kDim);
 }
 
+// --- the TMX's accessories ------------------------------------------------------------------------------------------
+
+void ShadowView::drawTh8a(const std::uint32_t pressed) {
+    // The TH8A: a box on the pedals' baseline; the stick's round boot holds the 7+1 gate (1 3 5 7 up; 2 4 6 R down: R
+    // below 7) and each gear's number by its slot; the rig's label for a mapped gear just outside the boot (above the
+    // top row, below the bottom one); its - and + (the sequential plate's) right of the boot, their labels beside them;
+    // its name under it.
+    const float x = kTh8aX;
+    const float y = Y(kPedalsY + kPedalsH - kTh8aH);
+    roundedRect(x - 1, y - 1, kTh8aW + 2, kTh8aH + 2, 17, style::kShadowEdge);
+    roundedRect(x, y, kTh8aW, kTh8aH, 16, style::kShadow);
+    const float bcx = x + 78;
+    const float bcy = y + kTh8aH / 2;
+    constexpr float kBoot = 62;
+    window_.fillEllipse(bcx, bcy, kBoot + 1, kBoot + 1, style::kShadowEdge);
+    window_.fillEllipse(bcx, bcy, kBoot, kBoot, style::kShadowPanel);
+    const std::array<float, 4> cols = {bcx - 36, bcx - 12, bcx + 12, bcx + 36};
+    const float gateTop = bcy - 21;
+    const float gateBottom = bcy + 21;
+    window_.fill(cols[0] - 3, bcy - 3, cols[3] - cols[0] + 6, 6, style::kShadowDeep);
+    for (const float col : cols) window_.fill(col - 3, gateTop - 3, 6, gateBottom - gateTop + 6, style::kShadowDeep);
+    // Gears 1..7 and R (the TMX's target buttons kTmxTh8aFirst..+7): a dot at each slot's end, lit while pressed.
+    std::array<ShapePoint, kGearCount> slots{};
+    for (std::size_t g = 0; g < kGearCount; ++g) {
+        slots[g] = {cols[g / 2], g % 2 == 0 ? gateTop : gateBottom};
+    }
+    std::optional<std::size_t> engaged;
+    for (std::size_t g = 0; g < slots.size(); ++g) {
+        const std::size_t target = kTmxTh8aFirst + g;
+        const ShapePoint slot = slots[g];
+        const bool up = g % 2 == 0;
+        if (bit(pressed, target) && !engaged) engaged = g;
+        window_.fillEllipse(slot.x, slot.y, 5, 5, controlColour(target, pressed, style::kShadowControl));
+        const Colour ink = bit(pressed, target) ? style::kActive : labelColour(target, pressed);
+        textCentred(slot.x, up ? gateTop - 18 : gateBottom + 8, printed(target), ink);   // in the boot
+        const std::string rig = sourceLabel(mapper_.buttonDevice[target], mapper_.buttonMap[target], false);
+        if (!rig.empty()) {
+            textCentred(slot.x, up ? bcy - kBoot - 14 : bcy + kBoot + 4, gateLabel(rig), labelColour(target, pressed));
+        }
+    }
+    const ShapePoint knob = engaged ? slots[*engaged] : ShapePoint{(cols[1] + cols[2]) / 2, bcy};
+    window_.fillEllipse(knob.x, knob.y, 11, 11, engaged ? style::kActive : style::kShadowEdge);
+    window_.fillEllipse(knob.x, knob.y, 9, 9, style::kShadowKnob);
+    if (engaged) {
+        textCentred(knob.x, knob.y - 4, printed(kTmxTh8aFirst + *engaged), style::kActive);
+    } else {
+        window_.fillEllipse(knob.x - 3, knob.y - 4, 4, 4, style::kShadowKnobTop);
+    }
+    // - and + (the TH8A's buttons 9 and 10): small caps right of the boot, level with the gate's rows, each label
+    // beside its cap.
+    const float mx = bcx + kBoot + 32;
+    for (const auto& [target, my] : {std::pair{kTmxTh8aFirst + 8, gateTop}, std::pair{kTmxTh8aFirst + 9, gateBottom}}) {
+        const Colour colour = controlColour(target, pressed, style::kShadowControl);
+        window_.fillEllipse(mx, my, 9, 9, colour);
+        textCentred(mx, my - 4, printed(target), inkOn(target, pressed));
+        window_.text(mx + 14, my - 4, cut(label(target), 8), labelColour(target, pressed));
+    }
+    textCentred(x + kTh8aW / 2, y + kTh8aH + 8, "TH8A", style::kDim);
+}
+
+void ShadowView::drawTss(const WheelState& state, const std::uint32_t pressed) {
+    // The TSS Handbrake: a base on the pedals' baseline; a lever from the base's middle, a thin shaft and a long thin
+    // grip, leaning back by the handbrake's travel (upright at rest); on the base's right edge, just clear of the
+    // base, a bar as tall as the lever filling up by that travel, its percent over it; what drives it over the lever;
+    // its - and + (the sequential mode) on the base's front either side of the lever.
+    const float x = kTssX;
+    const float baseBottom = Y(kPedalsY + kPedalsH);
+    const float baseTop = baseBottom - 44;
+    const bool used = mapper_.handbrake.sourceAxis >= 0;
+    const float v = std::clamp(state.handbrake, 0.0F, 1.0F);
+    polygon({{x, baseBottom}, {x + kTssW, baseBottom}, {x + kTssW - 10, baseTop}, {x + 10, baseTop}}, style::kShadow);
+    // The lever from its pivot: upright at rest, leaning back (left) by up to 20 degrees (clear of the TH8A).
+    const float px = x + kTssW / 2;
+    const float py = baseTop + 6;
+    constexpr float kShaft = 80.0F;
+    constexpr float kGrip = 80.0F;
+    const float angle = (-90.0F - 20.0F * v) * kPi / 180.0F;
+    const float dx = std::cos(angle);
+    const float dy = std::sin(angle);
+    const auto bar = [&](const float from, const float to, const float half, const Colour colour) {
+        const float ax = px + dx * from;
+        const float ay = py + dy * from;
+        const float bx = px + dx * to;
+        const float by = py + dy * to;
+        polygon({{ax - dy * half, ay + dx * half}, {ax + dy * half, ay - dx * half}, {bx + dy * half, by - dx * half},
+                 {bx - dy * half, by + dx * half}},
+                colour);
+        window_.fillEllipse(bx, by, half, half, colour);   // a rounded end
+    };
+    const Colour shaft = used ? style::kSteel : style::kShadowOff;
+    const Colour grip = used ? (v > 0.0F ? style::kActive : style::kShadowKey) : style::kShadowOff;
+    bar(0.0F, kShaft, 2.5F, shaft);
+    bar(kShaft - 6, kShaft + kGrip, 6.0F, grip);
+    window_.fillEllipse(px + dx * (kShaft - 6), py + dy * (kShaft - 6), 6, 6, grip);   // the grip's lower end
+    window_.fillEllipse(px, py, 6, 6, style::kShadowEdge);                               // the pivot
+    // What drives it, over the lever's top at rest.
+    const float leverTop = py - kShaft - kGrip - 6;
+    const Colour active = v > 0.0F ? style::kActive : (used ? style::kText : style::kFaint);
+    textCentred(px, leverTop - 16, cut(axisLabel(mapper_.handbrake, "Handbrake"), 14), active);
+    // The bar: on the base's right edge, from the lever's top down to just above the base.
+    const float barX = x + kTssW - 14;
+    const float barTop = leverTop;
+    const float barH = baseTop - 4 - barTop;
+    window_.fill(barX, barTop, 10, barH, style::kShadowDeep);
+    if (v > 0.0F) window_.fill(barX, barTop + barH * (1.0F - v), 10, barH * v, style::kActive);
+    char percent[8];
+    std::snprintf(percent, sizeof(percent), "%.0f%%", static_cast<double>(v * 100.0F));
+    textCentred(barX + 5, barTop - 14, percent, v > 0.0F ? style::kActive : style::kDim);
+    // - and + (its buttons 1 and 2) on the base's front either side of the lever, their labels under the base.
+    for (const auto& [target, mx] : {std::pair{kTmxTssFirst, px - 26}, std::pair{kTmxTssFirst + 1, px + 26}}) {
+        const float my = baseBottom - 20;
+        const Colour colour = controlColour(target, pressed, style::kShadowControl);
+        window_.fillEllipse(mx, my, 8, 8, colour);
+        textCentred(mx, my - 4, printed(target), inkOn(target, pressed));
+        textCentred(mx, baseBottom + 4, cut(label(target), 6), labelColour(target, pressed));
+    }
+    textCentred(px, baseBottom + 18, "TSS Handbrake", style::kDim);
+}
+
 // --- the list -------------------------------------------------------------------------------------------------------
 
 void ShadowView::drawList(const WheelState& state, const TargetReport& report, const float listX) {
@@ -1489,9 +1623,12 @@ void ShadowView::drawList(const WheelState& state, const TargetReport& report, c
         // Its main source; pressed by a secondary alone, the first secondary (a button box button, a lever).
         const int source = mapper_.buttonMap[b];
         const ButtonSource& other = mapper_.buttonSecondary[b][0];
+        // An accessory's button by its device ("TH8A 1 Gear 1"): the game sees it there, numbered from 1.
+        const std::optional<Accessory> accessory = accessoryOf(profile_, b);
         rows.push_back({source >= 0 ? sourceName(mapper_.buttonDevice[b], source, false)
                                     : sourceName(other.device, other.index, other.axis),
-                        number(b) + " " + std::string(profile_.buttonName(b))});
+                        (accessory ? std::string(accessory->name) + " " : std::string()) + number(b) + " " +
+                            std::string(profile_.buttonName(b))});
     }
     if (report.hat >= 0 && report.hat < 8) {
         static constexpr std::array<const char*, 8> kWays = {"up", "up right", "right", "down right",
@@ -1520,6 +1657,12 @@ void ShadowView::drawList(const WheelState& state, const TargetReport& report, c
             std::snprintf(percent, sizeof(percent), "%s %.0f%%", name, static_cast<double>(value * 100.0F));
             rows.push_back({axisLabel(*config, name), percent});
         }
+    }
+    // The TMX's TSS Handbrake lever, as the pedals.
+    if (hasHandbrake(profile_) && state.handbrake >= 0.01F && mapper_.handbrake.sourceAxis >= 0) {
+        char percent[24];
+        std::snprintf(percent, sizeof(percent), "Handbrake %.0f%%", static_cast<double>(state.handbrake * 100.0F));
+        rows.push_back({axisLabel(mapper_.handbrake, "Handbrake"), percent});
     }
     const float degrees = steeringDegrees(state);
     if (std::fabs(degrees) >= 0.5F) {
@@ -1554,8 +1697,17 @@ void ShadowView::drawList(const WheelState& state, const TargetReport& report, c
     }
     // What nothing drives: faint on the picture, named here.
     std::string idle;
+    // An accessory nothing drives is not shown to games: its buttons are not listed.
+    const auto accessoryUsed = [this](const Accessory& accessory) {
+        for (std::size_t b = accessory.firstButton; b < accessory.firstButton + accessory.buttonCount; ++b) {
+            if (driven(b)) return true;
+        }
+        return accessory.handbrake && mapper_.handbrake.sourceAxis >= 0;
+    };
     for (std::size_t b = 0; b < profile_.buttonCount() && b < 32; ++b) {
         if (profile_.buttonName(b).empty() || driven(b)) continue;
+        const std::optional<Accessory> accessory = accessoryOf(profile_, b);
+        if (accessory && !accessoryUsed(*accessory)) continue;
         idle += (idle.empty() ? "" : ", ") + std::string(profile_.buttonName(b));
     }
     if (y + 34 <= bottom) {

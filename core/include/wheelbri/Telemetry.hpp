@@ -32,6 +32,8 @@ struct TelemetrySample {
     // The RGT's axis mode and pedal set (Pipeline::rgtMode, [tm_rgt]): rgt_mode and the lever keys, pedals= left out
     // (combined pedals do not apply to it). nullopt for every other target: no lever keys.
     std::optional<RgtMode> rgtMode;
+    // The target has a handbrake (the TMX's TSS Handbrake, hasHandbrake): the handbrake keys. false: none.
+    bool handbrake = false;
     const FfbController* ffb = nullptr;
     double periodUs = 0.0;             // last loop period and the work inside it
     double workUs = 0.0;

@@ -423,6 +423,9 @@ bool isVirtualWheelId(const std::uint16_t vendorId, const std::uint16_t productI
     for (const VirtualWheel& wheel : kVirtualWheels) {
         if (wheel.vendorId == vendorId && wheel.productId == productId) return true;
     }
+    for (const VirtualAccessory& accessory : virtualAccessories()) {
+        if (accessory.vendorId == vendorId && accessory.productId == productId) return true;
+    }
     return false;
 }
 
@@ -687,6 +690,111 @@ InputReport packInputFor(const VirtualWheel& wheel, const TargetReport& report) 
     std::copy(packed.begin() + 9, packed.end(), out.bytes.begin() + 11);
     out.size = kMaxInputReportSize;
     return withoutIdIfClassic(wheel, out);
+}
+
+namespace {
+
+constexpr VirtualAccessory kVirtualAccessories[] = {
+    {"tm_tmx", "TH8A", "wheelbri\\TM_TH8A", "TH8A", kTh8aVendorId, kTh8aProductId, "T500 RS Gear Shift",
+     kTh8aStatePort, kTmxTh8aFirst, kTh8aButtons, false},
+    {"tm_tmx", "TSS", "wheelbri\\TM_TSS", "TSS", kTssVendorId, kTssProductId, "TSS Handbrake", kTssStatePort,
+     kTmxTssFirst, kTssButtons, true},
+};
+
+// The TH8A's: a joystick, report 1 with its 10 buttons, 6 padding bits, X and Y 0..255.
+constexpr std::uint8_t kTh8aDescriptor[] = {
+    0x05, 0x01,         // Usage Page (Generic Desktop)
+    0x09, 0x04,         // Usage (Joystick)
+    0xA1, 0x01,         // Collection (Application)
+    0x85, kAccessoryInputReportId,
+    0x05, 0x09,         //   Usage Page (Button)
+    0x19, 0x01,         //   Usage Minimum (1)
+    0x29, 0x0A,         //   Usage Maximum (10)
+    0x15, 0x00,         //   Logical Minimum (0)
+    0x25, 0x01,         //   Logical Maximum (1)
+    0x75, 0x01,         //   Report Size (1)
+    0x95, 0x0A,         //   Report Count (10)
+    0x81, 0x02,         //   Input (Data, Var, Abs)
+    0x75, 0x06,         //   Report Size (6)
+    0x95, 0x01,         //   Report Count (1)
+    0x81, 0x03,         //   Input (Const): padding
+    0x05, 0x01,         //   Usage Page (Generic Desktop)
+    0x09, 0x30,         //   Usage (X)
+    0x09, 0x31,         //   Usage (Y)
+    0x15, 0x00,         //   Logical Minimum (0)
+    0x26, 0xFF, 0x00,   //   Logical Maximum (255)
+    0x75, 0x08,         //   Report Size (8)
+    0x95, 0x02,         //   Report Count (2)
+    0x81, 0x02,         //   Input (Data, Var, Abs)
+    0xC0,               // End Collection
+};
+static_assert(kTh8aButtons == 10, "kTh8aDescriptor declares 10 buttons");
+
+// The TSS Handbrake's: the same with 3 buttons (as a real one's: its firmware's descriptor, captures/tmx), 13 padding
+// bits. Games use buttons 1 and 2 (kTssButtons) and Y.
+constexpr std::uint8_t kTssDescriptor[] = {
+    0x05, 0x01,         // Usage Page (Generic Desktop)
+    0x09, 0x04,         // Usage (Joystick)
+    0xA1, 0x01,         // Collection (Application)
+    0x85, kAccessoryInputReportId,
+    0x05, 0x09,         //   Usage Page (Button)
+    0x19, 0x01,         //   Usage Minimum (1)
+    0x29, 0x03,         //   Usage Maximum (3)
+    0x15, 0x00,         //   Logical Minimum (0)
+    0x25, 0x01,         //   Logical Maximum (1)
+    0x75, 0x01,         //   Report Size (1)
+    0x95, 0x03,         //   Report Count (3)
+    0x81, 0x02,         //   Input (Data, Var, Abs)
+    0x75, 0x0D,         //   Report Size (13)
+    0x95, 0x01,         //   Report Count (1)
+    0x81, 0x03,         //   Input (Const): padding
+    0x05, 0x01,         //   Usage Page (Generic Desktop)
+    0x09, 0x30,         //   Usage (X)
+    0x09, 0x31,         //   Usage (Y)
+    0x15, 0x00,         //   Logical Minimum (0)
+    0x26, 0xFF, 0x00,   //   Logical Maximum (255)
+    0x75, 0x08,         //   Report Size (8)
+    0x95, 0x02,         //   Report Count (2)
+    0x81, 0x02,         //   Input (Data, Var, Abs)
+    0xC0,               // End Collection
+};
+static_assert(kTssButtons <= 3, "kTssDescriptor declares 3 buttons");
+
+}  // namespace
+
+std::span<const VirtualAccessory> virtualAccessories() { return kVirtualAccessories; }
+
+std::vector<const VirtualAccessory*> virtualAccessoriesOf(const std::string_view profile) {
+    std::vector<const VirtualAccessory*> found;
+    for (const VirtualAccessory& accessory : kVirtualAccessories) {
+        if (accessory.profile == profile) found.push_back(&accessory);
+    }
+    return found;
+}
+
+const VirtualAccessory* virtualAccessoryForHardwareId(const std::string_view hardwareId) {
+    for (const VirtualAccessory& accessory : kVirtualAccessories) {
+        if (sameIgnoringCase(accessory.hardwareId, hardwareId)) return &accessory;
+    }
+    return nullptr;
+}
+
+std::span<const std::uint8_t> accessoryReportDescriptor(const VirtualAccessory& accessory) {
+    if (accessory.handbrake) return kTssDescriptor;
+    return kTh8aDescriptor;
+}
+
+std::array<std::uint8_t, kAccessoryInputReportSize> packAccessoryInput(const VirtualAccessory& accessory,
+                                                                       const TargetReport& report) {
+    const Accessory as{accessory.name,        accessory.vendorId, accessory.productId, accessory.product,
+                       accessory.firstButton, accessory.buttons,  accessory.handbrake};
+    const std::uint32_t buttons = accessoryButtons(as, report.buttons);   // at most 16 (the report's two bytes)
+    constexpr std::uint8_t kCentre = 0x80;
+    const std::uint8_t y =
+        accessory.handbrake ? static_cast<std::uint8_t>(std::clamp<std::int32_t>(report.handbrake, 0, 65535) >> 8)
+                            : kCentre;
+    return {kAccessoryInputReportId, static_cast<std::uint8_t>(buttons & 0xFFU),
+            static_cast<std::uint8_t>((buttons >> 8U) & 0xFFU), kCentre, y};
 }
 
 TargetReport neutralReport() {

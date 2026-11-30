@@ -110,6 +110,10 @@ private:
     void drawRgtWheel(const WheelState& state, std::uint32_t pressed, std::int8_t hat);
     void drawRgtShifter(std::uint32_t pressed);   // the RGT's sequential shifter on its base
     void drawTmxWheel(const WheelState& state, std::uint32_t pressed, std::int8_t hat);
+    // The TMX's accessories, each a device of its own beside the pedals: the TH8A (its 7+1 gate and its - and +), the
+    // TSS Handbrake (its lever by the handbrake's travel, its - and +).
+    void drawTh8a(std::uint32_t pressed);
+    void drawTss(const WheelState& state, std::uint32_t pressed);
     void drawG920Face(float cx, float cy, float r);
     void drawG920Buttons(float cx, float cy, float r, std::uint32_t pressed, std::int8_t hat);
     // The G923's own: the Plus / Minus rocker and the dial round its Enter button (`at` places on the face).

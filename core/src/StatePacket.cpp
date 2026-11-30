@@ -30,6 +30,7 @@ std::array<std::uint8_t, StatePacket::kPacketSize> encode(const StatePacket& pac
     writer.i32(packet.report.combined);
     writer.i32(packet.report.leftLever);
     writer.i32(packet.report.rightLever);
+    writer.i32(packet.report.handbrake);
     return bytes;
 }
 
@@ -58,6 +59,7 @@ std::optional<StatePacket> decodeStatePacket(const std::span<const std::uint8_t>
     packet.report.combined = axis();
     packet.report.leftLever = axis();
     packet.report.rightLever = axis();
+    packet.report.handbrake = axis();
     return packet;
 }
 

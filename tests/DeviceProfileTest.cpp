@@ -504,6 +504,91 @@ TEST(DeviceProfile, RgtIsThrustmastersName) {
     EXPECT_EQ(rgt->coreButton(CoreButton::RPaddle), 1);
 }
 
+// The TH8A (044F:B660): its own device, its buttons the TMX's last ten, numbered from 1 on it as DiRT Rally 2.0's and
+// GRID (2019)'s tm_shifter presets read them (captures/tmx): gears 1-7, reverse, - and +.
+TEST(DeviceProfile, TmxTh8aIsAnAccessory) {
+    const auto tmx = makeProfile("tm_tmx");
+    ASSERT_NE(tmx, nullptr);
+    const std::vector<Accessory> accessories = tmx->accessories();
+    ASSERT_EQ(accessories.size(), 2U);   // the TH8A, the TSS Handbrake
+    const Accessory& th8a = accessories[0];
+    EXPECT_FALSE(th8a.handbrake);
+    EXPECT_EQ(th8a.name, "TH8A");
+    EXPECT_EQ(th8a.vendorId, 0x044F);
+    EXPECT_EQ(th8a.productId, 0xB660);
+    EXPECT_EQ(th8a.productName, "T500 RS Gear Shift");
+    EXPECT_EQ(th8a.firstButton, kTmxButtons);
+    EXPECT_EQ(th8a.buttonCount, kTh8aButtons);
+    for (std::size_t g = 0; g < kGearCount; ++g) {
+        EXPECT_EQ(tmx->gearButton(g), static_cast<int>(kTmxTh8aFirst + g)) << kGearKinds[g];
+        EXPECT_EQ(tmx->buttonName(kTmxTh8aFirst + g), kGearKinds[g]);
+        EXPECT_EQ(gameButtonNumber(*tmx, ButtonOrder::Driver, kTmxTh8aFirst + g), static_cast<int>(g) + 1);
+    }
+    EXPECT_EQ(tmx->buttonName(kTmxTh8aFirst + 8), "Shifter -");
+    EXPECT_EQ(tmx->buttonName(kTmxTh8aFirst + 9), "Shifter +");
+    EXPECT_EQ(gameButtonNumber(*tmx, ButtonOrder::Driver, kTmxTh8aFirst + 9), 10);
+    EXPECT_EQ(gameButtonNumber(*tmx, ButtonOrder::Driver, 12), 13);   // the wheel's own: as before
+    EXPECT_FALSE(accessoryOf(*tmx, 12).has_value());
+    ASSERT_TRUE(accessoryOf(*tmx, kTmxTh8aFirst).has_value());
+    EXPECT_EQ(accessoryOf(*tmx, kTmxTh8aFirst)->name, "TH8A");
+    // The Mapping tab's SHIFTER group: two a row as on the gate, then - and +.
+    const auto groups = tmx->buttonGroups();
+    const auto shifter =
+        std::find_if(groups.begin(), groups.end(), [](const ButtonGroup& g) { return g.name == "SHIFTER"; });
+    ASSERT_NE(shifter, groups.end());
+    EXPECT_EQ(shifter->place, ButtonGroup::Place::Below);
+    EXPECT_EQ(shifter->buttons.size(), kTh8aButtons);
+}
+
+// The TSS Handbrake (044F:B695, "TSS Handbrake"): its own device, its lever the handbrake axis, its two buttons the
+// TMX's last, numbered 1 and 2 on it as the games' tm_tss_hb presets read them (captures/tmx).
+TEST(DeviceProfile, TmxTssIsAnAccessory) {
+    const auto tmx = makeProfile("tm_tmx");
+    ASSERT_NE(tmx, nullptr);
+    EXPECT_TRUE(hasHandbrake(*tmx));
+    EXPECT_FALSE(hasHandbrake(*makeProfile("g920")));
+    const Accessory tss = tmx->accessories().at(1);
+    EXPECT_EQ(tss.name, "TSS");
+    EXPECT_EQ(tss.vendorId, 0x044F);
+    EXPECT_EQ(tss.productId, 0xB695);
+    EXPECT_EQ(tss.productName, "TSS Handbrake");
+    EXPECT_TRUE(tss.handbrake);
+    EXPECT_EQ(tss.firstButton, kTmxTssFirst);
+    EXPECT_EQ(tss.buttonCount, kTssButtons);
+    EXPECT_EQ(tmx->buttonName(kTmxTssFirst), "TSS -");
+    EXPECT_EQ(tmx->buttonName(kTmxTssFirst + 1), "TSS +");
+    EXPECT_EQ(gameButtonNumber(*tmx, ButtonOrder::Driver, kTmxTssFirst), 1);
+    EXPECT_EQ(gameButtonNumber(*tmx, ButtonOrder::Driver, kTmxTssFirst + 1), 2);
+    EXPECT_EQ(tmx->reportedButtonCount(), kTmxButtons);
+    const auto groups = tmx->buttonGroups();
+    const auto handbrake =
+        std::find_if(groups.begin(), groups.end(), [](const ButtonGroup& g) { return g.name == "HANDBRAKE"; });
+    ASSERT_NE(handbrake, groups.end());
+    EXPECT_EQ(handbrake->buttons, (std::vector<std::size_t>{kTmxTssFirst, kTmxTssFirst + 1}));
+    // The lever encoded as the TMX's pedals: released at the top.
+    EXPECT_EQ(tmx->encode(WheelState{}).handbrake, 65535);
+    WheelState pulled;
+    pulled.handbrake = 1.0F;
+    EXPECT_EQ(tmx->encode(pulled).handbrake, 0);
+}
+
+// What each device reports: the wheel its 13 (the TH8A's bits stay in TargetReport::buttons for the TH8A), the TH8A
+// its ten from bit 0.
+TEST(DeviceProfile, TmxTh8aButtonsGoToTheTh8a) {
+    const auto tmx = makeProfile("tm_tmx");
+    ASSERT_NE(tmx, nullptr);
+    WheelState state;
+    state.buttons = (1U << 4) | (1U << kTmxTh8aFirst) | (1U << (kTmxTh8aFirst + 7)) | (1U << (kTmxTh8aFirst + 9));
+    const TargetReport report = tmx->encode(state);
+    EXPECT_EQ(report.buttons, state.buttons);   // all named: none dropped
+    const Accessory th8a = tmx->accessories().at(0);
+    EXPECT_EQ(accessoryButtons(th8a, report.buttons), (1U << 0) | (1U << 7) | (1U << 9));   // gear 1, R, +
+    EXPECT_EQ(accessoryButtons(th8a, 1U << 12), 0U);
+    // A bit past the target's buttons never reaches it.
+    state.buttons = 1U << kTmxAllButtons;
+    EXPECT_EQ(tmx->encode(state).buttons, 0U);
+}
+
 TEST(DeviceProfile, TmxIsThrustmastersName) {
     const auto tmx = makeProfile("tm_tmx");
     ASSERT_NE(tmx, nullptr);
@@ -511,7 +596,8 @@ TEST(DeviceProfile, TmxIsThrustmastersName) {
     EXPECT_EQ(tmx->identity().productId, 0xB67F);
     EXPECT_EQ(tmx->identity().productName, "Thrustmaster TMX Racing Wheel");
     EXPECT_FLOAT_EQ(tmx->identity().rotationDeg, 900.0F);
-    EXPECT_EQ(tmx->buttonCount(), kTmxButtons);
+    EXPECT_EQ(tmx->buttonCount(), kTmxAllButtons);      // the TH8A's included
+    EXPECT_EQ(tmx->reportedButtonCount(), kTmxButtons);  // the wheel reports its own 13 only
     EXPECT_FALSE(tmx->hasNativeButtonOrder());
     EXPECT_EQ(tmx->coreButton(CoreButton::A), 4);   // the games' presets: UI_OK, menu select
     EXPECT_EQ(tmx->coreButton(CoreButton::B), 8);

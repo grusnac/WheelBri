@@ -35,8 +35,8 @@ std::optional<int> parseIndex(const std::string_view text) {
     return value;
 }
 
-constexpr std::array<const char*, MappingModel::kAxisCount> kAxisSections = {"steering", "throttle",   "brake",
-                                                                             "clutch",   "left_lever", "right_lever"};
+constexpr std::array<const char*, MappingModel::kAxisCount> kAxisSections = {
+    "steering", "throttle", "brake", "clutch", "handbrake", "left_lever", "right_lever"};
 
 bool same(const float a, const float b) { return std::fabs(a - b) < 1e-5F; }
 
@@ -198,10 +198,11 @@ MappingModel mappingModel(const EmulatorConfig& config) {
                   sourceOf(mapper, mapper.throttle.sourceDevice, mapper.throttle.sourceAxis),
                   sourceOf(mapper, mapper.brake.sourceDevice, mapper.brake.sourceAxis),
                   sourceOf(mapper, mapper.clutch.sourceDevice, mapper.clutch.sourceAxis),
+                  sourceOf(mapper, mapper.handbrake.sourceDevice, mapper.handbrake.sourceAxis),
                   sourceOf(mapper, mapper.leftLever.sourceDevice, mapper.leftLever.sourceAxis),
                   sourceOf(mapper, mapper.rightLever.sourceDevice, mapper.rightLever.sourceAxis)};
-    model.invert = {mapper.steering.invert, mapper.throttle.invert,  mapper.brake.invert,
-                    mapper.clutch.invert,   mapper.leftLever.invert, mapper.rightLever.invert};
+    model.invert = {mapper.steering.invert,  mapper.throttle.invert,  mapper.brake.invert,     mapper.clutch.invert,
+                    mapper.handbrake.invert, mapper.leftLever.invert, mapper.rightLever.invert};
     model.rgt = config.rgt;
     model.tmxPedalsSwapped = config.tmxPedalsSwapped;
     for (std::size_t target = 0; target < model.buttons.size(); ++target) {
@@ -227,8 +228,8 @@ MappingModel mappingModel(const EmulatorConfig& config) {
 
 namespace {
 
-constexpr std::array<const char*, MappingModel::kAxisCount> kAxisUseNames = {"steering", "throttle",   "brake",
-                                                                             "clutch",   "left lever", "right lever"};
+constexpr std::array<const char*, MappingModel::kAxisCount> kAxisUseNames = {
+    "steering", "throttle", "brake", "clutch", "handbrake", "left lever", "right lever"};
 constexpr std::array<const char*, 4> kHatUseNames = {"D-pad Up", "D-pad Right", "D-pad Down", "D-pad Left"};
 
 // A source as the mapping compares them: on the wheel's own id it is the wheel's.
@@ -516,11 +517,13 @@ MappingWriteResult writeMapping(const std::string_view base, const MappingModel&
     }
     const AutoInputs& autos = model.autoInputs;
     for (std::size_t i = 0; i < kAxisSections.size(); ++i) {
-        const bool lever = i >= autos.axes.size();
-        if (!lever && model.fromRig && autos.axes[i]) {
+        const bool mayFollow = i < autos.axes.size();
+        // The handbrake and the levers: only some targets have them (the TMX, the RGT).
+        const bool optional = i >= MappingModel::kHandbrake;
+        if (mayFollow && model.fromRig && autos.axes[i]) {
             ini.remove(kAxisSections[i], "axis");   // follows the Rig
-        } else if (lever && !model.axes[i].mapped() && !before.get(kAxisSections[i], "axis")) {
-            // A lever nothing drives, in a file without its line (every target but the RGT): no line.
+        } else if (optional && !model.axes[i].mapped() && !before.get(kAxisSections[i], "axis")) {
+            // Nothing drives it, in a file without its line: no line.
         } else {
             ini.set(kAxisSections[i], "axis", formatSource(normal(model.axes[i])));
         }

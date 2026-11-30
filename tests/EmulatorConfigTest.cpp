@@ -36,7 +36,7 @@ TEST(EmulatorConfig, ReadsFromRig) {
     EXPECT_TRUE(result.errors.empty());
     const EmulatorConfig& config = result.config;
     EXPECT_TRUE(config.fromRig);
-    EXPECT_EQ(config.autoInputs.axes, (std::array<bool, 4>{true, true, false, true}));
+    EXPECT_EQ(config.autoInputs.axes, (std::array<bool, 5>{true, true, false, true, true}));
     EXPECT_EQ(config.autoInputs.hat, (std::array<bool, 4>{true, true, true, false}));
     EXPECT_TRUE(config.autoInputs.buttons[0]);
     EXPECT_FALSE(config.autoInputs.buttons[2]);
@@ -606,6 +606,15 @@ TEST(EmulatorConfig, ReadsTheRgtModeAndLevers) {
     EXPECT_TRUE(levers.config.mapper.leftLever.invert);
     EXPECT_EQ(levers.config.mapper.rightLever.sourceAxis, 5);
     EXPECT_EQ(load("").config.mapper.leftLever.sourceAxis, kUnmapped);
+}
+
+// [handbrake]: the TMX's TSS Handbrake lever, read as the pedals; unmapped by default.
+TEST(EmulatorConfig, ReadsTheHandbrake) {
+    const auto result = load("[handbrake]\naxis = 3\ninvert = true\n");
+    EXPECT_TRUE(result.errors.empty()) << result.errors[0];
+    EXPECT_EQ(result.config.mapper.handbrake.sourceAxis, 3);
+    EXPECT_TRUE(result.config.mapper.handbrake.invert);
+    EXPECT_EQ(load("").config.mapper.handbrake.sourceAxis, kUnmapped);
 }
 
 // [tm_tmx] pedals: normal by default, swapped as written; anything else reported and normal kept.

@@ -199,8 +199,9 @@ Warnings: `-Wall -Wextra -Wpedantic` (MSVC `/W4 /permissive-`).
   the wheel's own app's to set. The fixed safety guards stay; nothing to tune them in the app. The one exception: a
   game profile's `[game_files]` set may correct a game's own value that breaks the wheel WheelBri presents (GRID's
   negative friction for the RGT, `grid.ini`), put in by the user in the Games tab, with nothing to tune.
-- Auto-map beyond the core inputs (`AutoMap.hpp`: steering, pedals, D-pad, A/B/X/Y, paddles, H-shifter gears, from
-  the Rig's "It is"): every other button is the user's to map; Invert is never taken from the Rig.
+- Auto-map beyond the core inputs (`AutoMap.hpp`: steering, pedals, D-pad, A/B/X/Y, paddles, H-shifter gears, the
+  handbrake on a target with one (the TMX's TSS), from the Rig's "It is"): every other button is the user's to map;
+  Invert is never taken from the Rig.
 - HidHide, ViGEm, HIDMaestro or any third-party runtime tool or driver.
 - Any SDK for the wheel's own software: WheelBri never reads or sets it.
 - Hiding Steam's virtual pad on the Deck, or advising to turn Steam Input off.
