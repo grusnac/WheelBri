@@ -23,9 +23,20 @@ plans).
 ## Accessories (first, 2026-11-30)
 
 The TMX's accessories, to add to the Target and then test: H-pattern shifter (7+1), sequential shifter (+/-),
-handbrake. The pedals are in already; nothing else exists for a TMX (the wheel is not detachable). On a real PC
-setup Thrustmaster's shifters and handbrake are their own USB devices next to the TMX; a TH8A on the TMX's DIN port
-gives sequential only (Thrustmaster KB 1801). How WheelBri presents them: to decide (sketch first).
+handbrake. The pedals are in already; nothing else exists for a TMX (the wheel is not detachable).
+
+Decided (2026-11-30): as on a real PC, each its own virtual USB device next to the virtual TMX, shown only when the
+rig has it mapped (facts: `captures/tmx/README.md`, "Accessories"):
+
+- **TH8A** (044F:B660, "T500 RS Gear Shift"): H 7+1 plate = buttons 1-7 gears, 8 reverse; +/- plate = 9 down,
+  10 up. Covers A1 and A2.
+- **TSS Handbrake** (044F:B695, "TSS Handbrake": its firmware's USB descriptors): the lever on Y, resting at the
+  top; its +/- mode on buttons 1 and 2. The Rig's Handbrake maps to its lever by itself (TMX only). Covers A3.
+- On the TMX's DIN port a real TH8A gives sequential only and a TSS nothing (Thrustmaster KB 1801), so the TMX
+  itself gets no new inputs.
+- To test (each): `joy.cpl` lists "T500 RS Gear Shift" and "TSS Handbrake" next to the TMX while running, only
+  when something is mapped to them; gears 1-7, R, +/- and the lever there; DiRT Rally 2.0 offers its `tm_shifter`
+  and `tm_tss_hb` presets and they work in a stage (then step 2.5's handbrake on B is not needed).
 
 ## Step 0: preconditions (check, don't assume)
 
@@ -39,7 +50,8 @@ gives sequential only (Thrustmaster KB 1801). How WheelBri presents them: to dec
 ## Step 1: app, no game
 
 1. Mapping tab: Target TMX; rotation slider stops at 900.
-2. Auto-map: A, B, X, Y, paddles, D-pad (no H-shifter gears: the TMX Target has no gear buttons); LB, RB, View, Menu, LSB, RSB, Xbox left for the user (map them).
+2. Auto-map: A, B, X, Y, paddles, D-pad, and (since the TH8A, 2026-11-30) the H-shifter gears 1-7 and reverse;
+   LB, RB, View, Menu, LSB, RSB, Xbox left for the user (map them).
 3. Xbox button: its own XBOX group in the Mapping tab (hidden until mapped: Unhide); in the Shadow view on the base,
    lower right, through the wheel. Pressed: lights in Shadow and `joy.cpl` 13; no Windows Game Bar or other Xbox
    reaction.
