@@ -92,6 +92,19 @@ bool hasHandbrake(const IDeviceProfile& profile) {
     return std::any_of(accessories.begin(), accessories.end(), [](const Accessory& a) { return a.handbrake; });
 }
 
+std::vector<Accessory> mappedAccessories(const IDeviceProfile& profile, const MapperConfig& mapper) {
+    std::vector<Accessory> mapped;
+    for (const Accessory& accessory : profile.accessories()) {
+        bool given = accessory.handbrake && mapper.handbrake.sourceAxis >= 0;
+        const std::size_t end = std::min(accessory.firstButton + accessory.buttonCount, mapper.buttonMap.size());
+        for (std::size_t t = accessory.firstButton; t < end && !given; ++t) {
+            given = mapper.buttonMap[t] >= 0 || mapper.buttonSecondary[t][0].mapped();
+        }
+        if (given) mapped.push_back(accessory);
+    }
+    return mapped;
+}
+
 std::size_t DeviceProfile::reportedButtonCount() const {
     std::size_t count = spec_.buttonNames.size() - (spec_.forceButton && !spec_.buttonNames.empty() ? 1 : 0);
     for (const Accessory& accessory : spec_.accessories) count -= std::min(count, accessory.buttonCount);

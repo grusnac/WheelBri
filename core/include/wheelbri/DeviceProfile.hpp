@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "wheelbri/MapperConfig.hpp"
 #include "wheelbri/WheelState.hpp"
 
 #include <array>
@@ -186,6 +187,10 @@ public:
 [[nodiscard]] std::optional<Accessory> accessoryOf(const IDeviceProfile& profile, std::size_t index);
 // Whether one of its accessories is a handbrake (Accessory::handbrake): the target has a handbrake axis.
 [[nodiscard]] bool hasHandbrake(const IDeviceProfile& profile);
+// The accessories `mapper` gives something to, in the target's order: one of their buttons has a source (its main one
+// or a secondary), or a handbrake's lever has an axis. A session presents only those as devices of their own
+// (VirtualAccessory, HidWheelDevice.hpp), as a real PC shows only the accessories plugged in.
+[[nodiscard]] std::vector<Accessory> mappedAccessories(const IDeviceProfile& profile, const MapperConfig& mapper);
 
 // The buttons of `accessory` in `buttons` (bit n = target button n), from its button 1 at bit 0: what it reports.
 [[nodiscard]] constexpr std::uint32_t accessoryButtons(const Accessory& accessory, const std::uint32_t buttons) {

@@ -185,6 +185,26 @@ TEST(LiveMapping, TheTmxsPedalModeIsUsedAtOnce) {
     EXPECT_FALSE(liveMappingChange(now, next).any());
 }
 
+// The TMX's accessories are devices made at Start: mapping one now is taken (its buttons), and said as waiting for
+// its device; once taken it is not said again.
+TEST(LiveMapping, AnAccessoryMappedWhileRunningGetsItsDeviceAtTheNextStart) {
+    EmulatorConfig now = running();
+    now.targetProfile = "tm_tmx";
+    now.mapper.buttonMap.fill(kUnmapped);
+    EmulatorConfig next = now;
+    next.mapper.handbrake.sourceAxis = 2;   // the TSS's lever
+    LiveMappingChange change = liveMappingChange(now, next);
+    ASSERT_TRUE(change.mapper.has_value());
+    ASSERT_EQ(change.waiting.size(), 1U);
+    EXPECT_NE(change.waiting[0].find("(now: TSS)"), std::string::npos) << change.waiting[0];
+    applyLiveMappingChange(now, change);
+    EXPECT_FALSE(liveMappingChange(now, next).any());
+
+    EmulatorConfig other = now;   // a button of the wheel's own: no accessory changes, nothing waits
+    other.mapper.buttonMap[2] = 5;
+    EXPECT_TRUE(liveMappingChange(now, other).waiting.empty());
+}
+
 TEST(LiveMapping, TheCentringSpringIsUsedAtOnceForATargetThatHasOne) {
     EmulatorConfig now = running();
     now.targetProfile = "g25";

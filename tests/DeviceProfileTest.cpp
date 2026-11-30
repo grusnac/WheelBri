@@ -572,6 +572,37 @@ TEST(DeviceProfile, TmxTssIsAnAccessory) {
     EXPECT_EQ(tmx->encode(pulled).handbrake, 0);
 }
 
+// Only the accessories the mapping gives something to become devices: a button (main source or secondary), or the
+// TSS's lever alone. Nothing mapped, or a target without accessories: none.
+TEST(DeviceProfile, MappedAccessoriesAreThoseWithASource) {
+    const auto tmx = makeProfile("tm_tmx");
+    ASSERT_NE(tmx, nullptr);
+    MapperConfig mapper;
+    mapper.buttonMap.fill(kUnmapped);
+    EXPECT_TRUE(mappedAccessories(*tmx, mapper).empty());
+    mapper.buttonMap[12] = 3;   // the wheel's own last button: no accessory
+    EXPECT_TRUE(mappedAccessories(*tmx, mapper).empty());
+
+    mapper.buttonMap[kTmxTh8aFirst + 7] = 20;   // Reverse
+    std::vector<Accessory> mapped = mappedAccessories(*tmx, mapper);
+    ASSERT_EQ(mapped.size(), 1U);
+    EXPECT_EQ(mapped[0].name, "TH8A");
+
+    mapper.handbrake.sourceAxis = 2;   // the lever alone is enough for the TSS
+    mapped = mappedAccessories(*tmx, mapper);
+    ASSERT_EQ(mapped.size(), 2U);
+    EXPECT_EQ(mapped[1].name, "TSS");
+
+    mapper.buttonMap[kTmxTh8aFirst + 7] = kUnmapped;
+    mapper.handbrake.sourceAxis = kUnmapped;
+    mapper.buttonSecondary[kTmxTssFirst + 1][0].index = 4;   // TSS + from a secondary source only
+    mapped = mappedAccessories(*tmx, mapper);
+    ASSERT_EQ(mapped.size(), 1U);
+    EXPECT_EQ(mapped[0].name, "TSS");
+
+    EXPECT_TRUE(mappedAccessories(*makeProfile("g920"), MapperConfig{}).empty());
+}
+
 // What each device reports: the wheel its 13 (the TH8A's bits stay in TargetReport::buttons for the TH8A), the TH8A
 // its ten from bit 0.
 TEST(DeviceProfile, TmxTh8aButtonsGoToTheTh8a) {

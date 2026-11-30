@@ -16,6 +16,18 @@ LiveMappingChange liveMappingChange(const EmulatorConfig& running, const Emulato
             change.mapper = next.mapper;
             change.rotationChanged =
                 std::fabs(next.mapper.steering.targetRotationDeg - running.mapper.steering.targetRotationDeg) >= 0.5F;
+            // The accessories' own devices (the TMX's TH8A, TSS) are made at Start: the mapping is taken now, but an
+            // accessory mapped or unmapped since appears or goes at the next Start.
+            if (const auto profile = next.targetProfile == running.targetProfile ? makeProfile(running.targetProfile)
+                                                                                  : nullptr) {
+                const std::vector<Accessory> after = mappedAccessories(*profile, next.mapper);
+                if (mappedAccessories(*profile, running.mapper) != after) {
+                    std::string names;
+                    for (const Accessory& a : after) names += (names.empty() ? "" : ", ") + std::string(a.name);
+                    change.waiting.emplace_back("the accessories shown as devices of their own (now: " +
+                                                (names.empty() ? std::string("none") : names) + ")");
+                }
+            }
         }
     }
     if (next.combinedPedals != running.combinedPedals) change.combinedPedals = next.combinedPedals;
