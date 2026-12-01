@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+// What the emulators know: the targets, the personas (rig devices as data, RigDevice.hpp) and the rig setups. The rig
+// plans (docs/plans/emulators/1x) add their personas and setups here.
+
+#include "RigDevice.hpp"
+#include "RigSetup.hpp"
+
+#include "wheelbri/MapperConfig.hpp"
+
+#include <array>
+#include <string_view>
+#include <vector>
+
+namespace wheelbri::emulators {
+
+// The six targets by profile name (makeProfile's).
+inline constexpr std::array<std::string_view, 6> kTargets = {"g920", "g923", "g25", "g27", "tm_rgt", "tm_tmx"};
+
+// A wheel with every core input to test the foundation: 8 axes, 32 buttons, a hat; Steering on axis 0 (centred at
+// rest), Throttle, Brake, Clutch on axes 1-3 (released at -1); A, B, X, Y on buttons 0-3, L and R Paddle on 4-5.
+[[nodiscard]] RigDeviceSpec genericWheel();
+
+[[nodiscard]] std::vector<RigDeviceSpec> personas();
+[[nodiscard]] std::vector<RigSetup> setups();
+
+// The mapping a session would run with for `setup` on that target: a mapping that follows the Rig ([emulator]
+// from_rig, every input left to it), filled by applyRig (AutoMap.hpp) as the service does before Start.
+[[nodiscard]] MapperConfig autoMapped(const RigSetup& setup, std::string_view profileName);
+
+}  // namespace wheelbri::emulators
