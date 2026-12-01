@@ -38,6 +38,9 @@ struct RigDeviceSpec {
     int axes = 0;      // at most RawInputState::kMaxAxes
     int buttons = 0;   // at most MapperConfig::kMaxSourceButtons
     bool hat = false;
+    // A wheel's steering rotation, full lock to full lock in degrees, as set in its own software (which WheelBri never
+    // sets): what turnDeg (rig/WheelBase.hpp) turns by. 0: not set (a device that is not a wheel).
+    float rotationDeg = 0.0F;
     std::vector<RigControlSpec> controls;
 
     // The control of that type that is `kind`; null: none.

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Catalogue.hpp"
 
+#include "rig/WheelBase.hpp"
+
 #include "wheelbri/AutoMap.hpp"
 #include "wheelbri/EmulatorConfig.hpp"
 
@@ -31,7 +33,9 @@ RigDeviceSpec genericWheel() {
     return spec;
 }
 
-std::vector<RigDeviceSpec> personas() { return {genericWheel()}; }
+std::vector<RigDeviceSpec> personas() {
+    return {genericWheel(), r3Alone(), r3ThroughBase(), dpadAsButtons(), bareBase(), fullRim128()};
+}
 
 std::vector<RigSetup> setups() { return {}; }
 
