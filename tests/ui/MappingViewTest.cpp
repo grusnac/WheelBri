@@ -21,11 +21,14 @@
 
 #include <gtest/gtest.h>
 
+#include <optional>
+
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 #include <thread>
 
 namespace wheelbri::service {
@@ -318,7 +321,7 @@ TEST_F(LiveView, ShadowViewHasEveryG25ButtonByTheGamesNumber) {
         EXPECT_TRUE(hasIn(window_, label, style::kText)) << label << "\n" << window_.dump();
     }
     EXPECT_TRUE(hasIn(window_, "Red 2", style::kText));   // driven by rig 37, which has no label
-    for (const char* gear : {"1", "2", "3", "4", "5", "6", "R"}) {
+    for (const char* gear : {"G1", "G2", "G3", "G4", "G5", "G6", "R"}) {
         EXPECT_TRUE(hasIn(window_, gear, style::kFaint)) << gear;   // nothing drives the gears by default
     }
     EXPECT_TRUE(window_.has("Gear 1, Gear 2", true)) << window_.dump();   // named in "Nothing drives"
@@ -428,6 +431,36 @@ TEST_F(LiveView, TmxUnusedAccessoriesAreNotListed) {
     EXPECT_TRUE(window_.has("TH8A")) << window_.dump();   // the picture is there all the same
 }
 
+// The TSS's lever lights from the pivot up by the handbrake's travel, as the pedals do (no bar beside it): nothing
+// at rest, a part at half, higher up when pulled fully; its percent green on the base.
+TEST_F(LiveView, TssLeverLightsByItsTravel) {
+    profile_ = makeProfile("tm_tmx");
+    MapperConfig mapper = mozaRimMapping("tm_tmx", {});
+    mapper.handbrake.sourceAxis = 3;
+    auto view = makeView(8, 40, mapper);
+    view->showShadow(true);
+    // The highest green row (smallest y) below the title area, or nothing.
+    const auto greenTop = [&](const float handbrake) {
+        WheelState state;
+        state.handbrake = handbrake;
+        draw(*view, {}, state);
+        std::optional<float> top;
+        for (const auto& r : window_.last.rects) {
+            if (!r.filled || r.y <= 40 || !sameColour(r.colour, style::kActive)) continue;
+            top = top ? std::min(*top, r.y) : r.y;
+        }
+        return top;
+    };
+    EXPECT_FALSE(greenTop(0.0F).has_value()) << window_.dump();
+    const std::optional<float> half = greenTop(0.5F);
+    EXPECT_TRUE(hasIn(window_, "50%", style::kActive)) << window_.dump();
+    const std::optional<float> full = greenTop(1.0F);
+    ASSERT_TRUE(half.has_value());
+    ASSERT_TRUE(full.has_value());
+    EXPECT_LT(*full, *half - 30.0F);   // the whole lever is about 160 tall: half lights well short of full
+    EXPECT_TRUE(hasIn(window_, "100%", style::kActive));
+}
+
 // The RGT's levers: with the pedal set at Levers each tab lights from the bottom by its travel and is labelled by what
 // drives it (an unmapped one by its own name, faint); with Clutch the RGT does not report them: both faint, "off: Clutch".
 TEST_F(LiveView, ShadowViewLightsRgtLeversByThePedalSet) {
@@ -451,6 +484,8 @@ TEST_F(LiveView, ShadowViewLightsRgtLeversByThePedalSet) {
     EXPECT_TRUE(hasIn(window_, "Right lever", style::kFaint));
     EXPECT_TRUE(anyGreen());   // nothing else pressed: the left lever's fill
     EXPECT_TRUE(hasPressedRow(window_, "Clutch pedal", "Left lever 50%")) << window_.dump();   // in Pressed now
+    EXPECT_TRUE(hasIn(window_, "50%", style::kDark));   // its percent on the lever, as the pedals' on their base
+    EXPECT_TRUE(hasIn(window_, "0%", style::kFaint));   // the right lever: nothing drives it
 
     view->setRgtMode(RgtMode{RgtAxes::Five, RgtPedalSet::Clutch});
     draw(*view, {}, state);
@@ -460,6 +495,65 @@ TEST_F(LiveView, ShadowViewLightsRgtLeversByThePedalSet) {
     EXPECT_FALSE(hasIn(window_, "Clutch pedal", style::kActive));
     EXPECT_FALSE(anyGreen());
     EXPECT_FALSE(window_.has("Left lever 50%"));   // not in Pressed now either
+    EXPECT_FALSE(hasIn(window_, "50%", style::kDark));   // no percent on levers the RGT does not report
+}
+
+// Every unit beside the pedals has only its name under it (its buttons' labels inside it), the name just under the
+// pedals' baseline, and every gate prints its gears as G1.., R.
+TEST_F(LiveView, ShadowViewNamesEachUnitUnderTheBaseline) {
+    const auto nameY = [&](const char* name) {
+        std::optional<float> y;
+        for (const auto& t : window_.last.texts) {
+            if (t.value == name) y = t.y;
+        }
+        return y;
+    };
+    struct Case {
+        const char* target;
+        std::vector<const char*> names;
+    };
+    std::optional<float> first;   // every name at the same height: just under the shared baseline
+    for (const Case& c : {Case{"g25", {"G25 Shifter"}}, Case{"g27", {"G27 Shifter"}}, Case{"g920", {"Driving Force Shifter"}},
+                          Case{"g923", {"Driving Force Shifter"}}, Case{"tm_rgt", {"Shifter"}},
+                          Case{"tm_tmx", {"TH8A", "TSS Handbrake"}}}) {
+        profile_ = makeProfile(c.target);
+        auto view = makeView(8, 40, mozaRimMapping(c.target, {}));
+        view->showShadow(true);
+        draw(*view);
+        for (const char* name : c.names) {
+            const std::optional<float> y = nameY(name);
+            ASSERT_TRUE(y.has_value()) << c.target << " " << name << "\n" << window_.dump();
+            if (!first) first = y;
+            EXPECT_NEAR(*y, *first, 0.5F) << c.target << " " << name;
+        }
+        if (std::string(c.target) != "tm_rgt") {
+            EXPECT_TRUE(window_.has("G1") && window_.has("R")) << c.target << "\n" << window_.dump();
+        }
+    }
+}
+
+// The TSS's lever and what drives it end under the TH8A's top, so the pair reads as one row; its - and + labels sit
+// inside its base, above its name.
+TEST_F(LiveView, TssStaysUnderTheTh8aTop) {
+    profile_ = makeProfile("tm_tmx");
+    MapperConfig mapper = mozaRimMapping("tm_tmx", {});
+    mapper.handbrake.sourceAxis = 3;
+    mapper.sourceAxisLabels[3] = "Moza HB";
+    auto view = makeView(8, 40, mapper);
+    view->showShadow(true);
+    draw(*view);
+    float th8aTop = 0;   // its name sits 8 under its 200-tall box
+    for (const auto& t : window_.last.texts) {
+        if (t.value == "TH8A") th8aTop = t.y - 8.0F - 200.0F;
+    }
+    ASSERT_GT(th8aTop, 0.0F) << window_.dump();
+    bool found = false;
+    for (const auto& t : window_.last.texts) {
+        if (t.value != "Moza HB") continue;
+        found = true;
+        EXPECT_GE(t.y, th8aTop) << window_.dump();
+    }
+    EXPECT_TRUE(found) << window_.dump();
 }
 
 // What the game sees pressed lights up: the button (its number dark on green), the D-pad's arm, the pedals' fill by
@@ -570,7 +664,8 @@ TEST_F(LiveView, ShadowViewShowsTheG920sOwnPrint) {
     EXPECT_TRUE(window_.has("Driving Force Shifter"));
     const auto onPicture = [&](const std::string& value) {
         int n = 0;
-        for (const auto& t : window_.last.texts) n += (t.value == value && t.y > 60 && t.x < 560) ? 1 : 0;
+        // On the wheel and its labels, not in the Driving Force Shifter (x 426 on, from y 378 down here).
+        for (const auto& t : window_.last.texts) n += (t.value == value && t.y > 60 && !(t.x >= 420 && t.y >= 370)) ? 1 : 0;
         return n;
     };
     for (const char* print : {"LSB", "RSB"}) EXPECT_GE(onPicture(print), 1) << print << "\n" << window_.dump();
@@ -580,10 +675,10 @@ TEST_F(LiveView, ShadowViewShowsTheG920sOwnPrint) {
     for (const char* number : {"7", "8", "9", "10", "11"}) {   // Menu, View, RSB, LSB: no numbers on them; no 11
         EXPECT_EQ(onPicture(number), 0) << number << "\n" << window_.dump();
     }
-    for (const char* gear : {"1", "2", "3", "4", "5", "6", "R"}) {
+    for (const char* gear : {"G1", "G2", "G3", "G4", "G5", "G6", "R"}) {
         int faint = 0;
-        for (const auto& t : window_.last.texts) faint += (t.value == gear && t.x >= 560 && sameColour(t.colour, style::kFaint)) ? 1 : 0;
-        EXPECT_EQ(faint, 1) << gear << "\n" << window_.dump();   // printed in its slot, not repeated beside it
+        for (const auto& t : window_.last.texts) faint += (t.value == gear && t.x >= 426 && sameColour(t.colour, style::kFaint)) ? 1 : 0;
+        EXPECT_EQ(faint, 1) << gear << "\n" << window_.dump();   // printed by its slot, not repeated beside it
     }
     for (const char* label : {"Cam", "R", "Radio", "Start", "L paddle", "R paddle"}) {
         EXPECT_TRUE(hasIn(window_, label, style::kText)) << label << "\n" << window_.dump();
@@ -599,7 +694,7 @@ TEST_F(LiveView, ShadowViewShowsTheG920sOwnPrint) {
     draw(*view, {}, {}, report);
     EXPECT_TRUE(hasIn(window_, "A", style::kDark)) << window_.dump();
     EXPECT_TRUE(hasIn(window_, "LSB", style::kDark));
-    EXPECT_TRUE(hasIn(window_, "3", style::kActive));
+    EXPECT_TRUE(hasIn(window_, "G3", style::kActive));
     EXPECT_TRUE(hasIn(window_, "D-pad", style::kActive));
     EXPECT_TRUE(hasIn(window_, "Cam", style::kActive));
     EXPECT_TRUE(hasPressedRow(window_, "Cam", "10 LSB")) << window_.dump();
@@ -619,7 +714,7 @@ TEST_F(LiveView, ShadowViewHasTheG923sRockerAndDial) {
     EXPECT_TRUE(window_.has("Driving Force Shifter"));
     for (const char* print : {"+", "-", "LSB", "RSB"}) {
         bool drawn = false;
-        for (const auto& t : window_.last.texts) drawn = drawn || (t.value == print && t.y > 60 && t.x < 560);
+        for (const auto& t : window_.last.texts) drawn = drawn || (t.value == print && t.y > 60 && !(t.x >= 420 && t.y >= 370));
         EXPECT_TRUE(drawn) << print << "\n" << window_.dump();
     }
     for (const char* name : {"Plus", "Minus", "Dial Right", "Dial Left", "Dial Enter"}) {

@@ -84,7 +84,7 @@ constexpr float kTh8aX = 426.0F;
 constexpr float kTh8aW = 256.0F;
 constexpr float kTh8aH = 200.0F;
 constexpr float kTssX = 700.0F;
-constexpr float kTssW = 110.0F;
+constexpr float kTssW = 160.0F;   // wide and low: its lever ends under the TH8A's top
 // The TMX's wheel: a little bigger than the RGT's, its face (pods, buttons, hub) the RGT's size, so the paddles fit
 // between the pods and the rim with room either side; a little lower, its steering line clear of the heading.
 constexpr float kTmxWheelY = 250.0F;
@@ -98,20 +98,25 @@ constexpr float kDesignTop = 54.0F;
 constexpr float kWheelX = 260.0F;
 constexpr float kWheelY = 222.0F;
 constexpr float kWheelR = 122.0F;
-// The G920's Driving Force Shifter: a box with the gate in its boot, no buttons.
-constexpr float kDfsX = 560.0F;
-constexpr float kDfsY = 400.0F;
-constexpr float kDfsW = 260.0F;
-constexpr float kDfsH = 250.0F;
 // Pedals.
 constexpr float kPedalsX = 30.0F;
 constexpr float kPedalsY = 412.0F;
-constexpr float kPedalsH = 230.0F;   // their base's bottom: the baseline the TMX's accessories stand on too
+constexpr float kPedalsH = 230.0F;   // their base's bottom: the baseline every shifter and accessory stands on too
+// Every unit beside the pedals stands on their baseline, 16 px after them (the pedals end at x 410), and has only its
+// name under it; its buttons' labels sit inside it.
+constexpr float kUnitX = 426.0F;
+// The G920's Driving Force Shifter: a box with the gate in its boot, no buttons.
+constexpr float kDfsX = kUnitX;
+constexpr float kDfsW = 260.0F;
+constexpr float kDfsH = 250.0F;
+constexpr float kDfsY = kPedalsY + kPedalsH - kDfsH;
 // Shifter (its button panel left, the gate right).
-constexpr float kShifterX = 450.0F;
-constexpr float kShifterY = 404.0F;
+constexpr float kShifterX = kUnitX;
 constexpr float kShifterW = 500.0F;
 constexpr float kShifterH = 262.0F;
+constexpr float kShifterY = kPedalsY + kPedalsH - kShifterH;
+// The right-hand list ends there (less the live view's block), clear of the tallest unit under it.
+constexpr float kListBottom = 354.0F;
 // The right-hand list starts here in the design (further right in a wider window).
 constexpr float kListX = 600.0F;
 constexpr float kListW = 356.0F;
@@ -133,6 +138,11 @@ std::string gateLabel(const std::string& name) {
     if (lower == "reverse" || lower == "gear r") return "R";
     if (lower.size() > 5 && lower.rfind("gear ", 0) == 0) return "G" + cut(name.substr(5), 3);
     return cut(name, 4);
+}
+
+// A gear's print on every gate: G1..G7, R.
+std::string gearPrint(const std::size_t gear, const bool reverse) {
+    return reverse ? std::string("R") : "G" + std::to_string(gear + 1);
 }
 
 // --- the G920's face, in the wheel's units (R = 1, x right, y down from its centre) --------------------------------
@@ -320,8 +330,8 @@ std::string ShadowView::label(const std::size_t target) const {
         std::string rig = sourceLabel(mapper_.buttonDevice[target], mapper_.buttonMap[target], false);
         if (!rig.empty()) return rig;
     }
-    // None: the target's own name; a gear is just its number (or R) on the gate.
-    if (target >= gear1_ && target <= gear1_ + 6) return target == gear1_ + 6 ? "R" : std::to_string(target - gear1_ + 1);
+    // None: the target's own name; a gear is just its print (G1.., R) on the gate.
+    if (target >= gear1_ && target <= gear1_ + 6) return gearPrint(target - gear1_, target == gear1_ + 6);
     return std::string(profile_.buttonName(target));
 }
 
@@ -337,9 +347,9 @@ std::string ShadowView::printed(const std::size_t target) const {
         if (target == kTmxY || target == kTmxX || target == kTmxA || target == kTmxB) {
             return std::string(profile_.buttonName(target));
         }
-        // The TH8A's gate (1..7, R) and the accessories' - and +.
+        // The TH8A's gate (G1..G7, R) and the accessories' - and +.
         if (target >= kTmxTh8aFirst && target < kTmxTh8aFirst + kGearCount) {
-            return target == kTmxTh8aFirst + kReverseGear ? "R" : std::to_string(target - kTmxTh8aFirst + 1);
+            return gearPrint(target - kTmxTh8aFirst, target == kTmxTh8aFirst + kReverseGear);
         }
         if (target == kTmxTh8aFirst + 8 || target == kTmxTssFirst) return "-";
         if (target == kTmxTh8aFirst + 9 || target == kTmxTssFirst + 1) return "+";
@@ -349,7 +359,7 @@ std::string ShadowView::printed(const std::size_t target) const {
     if (target <= 3 || target == kRsb || target == kLsb) return std::string(profile_.buttonName(target));   // A B X Y
     if (picture_ == Picture::G923 && target == kPlus) return "+";
     if (picture_ == Picture::G923 && target == kMinus) return "-";
-    if (target >= gear1_ && target <= gear1_ + 6) return target == gear1_ + 6 ? "R" : std::to_string(target - gear1_ + 1);
+    if (target >= gear1_ && target <= gear1_ + 6) return gearPrint(target - gear1_, target == gear1_ + 6);
     return {};   // View, Menu, Xbox: symbols; the paddles: nothing
 }
 
@@ -517,7 +527,7 @@ void ShadowView::textCentred(const float x, const float y, const std::string& va
 float ShadowView::columnX() const { return std::max(kListX, window_.width() - kListW - 4); }
 
 // The list's room ends above the shifter (it reaches under the list in the design's width).
-float ShadowView::reserveTop() const { return Y(kShifterY) - 50 - columnReserve_; }
+float ShadowView::reserveTop() const { return Y(kListBottom) - columnReserve_; }
 
 void ShadowView::draw(const WheelState& state, const TargetReport& report, const float top) {
     offY_ = top - kDesignTop;
@@ -785,8 +795,17 @@ void ShadowView::drawRgtWheel(const WheelState& state, const std::uint32_t press
             window_.text(rightX, c.y - 4, name, labelColour(tab.target, pressed));
         }
     }
-    // The levers' labels: what drives each (the rig's name, as the pedals'), "off: Clutch" when not reported.
+    // The levers' labels: what drives each (the rig's name, as the pedals'), "off: Clutch" when not reported; each
+    // lever's percent on its visible part (the pedals' on their base), as the paddles' print on theirs.
     for (const Lever& lever : levers) {
+        if (!leversOff) {
+            const bool used = lever.config->sourceAxis >= 0;
+            const float v = used ? std::clamp(lever.value, 0.0F, 1.0F) : 0.0F;
+            char percent[8];
+            std::snprintf(percent, sizeof(percent), "%.0f%%", static_cast<double>(v * 100.0F));
+            const ShapePoint c = at(lever.side * kLeverX, kLeverY + 0.03F);
+            textCentred(c.x, c.y - 4, percent, used ? style::kDark : style::kFaint);
+        }
         const bool used = !leversOff && lever.config->sourceAxis >= 0;
         const std::string name = leversOff ? std::string("off: Clutch") : cut(axisLabel(*lever.config, lever.name), 12);
         const Colour colour = used && lever.value > 0.0F ? style::kActive : (used ? style::kText : style::kFaint);
@@ -1015,23 +1034,23 @@ void ShadowView::drawTmxWheel(const WheelState& state, const std::uint32_t press
 // The RGT's sequential shifter on its base, the base's bottom level with the pedals': the knob leans to the side the
 // game sees pressed (- away, + towards you, as printed on the base); the base's two buttons "?" (not reported).
 void ShadowView::drawRgtShifter(const std::uint32_t pressed) {
-    constexpr float kBaseX = 470.0F;
+    constexpr float kBaseX = kUnitX;
     constexpr float kBaseW = 190.0F;
-    constexpr float kBaseH = 74.0F;
-    const float bottom = Y(kPedalsY + 230);   // the pedals' base ends there
+    constexpr float kBaseH = 96.0F;
+    const float bottom = Y(kPedalsY + kPedalsH);   // on the pedals' baseline
     const float top = bottom - kBaseH;
     const float sx = kBaseX + kBaseW / 2;
     polygon({{kBaseX, bottom}, {kBaseX + kBaseW, bottom}, {kBaseX + kBaseW - 12, top}, {kBaseX + 12, top}},
             style::kShadow);
     // The base's two buttons on its front, Button 11 and 12 (a real RGT does not report them), each with its number,
-    // lit while pressed; their labels beside the base.
-    for (const auto& [dx, target] : {std::pair{-34.0F, kRgtBaseLeft}, std::pair{34.0F, kRgtBaseRight}}) {
-        window_.fillEllipse(sx + dx, bottom - 22, 10, 10, style::kShadowEdge);
-        window_.fillEllipse(sx + dx, bottom - 22, 9, 9, controlColour(target, pressed, style::kShadowControl));
-        numberOn(sx + dx, bottom - 22, target, bit(pressed, target));
+    // lit while pressed; each label under its button, inside the base.
+    for (const auto& [dx, target] : {std::pair{-44.0F, kRgtBaseLeft}, std::pair{44.0F, kRgtBaseRight}}) {
+        window_.fillEllipse(sx + dx, top + 30, 10, 10, style::kShadowEdge);
+        window_.fillEllipse(sx + dx, top + 30, 9, 9, controlColour(target, pressed, style::kShadowControl));
+        numberOn(sx + dx, top + 30, target, bit(pressed, target));
+        textCentred(sx + dx, top + 48, cut(label(target), 11), labelColour(target, pressed));
     }
-    textLeftOf(kBaseX - 6, bottom - 26, cut(label(kRgtBaseLeft), 10), labelColour(kRgtBaseLeft, pressed));
-    window_.text(kBaseX + kBaseW + 6, bottom - 26, cut(label(kRgtBaseRight), 10), labelColour(kRgtBaseRight, pressed));
+    textCentred(sx, bottom + 8, "Shifter", style::kDim);
     // The stick and its knob.
     const bool plus = bit(pressed, kRgtStickPlus);
     const bool minus = bit(pressed, kRgtStickMinus);
@@ -1191,7 +1210,9 @@ void ShadowView::drawShifter(const std::uint32_t pressed, const std::int8_t hat)
         const float from = i == 3 ? bcy : gateTop;   // reverse: down only, right of 6
         window_.fill(cols[i] - 3.5F, from - 3.5F, 7, gateBottom - from + 7, style::kShadowDeep);
     }
-    // Gears 1, 3, 5 up; 2, 4, 6 down; R down at the right.
+    // Gears 1, 3, 5 up; 2, 4, 6 down; R down at the right. Each slot's dot carries the game's number; as the TH8A's
+    // gate, the gear's print (G1.., R) by its slot inside the boot and the rig's label for a mapped gear just outside
+    // the boot (above the top row, below the bottom one).
     const std::array<ShapePoint, 7> slots = {{{cols[0], gateTop}, {cols[0], gateBottom}, {cols[1], gateTop},
                                               {cols[1], gateBottom}, {cols[2], gateTop}, {cols[2], gateBottom},
                                               {cols[3], gateBottom}}};
@@ -1199,11 +1220,16 @@ void ShadowView::drawShifter(const std::uint32_t pressed, const std::int8_t hat)
     for (std::size_t g = 0; g < slots.size(); ++g) {
         const std::size_t target = kGear1 + g;
         const ShapePoint slot = slots[g];
+        const bool up = slot.y < bcy;
         if (bit(pressed, target) && !engaged) engaged = g;
         window_.fillEllipse(slot.x, slot.y, 10, 10, controlColour(target, pressed, style::kShadowControl));
         numberOn(slot.x, slot.y, target, bit(pressed, target));
-        const std::string name = gateLabel(label(target));
-        textCentred(slot.x, slot.y < bcy ? slot.y - 24 : slot.y + 14, name, labelColour(target, pressed));
+        const Colour ink = bit(pressed, target) ? style::kActive : labelColour(target, pressed);
+        textCentred(slot.x, up ? slot.y - 24 : slot.y + 14, gearPrint(g, g + 1 == slots.size()), ink);
+        const std::string rig = sourceLabel(mapper_.buttonDevice[target], mapper_.buttonMap[target], false);
+        if (!rig.empty()) {
+            textCentred(slot.x, up ? bcy - kBoot - 14 : bcy + kBoot + 4, gateLabel(rig), labelColour(target, pressed));
+        }
     }
     const ShapePoint knob = engaged ? slots[*engaged] : ShapePoint{(cols[1] + cols[2]) / 2, bcy};
     window_.fillEllipse(knob.x, knob.y, 16, 16, engaged ? style::kActive : style::kShadowEdge);
@@ -1220,6 +1246,8 @@ void ShadowView::drawShifter(const std::uint32_t pressed, const std::int8_t hat)
         window_.fillEllipse(x + 326, y + 30, 10, 10, style::kShadowDeep);
         window_.text(x + 322, y + 46, "H", style::kFaint);
     }
+    textCentred(x + kShifterW / 2, y + kShifterH + 8, picture_ == Picture::G25 ? "G25 Shifter" : "G27 Shifter",
+                style::kDim);
 }
 
 // --- the G920 -------------------------------------------------------------------------------------------------------
@@ -1444,26 +1472,27 @@ void ShadowView::drawG923Extras(const std::function<ShapePoint(float, float)>& a
 }
 
 void ShadowView::drawDrivingForceShifter(const std::uint32_t pressed) {
-    // The Driving Force Shifter: a small box, the stick in a round boot, no buttons.
+    // The Driving Force Shifter: a box on the pedals' baseline, the stick in a round boot, no buttons. As the TH8A's
+    // gate: small dots, each gear's print (G1.., R) by its slot inside the boot, the rig's label for a mapped gear just
+    // outside the boot (above the top row, below the bottom one); only its name under it.
     const float x = kDfsX;
     const float y = Y(kDfsY);
     roundedRect(x - 1, y - 1, kDfsW + 2, kDfsH + 2, 23, style::kShadowEdge);
     roundedRect(x, y, kDfsW, kDfsH, 22, style::kShadow);
     const float bcx = x + kDfsW / 2;
-    const float bcy = y + kDfsH / 2 + 4;
-    constexpr float kBoot = 96;
+    const float bcy = y + kDfsH / 2;
+    constexpr float kBoot = 72;
     window_.fillEllipse(bcx, bcy, kBoot + 1, kBoot + 1, style::kShadowEdge);
     window_.fillEllipse(bcx, bcy, kBoot, kBoot, style::kShadowPanel);
-    const std::array<float, 4> cols = {bcx - 54, bcx - 18, bcx + 18, bcx + 54};
-    const float gateTop = bcy - 50;
-    const float gateBottom = bcy + 50;
-    window_.fill(cols[0] - 3.5F, bcy - 3.5F, cols[3] - cols[0] + 7, 7, style::kShadowDeep);
+    const std::array<float, 4> cols = {bcx - 45, bcx - 15, bcx + 15, bcx + 45};
+    const float gateTop = bcy - 26;
+    const float gateBottom = bcy + 26;
+    window_.fill(cols[0] - 3, bcy - 3, cols[3] - cols[0] + 6, 6, style::kShadowDeep);
     for (std::size_t i = 0; i < cols.size(); ++i) {
         const float from = i == 3 ? bcy : gateTop;   // reverse: down only, right of 6
-        window_.fill(cols[i] - 3.5F, from - 3.5F, 7, gateBottom - from + 7, style::kShadowDeep);
+        window_.fill(cols[i] - 3, from - 3, 6, gateBottom - from + 6, style::kShadowDeep);
     }
-    // Gears 1, 3, 5 up; 2, 4, 6 down; R down at the right: each slot with its gear printed; beside it only a rig
-    // label (the slot already says which gear).
+    // Gears 1, 3, 5 up; 2, 4, 6 down; R down at the right.
     const std::array<ShapePoint, 7> slots = {{{cols[0], gateTop}, {cols[0], gateBottom}, {cols[1], gateTop},
                                               {cols[1], gateBottom}, {cols[2], gateTop}, {cols[2], gateBottom},
                                               {cols[3], gateBottom}}};
@@ -1471,22 +1500,23 @@ void ShadowView::drawDrivingForceShifter(const std::uint32_t pressed) {
     for (std::size_t g = 0; g < slots.size(); ++g) {
         const std::size_t target = gear1_ + g;
         const ShapePoint slot = slots[g];
+        const bool up = slot.y < bcy;
         if (bit(pressed, target) && !engaged) engaged = g;
-        const Colour colour = controlColour(target, pressed, style::kShadowControl);
-        window_.fillEllipse(slot.x, slot.y, 10, 10, colour);
-        printedOn(slot.x, slot.y, target, inkOn(target, pressed), colour);
+        window_.fillEllipse(slot.x, slot.y, 5, 5, controlColour(target, pressed, style::kShadowControl));
+        const Colour ink = bit(pressed, target) ? style::kActive : labelColour(target, pressed);
+        textCentred(slot.x, up ? gateTop - 18 : gateBottom + 8, printed(target), ink);   // in the boot
         const std::string rig = sourceLabel(mapper_.buttonDevice[target], mapper_.buttonMap[target], false);
         if (!rig.empty()) {
-            textCentred(slot.x, slot.y < bcy ? slot.y - 24 : slot.y + 14, gateLabel(rig), labelColour(target, pressed));
+            textCentred(slot.x, up ? bcy - kBoot - 14 : bcy + kBoot + 4, gateLabel(rig), labelColour(target, pressed));
         }
     }
     const ShapePoint knob = engaged ? slots[*engaged] : ShapePoint{(cols[1] + cols[2]) / 2, bcy};
-    window_.fillEllipse(knob.x, knob.y, 16, 16, engaged ? style::kActive : style::kShadowEdge);
-    window_.fillEllipse(knob.x, knob.y, 14, 14, style::kShadowKnob);
+    window_.fillEllipse(knob.x, knob.y, 11, 11, engaged ? style::kActive : style::kShadowEdge);
+    window_.fillEllipse(knob.x, knob.y, 9, 9, style::kShadowKnob);
     if (engaged) {
         textCentred(knob.x, knob.y - 4, printed(gear1_ + *engaged), style::kActive);   // the engaged gear on the knob
     } else {
-        window_.fillEllipse(knob.x - 4, knob.y - 5, 5, 5, style::kShadowKnobTop);
+        window_.fillEllipse(knob.x - 3, knob.y - 4, 4, 4, style::kShadowKnobTop);
     }
     textCentred(bcx, y + kDfsH + 8, "Driving Force Shifter", style::kDim);
 }
@@ -1552,21 +1582,22 @@ void ShadowView::drawTh8a(const std::uint32_t pressed) {
 }
 
 void ShadowView::drawTss(const WheelState& state, const std::uint32_t pressed) {
-    // The TSS Handbrake: a base on the pedals' baseline; a lever from the base's middle, a thin shaft and a long thin
-    // grip, leaning back by the handbrake's travel (upright at rest); on the base's right edge, just clear of the
-    // base, a bar as tall as the lever filling up by that travel, its percent over it; what drives it over the lever;
-    // its - and + (the sequential mode) on the base's front either side of the lever.
+    // The TSS Handbrake: a wide, low base on the pedals' baseline; a lever from the base's middle, a thin shaft and a
+    // long thin grip, leaning back by the handbrake's travel (upright at rest) and lit green from the pivot up by that
+    // travel, shaft first, then grip, as the pedals light from the bottom; what drives it over the lever, ending under
+    // the TH8A's top; inside the base its percent under the pivot (the pedals' on their base) and its - and + (the
+    // sequential mode) at its ends, each label under its button; only its name under the base.
     const float x = kTssX;
     const float baseBottom = Y(kPedalsY + kPedalsH);
-    const float baseTop = baseBottom - 44;
+    const float baseTop = baseBottom - 56;
     const bool used = mapper_.handbrake.sourceAxis >= 0;
     const float v = std::clamp(state.handbrake, 0.0F, 1.0F);
     polygon({{x, baseBottom}, {x + kTssW, baseBottom}, {x + kTssW - 10, baseTop}, {x + 10, baseTop}}, style::kShadow);
     // The lever from its pivot: upright at rest, leaning back (left) by up to 20 degrees (clear of the TH8A).
     const float px = x + kTssW / 2;
     const float py = baseTop + 6;
-    constexpr float kShaft = 80.0F;
-    constexpr float kGrip = 80.0F;
+    constexpr float kShaft = 60.0F;
+    constexpr float kGrip = 66.0F;
     const float angle = (-90.0F - 20.0F * v) * kPi / 180.0F;
     const float dx = std::cos(angle);
     const float dy = std::sin(angle);
@@ -1581,33 +1612,38 @@ void ShadowView::drawTss(const WheelState& state, const std::uint32_t pressed) {
         window_.fillEllipse(bx, by, half, half, colour);   // a rounded end
     };
     const Colour shaft = used ? style::kSteel : style::kShadowOff;
-    const Colour grip = used ? (v > 0.0F ? style::kActive : style::kShadowKey) : style::kShadowOff;
+    const Colour grip = used ? style::kShadowKey : style::kShadowOff;
+    constexpr float kGripFrom = kShaft - 6;
     bar(0.0F, kShaft, 2.5F, shaft);
-    bar(kShaft - 6, kShaft + kGrip, 6.0F, grip);
-    window_.fillEllipse(px + dx * (kShaft - 6), py + dy * (kShaft - 6), 6, 6, grip);   // the grip's lower end
-    window_.fillEllipse(px, py, 6, 6, style::kShadowEdge);                               // the pivot
+    bar(kGripFrom, kShaft + kGrip, 6.0F, grip);
+    window_.fillEllipse(px + dx * kGripFrom, py + dy * kGripFrom, 6, 6, grip);   // the grip's lower end
+    // Lit from the pivot up to the travel's share of the whole lever: the shaft, then the grip.
+    const float lit = v * (kShaft + kGrip);
+    if (v > 0.0F) {
+        bar(0.0F, std::min(lit, kShaft), 2.5F, style::kActive);
+        if (lit > kGripFrom) {
+            window_.fillEllipse(px + dx * kGripFrom, py + dy * kGripFrom, 6, 6, style::kActive);
+            bar(kGripFrom, lit, 6.0F, style::kActive);
+        }
+    }
+    window_.fillEllipse(px, py, 6, 6, style::kShadowEdge);   // the pivot
     // What drives it, over the lever's top at rest.
     const float leverTop = py - kShaft - kGrip - 6;
     const Colour active = v > 0.0F ? style::kActive : (used ? style::kText : style::kFaint);
     textCentred(px, leverTop - 16, cut(axisLabel(mapper_.handbrake, "Handbrake"), 14), active);
-    // The bar: on the base's right edge, from the lever's top down to just above the base.
-    const float barX = x + kTssW - 14;
-    const float barTop = leverTop;
-    const float barH = baseTop - 4 - barTop;
-    window_.fill(barX, barTop, 10, barH, style::kShadowDeep);
-    if (v > 0.0F) window_.fill(barX, barTop + barH * (1.0F - v), 10, barH * v, style::kActive);
+    // Its percent on the base, under the pivot between - and + (the pedals' on theirs).
     char percent[8];
     std::snprintf(percent, sizeof(percent), "%.0f%%", static_cast<double>(v * 100.0F));
-    textCentred(barX + 5, barTop - 14, percent, v > 0.0F ? style::kActive : style::kDim);
-    // - and + (its buttons 1 and 2) on the base's front either side of the lever, their labels under the base.
-    for (const auto& [target, mx] : {std::pair{kTmxTssFirst, px - 26}, std::pair{kTmxTssFirst + 1, px + 26}}) {
-        const float my = baseBottom - 20;
+    textCentred(px, baseTop + 14, percent, v > 0.0F ? style::kActive : style::kDim);
+    // - and + (its buttons 1 and 2) at the base's ends, each label under its button, inside the base.
+    for (const auto& [target, mx] : {std::pair{kTmxTssFirst, px - 52}, std::pair{kTmxTssFirst + 1, px + 52}}) {
+        const float my = baseTop + 18;
         const Colour colour = controlColour(target, pressed, style::kShadowControl);
         window_.fillEllipse(mx, my, 8, 8, colour);
         textCentred(mx, my - 4, printed(target), inkOn(target, pressed));
-        textCentred(mx, baseBottom + 4, cut(label(target), 6), labelColour(target, pressed));
+        textCentred(mx, my + 14, cut(label(target), 7), labelColour(target, pressed));
     }
-    textCentred(px, baseBottom + 18, "TSS Handbrake", style::kDim);
+    textCentred(px, baseBottom + 8, "TSS Handbrake", style::kDim);
 }
 
 // --- the list -------------------------------------------------------------------------------------------------------
