@@ -1,6 +1,9 @@
 # Plan: emulators 11, rig pedals
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-01). As built: the user's Moza pedals only plug into the R3, so their persona is the
+R3 with axes 2, 5, 6 (`mozaPedalsThroughBase`, released at -1: the user's `--print` and telemetry); the own-USB
+pedal sets (`usbPedals`, `twoPedals`, `restHighPedals`) are fixtures; `pedal(device, kind, 0..1)` and `pressAll`
+press from where each pedal rests; combined pedals are tested on every target that offers them (the TMX too). Index: `docs/plans/emulators/README.md`.
 Depends on: 01.
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md` ("What to build").
 
