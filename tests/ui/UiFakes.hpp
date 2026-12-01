@@ -9,7 +9,10 @@
 #include "UiWindow.hpp"
 #include "Wheel.hpp"
 
+#include "emulators/PushEmulators.hpp"
+
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <filesystem>
@@ -149,6 +152,31 @@ private:
 
 // --- game controllers ---------------------------------------------------------------------------------------------
 
+// What the app played on a fake wheel's force feedback (FakeDevice::forceFeedback), on the wall clock: the recording
+// sink of the push emulators (RecordingFfbSink) behind a lock, as the app's loop plays from its own thread.
+class FakeFfb {
+public:
+    using Call = emulators::RecordingFfbSink::Call;
+
+    FakeFfb();
+    [[nodiscard]] std::vector<Call> calls() const;
+    // The force from `slot` now (a constant's level as played; 0 once stopped).
+    [[nodiscard]] float levelNow(std::size_t slot = 0) const;
+
+    // What the sink the app opened forwards (FakeWheel::openForceFeedback).
+    void play(std::size_t slot, const FfbEffect& effect);
+    void stop(std::size_t slot);
+    void stopAll();
+
+private:
+    void tick();   // the clock to the wall clock's now (call under the lock)
+
+    mutable std::mutex mutex_;
+    std::chrono::steady_clock::time_point start_;
+    emulators::VirtualClock clock_;
+    emulators::RecordingFfbSink sink_{clock_};
+};
+
 struct FakeDevice {
     WheelInfo info;
     int axes = 8;
@@ -157,6 +185,8 @@ struct FakeDevice {
     bool plugged = true;
     bool openFails = false;
     bool pollFails = false;   // the next polls say it is gone
+    bool forceFeedback = false;   // false: openForceFeedback gives null (no force feedback, as most fakes)
+    std::shared_ptr<FakeFfb> ffb = std::make_shared<FakeFfb>();   // what it played, when forceFeedback
 };
 
 // What the fake system has connected. Thread safe (the app's DeviceWatch lists on its own thread).
@@ -175,6 +205,8 @@ public:
     [[nodiscard]] std::vector<WheelInfo> list() const;
     [[nodiscard]] std::shared_ptr<FakeDevice> find(const std::string& path) const;
     [[nodiscard]] bool poll(const std::shared_ptr<FakeDevice>& device, RawInputState& raw) const;
+    // Its force feedback recording when it has force feedback (FakeDevice::forceFeedback); null: none.
+    [[nodiscard]] std::shared_ptr<FakeFfb> forceFeedback(const std::shared_ptr<FakeDevice>& device) const;
 
     std::atomic<bool> backendFails{false};    // startWheelBackend() gives null
     std::atomic<bool> listerUnavailable{false};   // DeviceWatch::systemLister() gives nullopt
