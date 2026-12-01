@@ -1,6 +1,7 @@
 # Plan: emulators 01, foundation
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-01). The app test is `AppRun.RigTabShowsAnEmulatedRigDevice` (`tests/ui/AppTest.cpp`: the
+fixture lives there); the `FakeDevices` adapter is `tests/ui/RigFakes.hpp` (UI side only). Index: `docs/plans/emulators/README.md`.
 Depends on: nothing. Every other emulator plan depends on this one.
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `.claude/rules/ui.md` (step 5 only).
 
