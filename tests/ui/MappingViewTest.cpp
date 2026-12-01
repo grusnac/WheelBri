@@ -308,6 +308,7 @@ TEST_F(LiveView, ShadowViewHasEveryG25ButtonByTheGamesNumber) {
         view->setButtonOrder(order);
         draw(*view);
         for (std::size_t b = 0; b < kG25Buttons; ++b) {
+            if (b >= 8 && b <= 14) continue;   // the gears: the gate prints 1.., R, as the TH8A's (their numbers: the list)
             const std::string number = std::to_string(gameButtonNumber(*profile_, order, b));
             int drawn = 0;
             for (const auto& t : window_.last.texts) {
@@ -321,7 +322,7 @@ TEST_F(LiveView, ShadowViewHasEveryG25ButtonByTheGamesNumber) {
         EXPECT_TRUE(hasIn(window_, label, style::kText)) << label << "\n" << window_.dump();
     }
     EXPECT_TRUE(hasIn(window_, "Red 2", style::kText));   // driven by rig 37, which has no label
-    for (const char* gear : {"G1", "G2", "G3", "G4", "G5", "G6", "R"}) {
+    for (const char* gear : {"1", "2", "3", "4", "5", "6", "R"}) {
         EXPECT_TRUE(hasIn(window_, gear, style::kFaint)) << gear;   // nothing drives the gears by default
     }
     EXPECT_TRUE(window_.has("Gear 1, Gear 2", true)) << window_.dump();   // named in "Nothing drives"
@@ -499,7 +500,7 @@ TEST_F(LiveView, ShadowViewLightsRgtLeversByThePedalSet) {
 }
 
 // Every unit beside the pedals has only its name under it (its buttons' labels inside it), the name just under the
-// pedals' baseline, and every gate prints its gears as G1.., R.
+// pedals' baseline, and every gate prints its gears as 1.., R (the TH8A's).
 TEST_F(LiveView, ShadowViewNamesEachUnitUnderTheBaseline) {
     const auto nameY = [&](const char* name) {
         std::optional<float> y;
@@ -527,7 +528,7 @@ TEST_F(LiveView, ShadowViewNamesEachUnitUnderTheBaseline) {
             EXPECT_NEAR(*y, *first, 0.5F) << c.target << " " << name;
         }
         if (std::string(c.target) != "tm_rgt") {
-            EXPECT_TRUE(window_.has("G1") && window_.has("R")) << c.target << "\n" << window_.dump();
+            EXPECT_TRUE(window_.has("1") && window_.has("R")) << c.target << "\n" << window_.dump();
         }
     }
 }
@@ -582,7 +583,7 @@ TEST_F(LiveView, ShadowViewLightsWhatTheGameSees) {
 
     EXPECT_TRUE(hasIn(window_, "6", style::kDark)) << window_.dump();    // L Paddle (driver 6) lit
     EXPECT_TRUE(hasIn(window_, "18", style::kDark));                     // Blk bottom (driver 18) lit
-    EXPECT_TRUE(hasIn(window_, "12", style::kActive));                   // Gear 4's number on the knob
+    EXPECT_TRUE(hasIn(window_, "4", style::kActive));                    // Gear 4's print on the knob, as the TH8A's
     EXPECT_TRUE(hasIn(window_, "L paddle", style::kActive));
     EXPECT_TRUE(hasIn(window_, "A", style::kActive));
     EXPECT_TRUE(hasIn(window_, "Right", style::kActive));                // the D-pad's right arm
@@ -623,6 +624,7 @@ TEST_F(LiveView, ShadowViewHasEveryG27ButtonByTheGamesNumber) {
         draw(*view);
         ASSERT_TRUE(view->showingShadow());
         for (std::size_t b = 0; b < 23; ++b) {
+            if (b >= 8 && b <= 14) continue;   // the gears: the gate prints 1.., R, as the TH8A's (their numbers: the list)
             const std::string number = std::to_string(gameButtonNumber(*profile_, order, b));
             bool drawn = false;
             for (const auto& t : window_.last.texts) drawn = drawn || (t.value == number && t.y > 60);
@@ -675,9 +677,9 @@ TEST_F(LiveView, ShadowViewShowsTheG920sOwnPrint) {
     for (const char* number : {"7", "8", "9", "10", "11"}) {   // Menu, View, RSB, LSB: no numbers on them; no 11
         EXPECT_EQ(onPicture(number), 0) << number << "\n" << window_.dump();
     }
-    for (const char* gear : {"G1", "G2", "G3", "G4", "G5", "G6", "R"}) {
+    for (const char* gear : {"1", "2", "3", "4", "5", "6", "R"}) {
         int faint = 0;
-        for (const auto& t : window_.last.texts) faint += (t.value == gear && t.x >= 426 && sameColour(t.colour, style::kFaint)) ? 1 : 0;
+        for (const auto& t : window_.last.texts) faint += (t.value == gear && t.x >= 420 && t.y >= 370 && sameColour(t.colour, style::kFaint)) ? 1 : 0;
         EXPECT_EQ(faint, 1) << gear << "\n" << window_.dump();   // printed by its slot, not repeated beside it
     }
     for (const char* label : {"Cam", "R", "Radio", "Start", "L paddle", "R paddle"}) {
@@ -694,7 +696,7 @@ TEST_F(LiveView, ShadowViewShowsTheG920sOwnPrint) {
     draw(*view, {}, {}, report);
     EXPECT_TRUE(hasIn(window_, "A", style::kDark)) << window_.dump();
     EXPECT_TRUE(hasIn(window_, "LSB", style::kDark));
-    EXPECT_TRUE(hasIn(window_, "G3", style::kActive));
+    EXPECT_TRUE(hasIn(window_, "3", style::kActive));
     EXPECT_TRUE(hasIn(window_, "D-pad", style::kActive));
     EXPECT_TRUE(hasIn(window_, "Cam", style::kActive));
     EXPECT_TRUE(hasPressedRow(window_, "Cam", "10 LSB")) << window_.dump();

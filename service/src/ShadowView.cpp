@@ -105,10 +105,10 @@ constexpr float kPedalsH = 230.0F;   // their base's bottom: the baseline every 
 // Every unit beside the pedals stands on their baseline, 16 px after them (the pedals end at x 410), and has only its
 // name under it; its buttons' labels sit inside it.
 constexpr float kUnitX = 426.0F;
-// The G920's Driving Force Shifter: a box with the gate in its boot, no buttons.
+// The G920's Driving Force Shifter: a box with the gate in its boot, no buttons: the TH8A's size and gate.
 constexpr float kDfsX = kUnitX;
-constexpr float kDfsW = 260.0F;
-constexpr float kDfsH = 250.0F;
+constexpr float kDfsW = 256.0F;
+constexpr float kDfsH = 200.0F;
 constexpr float kDfsY = kPedalsY + kPedalsH - kDfsH;
 // Shifter (its button panel left, the gate right).
 constexpr float kShifterX = kUnitX;
@@ -140,9 +140,9 @@ std::string gateLabel(const std::string& name) {
     return cut(name, 4);
 }
 
-// A gear's print on every gate: G1..G7, R.
+// A gear's print by its slot on every gate (the TH8A's): 1..7, R. The rig's label outside the boot is short: G1.., R.
 std::string gearPrint(const std::size_t gear, const bool reverse) {
-    return reverse ? std::string("R") : "G" + std::to_string(gear + 1);
+    return reverse ? std::string("R") : std::to_string(gear + 1);
 }
 
 // --- the G920's face, in the wheel's units (R = 1, x right, y down from its centre) --------------------------------
@@ -330,7 +330,7 @@ std::string ShadowView::label(const std::size_t target) const {
         std::string rig = sourceLabel(mapper_.buttonDevice[target], mapper_.buttonMap[target], false);
         if (!rig.empty()) return rig;
     }
-    // None: the target's own name; a gear is just its print (G1.., R) on the gate.
+    // None: the target's own name; a gear is just its print (1.., R) on the gate.
     if (target >= gear1_ && target <= gear1_ + 6) return gearPrint(target - gear1_, target == gear1_ + 6);
     return std::string(profile_.buttonName(target));
 }
@@ -347,7 +347,7 @@ std::string ShadowView::printed(const std::size_t target) const {
         if (target == kTmxY || target == kTmxX || target == kTmxA || target == kTmxB) {
             return std::string(profile_.buttonName(target));
         }
-        // The TH8A's gate (G1..G7, R) and the accessories' - and +.
+        // The TH8A's gate (1..7, R) and the accessories' - and +.
         if (target >= kTmxTh8aFirst && target < kTmxTh8aFirst + kGearCount) {
             return gearPrint(target - kTmxTh8aFirst, target == kTmxTh8aFirst + kReverseGear);
         }
@@ -1192,27 +1192,27 @@ void ShadowView::drawShifter(const std::uint32_t pressed, const std::int8_t hat)
         textCentred(bx, ry + 18, cut(label(target), 7), labelColour(target, pressed));
     }
 
-    // The gate: in the round boot (six bolts) on the right, the knob in the gear the game sees engaged.
-    const float bcx = x + 402;   // clear of the button panel (its right edge at x + 290)
+    // The gate: in the round boot (six bolts) on the right, the TH8A's boot and gate: small dots, each gear's print
+    // (1.., R) by its slot inside the boot, the rig's label for a mapped gear just outside the boot (above the top row,
+    // below the bottom one); the knob in the gear the game sees engaged. The game's numbers are in the list.
+    const float bcx = x + 395;   // between the button panel (its right edge at x + 290) and the box's
     const float bcy = y + 131;
-    constexpr float kBoot = 92;   // room for the gear names above and below the slots
+    constexpr float kBoot = 62;
     window_.fillEllipse(bcx, bcy, kBoot + 1, kBoot + 1, style::kShadowEdge);
     window_.fillEllipse(bcx, bcy, kBoot, kBoot, style::kShadowPanel);
     for (int i = 0; i < 6; ++i) {
         const float a = static_cast<float>(i) * kPi / 3;
-        window_.fillEllipse(bcx + std::cos(a) * (kBoot - 8), bcy + std::sin(a) * (kBoot - 8), 3, 3, style::kShadowDeep);
+        window_.fillEllipse(bcx + std::cos(a) * (kBoot - 6), bcy + std::sin(a) * (kBoot - 6), 2, 2, style::kShadowDeep);
     }
-    const std::array<float, 4> cols = {bcx - 48, bcx - 16, bcx + 16, bcx + 48};
-    const float gateTop = bcy - 44;
-    const float gateBottom = bcy + 44;
-    window_.fill(cols[0] - 3.5F, bcy - 3.5F, cols[3] - cols[0] + 7, 7, style::kShadowDeep);
+    const std::array<float, 4> cols = {bcx - 36, bcx - 12, bcx + 12, bcx + 36};
+    const float gateTop = bcy - 21;
+    const float gateBottom = bcy + 21;
+    window_.fill(cols[0] - 3, bcy - 3, cols[3] - cols[0] + 6, 6, style::kShadowDeep);
     for (std::size_t i = 0; i < cols.size(); ++i) {
         const float from = i == 3 ? bcy : gateTop;   // reverse: down only, right of 6
-        window_.fill(cols[i] - 3.5F, from - 3.5F, 7, gateBottom - from + 7, style::kShadowDeep);
+        window_.fill(cols[i] - 3, from - 3, 6, gateBottom - from + 6, style::kShadowDeep);
     }
-    // Gears 1, 3, 5 up; 2, 4, 6 down; R down at the right. Each slot's dot carries the game's number; as the TH8A's
-    // gate, the gear's print (G1.., R) by its slot inside the boot and the rig's label for a mapped gear just outside
-    // the boot (above the top row, below the bottom one).
+    // Gears 1, 3, 5 up; 2, 4, 6 down; R down at the right.
     const std::array<ShapePoint, 7> slots = {{{cols[0], gateTop}, {cols[0], gateBottom}, {cols[1], gateTop},
                                               {cols[1], gateBottom}, {cols[2], gateTop}, {cols[2], gateBottom},
                                               {cols[3], gateBottom}}};
@@ -1222,23 +1222,21 @@ void ShadowView::drawShifter(const std::uint32_t pressed, const std::int8_t hat)
         const ShapePoint slot = slots[g];
         const bool up = slot.y < bcy;
         if (bit(pressed, target) && !engaged) engaged = g;
-        window_.fillEllipse(slot.x, slot.y, 10, 10, controlColour(target, pressed, style::kShadowControl));
-        numberOn(slot.x, slot.y, target, bit(pressed, target));
+        window_.fillEllipse(slot.x, slot.y, 5, 5, controlColour(target, pressed, style::kShadowControl));
         const Colour ink = bit(pressed, target) ? style::kActive : labelColour(target, pressed);
-        textCentred(slot.x, up ? slot.y - 24 : slot.y + 14, gearPrint(g, g + 1 == slots.size()), ink);
+        textCentred(slot.x, up ? gateTop - 18 : gateBottom + 8, gearPrint(g, g + 1 == slots.size()), ink);
         const std::string rig = sourceLabel(mapper_.buttonDevice[target], mapper_.buttonMap[target], false);
         if (!rig.empty()) {
             textCentred(slot.x, up ? bcy - kBoot - 14 : bcy + kBoot + 4, gateLabel(rig), labelColour(target, pressed));
         }
     }
     const ShapePoint knob = engaged ? slots[*engaged] : ShapePoint{(cols[1] + cols[2]) / 2, bcy};
-    window_.fillEllipse(knob.x, knob.y, 16, 16, engaged ? style::kActive : style::kShadowEdge);
-    window_.fillEllipse(knob.x, knob.y, 14, 14, style::kShadowKnob);
+    window_.fillEllipse(knob.x, knob.y, 11, 11, engaged ? style::kActive : style::kShadowEdge);
+    window_.fillEllipse(knob.x, knob.y, 9, 9, style::kShadowKnob);
     if (engaged) {
-        const std::string n = number(kGear1 + *engaged);   // the engaged gear's number on the knob
-        textCentred(knob.x, knob.y - 4, n, style::kActive);
+        textCentred(knob.x, knob.y - 4, gearPrint(*engaged, *engaged + 1 == slots.size()), style::kActive);
     } else {
-        window_.fillEllipse(knob.x - 4, knob.y - 5, 5, 5, style::kShadowKnobTop);
+        window_.fillEllipse(knob.x - 3, knob.y - 4, 4, 4, style::kShadowKnobTop);
     }
     // The G25's H / sequential knob: not an input the game sees (dim). The G27 has none.
     if (picture_ == Picture::G25) {
@@ -1472,8 +1470,8 @@ void ShadowView::drawG923Extras(const std::function<ShapePoint(float, float)>& a
 }
 
 void ShadowView::drawDrivingForceShifter(const std::uint32_t pressed) {
-    // The Driving Force Shifter: a box on the pedals' baseline, the stick in a round boot, no buttons. As the TH8A's
-    // gate: small dots, each gear's print (G1.., R) by its slot inside the boot, the rig's label for a mapped gear just
+    // The Driving Force Shifter: a box on the pedals' baseline, the stick in a round boot, no buttons: the TH8A's size
+    // and gate: small dots, each gear's print (1.., R) by its slot inside the boot, the rig's label for a mapped gear just
     // outside the boot (above the top row, below the bottom one); only its name under it.
     const float x = kDfsX;
     const float y = Y(kDfsY);
@@ -1481,12 +1479,12 @@ void ShadowView::drawDrivingForceShifter(const std::uint32_t pressed) {
     roundedRect(x, y, kDfsW, kDfsH, 22, style::kShadow);
     const float bcx = x + kDfsW / 2;
     const float bcy = y + kDfsH / 2;
-    constexpr float kBoot = 72;
+    constexpr float kBoot = 62;   // the TH8A's boot and gate
     window_.fillEllipse(bcx, bcy, kBoot + 1, kBoot + 1, style::kShadowEdge);
     window_.fillEllipse(bcx, bcy, kBoot, kBoot, style::kShadowPanel);
-    const std::array<float, 4> cols = {bcx - 45, bcx - 15, bcx + 15, bcx + 45};
-    const float gateTop = bcy - 26;
-    const float gateBottom = bcy + 26;
+    const std::array<float, 4> cols = {bcx - 36, bcx - 12, bcx + 12, bcx + 36};
+    const float gateTop = bcy - 21;
+    const float gateBottom = bcy + 21;
     window_.fill(cols[0] - 3, bcy - 3, cols[3] - cols[0] + 6, 6, style::kShadowDeep);
     for (std::size_t i = 0; i < cols.size(); ++i) {
         const float from = i == 3 ? bcy : gateTop;   // reverse: down only, right of 6
