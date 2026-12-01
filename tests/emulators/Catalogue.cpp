@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Catalogue.hpp"
 
+#include "rig/Pedals.hpp"
 #include "rig/WheelBase.hpp"
 
 #include "wheelbri/AutoMap.hpp"
@@ -34,10 +35,17 @@ RigDeviceSpec genericWheel() {
 }
 
 std::vector<RigDeviceSpec> personas() {
-    return {genericWheel(), r3Alone(), r3ThroughBase(), dpadAsButtons(), bareBase(), fullRim128()};
+    return {genericWheel(), r3Alone(),   r3ThroughBase(), dpadAsButtons(),  bareBase(),
+            fullRim128(),   usbPedals(), twoPedals(),     restHighPedals(), mozaPedalsThroughBase()};
 }
 
-std::vector<RigSetup> setups() { return {}; }
+std::vector<RigSetup> setups() {
+    return {
+        {"R3 + USB pedals", {r3Alone(), usbPedals()}},
+        {"R3 + two pedals", {r3Alone(), twoPedals()}},
+        {"R3 + rest high pedals", {r3Alone(), restHighPedals()}},
+    };
+}
 
 MapperConfig autoMapped(const RigSetup& setup, const std::string_view profileName) {
     EmulatorConfig config;
