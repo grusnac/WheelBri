@@ -177,11 +177,17 @@ if(WE_LINUX AND TARGET wheelbri-uhid)
 endif()
 
 # --- coverage: loop ---
-# The service's own loop (ServiceLoop.cpp, what runLoop runs) on emulated devices, sockets and waits on a virtual
-# clock (tests/emulators), with the real Pipeline and FfbController: PushLoopTest.
+# The emulators (tests/emulators): the service's own loop (ServiceLoop.cpp, what runLoop runs) on emulated devices,
+# sockets and waits on a virtual clock, with the real Pipeline and FfbController; rig devices and the target probe.
+# One static library, linked by both test programs. ServiceLoop.cpp needs AppLogLevel.cpp, which each program has.
 if(TARGET wheelbri_privileged)
-    target_sources(wheelbri_tests PRIVATE PushLoopTest.cpp emulators/PushEmulators.cpp
+    add_library(wheelbri_emulators STATIC emulators/PushEmulators.cpp emulators/RigDevice.cpp
+        emulators/HidFields.cpp emulators/TargetProbe.cpp emulators/Catalogue.cpp
         ${PROJECT_SOURCE_DIR}/service/src/ServiceLoop.cpp)
+    target_include_directories(wheelbri_emulators PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/service/src)
+    target_link_libraries(wheelbri_emulators PUBLIC wheelbri_privileged GTest::gtest)
+    target_sources(wheelbri_tests PRIVATE PushLoopTest.cpp EmulatorFoundationTest.cpp)
+    target_link_libraries(wheelbri_tests PRIVATE wheelbri_emulators)
 endif()
 
 # --- coverage: edit ---
@@ -258,7 +264,7 @@ if(TARGET wheelbri_privileged)
     target_compile_definitions(wheelbri_ui_tests PRIVATE WHEELBRI_VERSION="${PROJECT_VERSION}"
         WHEELBRI_CONFIG_DIR="${PROJECT_SOURCE_DIR}/config")
     add_dependencies(wheelbri_ui_tests wheelbri_build_info)
-    target_link_libraries(wheelbri_ui_tests PRIVATE wheelbri_privileged GTest::gtest_main)
+    target_link_libraries(wheelbri_ui_tests PRIVATE wheelbri_emulators wheelbri_privileged GTest::gtest_main)
     gtest_discover_tests(wheelbri_ui_tests)
 
     # The Linux window itself (UiWindowX11.cpp) on whatever X server DISPLAY names (Xvfb in CI); skipped without one.
