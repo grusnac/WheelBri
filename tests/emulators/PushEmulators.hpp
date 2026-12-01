@@ -9,6 +9,7 @@
 // force feedback and when, the window's copy, and how the loop ended.
 
 #include "ServiceLoop.hpp"
+#include "TargetOptions.hpp"
 
 #include "wheelbri/Devices.hpp"
 #include "wheelbri/EventLoopControl.hpp"
@@ -65,6 +66,8 @@ public:
     // Schedules a change (in time order): an axis to `value`, or button `button` pressed or released.
     void moveAxis(std::uint64_t atNs, int axis, float value);
     void setButton(std::uint64_t atNs, int button, bool pressed);
+    // The whole state at once (a rig device's: EmulatedRigDevice::toPushDevice).
+    void setState(std::uint64_t atNs, const RawInputState& state);
     // A change every `everyNs` from `fromNs` to `toNs` (the axis sweeps back and forth): a wheel being turned.
     void sweep(std::uint64_t fromNs, std::uint64_t toNs, std::uint64_t everyNs, int axis = 0);
 
@@ -177,9 +180,11 @@ public:
         EventLoopControl::Settings settings;
         MapperConfig mapper;                   // the mapping (default: nothing mapped but the wheel's own axes)
         std::uint64_t closeWindowAtNs = kNever;   // the window side ends the loop then (LoopShared::stop)
-        // The RGT as the target (default: the G920), with its centring spring at this strength (main.cpp's
-        // runLoop: FfbController::setCentringSpring at Start, the Force button switching it).
-        bool rgt = false;
+        // The target (target_profile: makeProfile's names) and its options, set on the pipeline as runLoop does at
+        // Start; on a target whose own software had a centring spring (identity().centringSpring), the spring at this
+        // strength (runLoop: FfbController::setCentringSpring at Start, the RGT's Force button switching it).
+        std::string targetProfile = "g920";
+        TargetOptions target;
         float centringSpringPercent = 0.0F;
         // The window side's live changes (main.cpp's WindowSide::followConfig), each at its time: what it sets on the
         // pipeline and LoopShared from its own thread, here played when the loop's wait or sleep reaches that time.

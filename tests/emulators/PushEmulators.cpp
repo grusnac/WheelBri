@@ -12,6 +12,12 @@ namespace wheelbri::emulators {
 
 // --- EmulatedPushDevice ---
 
+void EmulatedPushDevice::setState(const std::uint64_t atNs, const RawInputState& state) {
+    if (!times_.empty() && atNs < times_.back()) throw std::invalid_argument("changes must be scheduled in time order");
+    times_.push_back(atNs);
+    states_.push_back(state);
+}
+
 void EmulatedPushDevice::moveAxis(const std::uint64_t atNs, const int axis, const float value) {
     if (!times_.empty() && atNs < times_.back()) throw std::invalid_argument("changes must be scheduled in time order");
     RawInputState next = states_.empty() ? RawInputState{} : states_.back();
@@ -297,33 +303,38 @@ void PushLoopRig::addGameFfb(EmulatedSocket& socket) {
 int PushLoopRig::run(const std::uint64_t endNs) {
     if (loop_ != nullptr) throw std::logic_error("run() once per rig");
     const Mapper mapper(options_.mapper);
-    const DeviceProfile profile(options_.rgt ? rgtSpec() : g920Spec());
+    const std::unique_ptr<IDeviceProfile> target = makeProfile(options_.targetProfile);
+    if (target == nullptr) throw std::invalid_argument("unknown target profile: " + options_.targetProfile);
+    const IDeviceProfile& profile = *target;
+    const std::string shortName = profile.identity().shortName;
+    const bool spring = profile.identity().centringSpring;
     CountingPublisher publisher(*this);
     Pipeline pipeline(wheel_, mapper, profile, publisher);
     pipeline.setAccessories(accessories_);
-    if (options_.rgt) pipeline.setRgtMode(RgtMode{});   // as runLoop for the RGT: its mode from Start
+    // As runLoop at Start: the button order, combined pedals, the RGT's mode, the TMX's pedals.
+    pipeline.setButtonOrder(options_.target.buttonOrder);
+    pipeline.setCombinedPedals(options_.target.combinedPedals);
+    if (shortName == "RGT") pipeline.setRgtMode(options_.target.rgt);
+    if (shortName == "TMX") pipeline.setPedalsSwapped(options_.target.tmxPedalsSwapped);
     pipeline_ = &pipeline;
     System system(*this, endNs);
     std::unique_ptr<GameFfb> ffb = socket_ != nullptr ? std::make_unique<GameFfb>(*socket_, sink_) : nullptr;
-    if (ffb != nullptr && options_.rgt) ffb->setCentringSpring(options_.centringSpringPercent);
+    if (ffb != nullptr && spring) ffb->setCentringSpring(options_.centringSpringPercent);
     std::vector<std::string> names;
     for (std::size_t i = 0; i < accessoryCount_; ++i) names.push_back(accessories_[i]->name());
-    loop_ = std::make_unique<service::ServiceLoop>(service::ServiceLoop::Parts{.pipeline = pipeline,
-                                                                              .system = system,
-                                                                              .shared = shared_,
-                                                                              .targetName = options_.rgt ? "RGT"
-                                                                                                         : "G920",
-                                                                              .accessoryNames = names,
-                                                                              .ffb = ffb.get(),
-                                                                              .forceButton = profile.forceButton(),
-                                                                              .centringSpringPercent =
-                                                                                  options_.rgt
-                                                                                      ? options_.centringSpringPercent
-                                                                                      : 0.0F,
-                                                                              .telemetry = nullptr,
-                                                                              .print = false,
-                                                                              .window = options_.windowOpen,
-                                                                              .settings = options_.settings});
+    loop_ = std::make_unique<service::ServiceLoop>(service::ServiceLoop::Parts{
+        .pipeline = pipeline,
+        .system = system,
+        .shared = shared_,
+        .targetName = shortName,
+        .accessoryNames = names,
+        .ffb = ffb.get(),
+        .forceButton = profile.forceButton(),
+        .centringSpringPercent = spring ? options_.centringSpringPercent : 0.0F,
+        .telemetry = nullptr,
+        .print = false,
+        .window = options_.windowOpen,
+        .settings = options_.settings});
     // As runLoop: the wheel, the accessories, then the game's socket, each in the wait if it can be.
     loop_->addDevice(waitSet_.addDevice(wheel_) >= 0, wheel_.name());
     for (std::size_t i = 0; i < accessoryCount_; ++i) {

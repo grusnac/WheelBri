@@ -534,7 +534,7 @@ TEST(PushLoop, TheRgtsForceButtonSwitchesTheCentringSpringOffAndOn) {
     wheel.setButton(650 * kMs, 12, false);
     EmulatedSocket game;   // force feedback, but the game sends nothing
     PushLoopRig::Options options;
-    options.rgt = true;
+    options.targetProfile = "tm_rgt";
     options.centringSpringPercent = 40.0F;
     PushLoopRig rig(clock, wheel, options);
     rig.addGameFfb(game);
@@ -566,7 +566,7 @@ TEST(PushLoop, TheRgtsModeSwitchedMidSessionIsInTheNextPublishedReport) {
     EmulatedPushDevice wheel("R3", clock);
     wheel.sweep(0, 1 * kS, 1 * kMs);
     PushLoopRig::Options options;
-    options.rgt = true;   // Start: 5 axes with the clutch
+    options.targetProfile = "tm_rgt";   // Start: 5 axes with the clutch
     constexpr std::uint64_t kSwitchNs = 500 * kMs;
     options.liveChanges.push_back({kSwitchNs, [](Pipeline& pipeline, service::LoopShared& /*shared*/) {
                                        pipeline.setRgtMode(RgtMode{RgtAxes::Two, RgtPedalSet::Levers});
@@ -614,7 +614,7 @@ TEST(PushLoop, ACentringSpringChangedWhileRunningReachesTheWheelAndTheForceButto
     wheel.sweep(851 * kMs, 1 * kS, 1 * kMs);
     EmulatedSocket game;   // force feedback, but the game sends nothing
     PushLoopRig::Options options;
-    options.rgt = true;
+    options.targetProfile = "tm_rgt";
     options.centringSpringPercent = 0.0F;   // off at Start
     const auto ask = [](const float percent) {
         return [percent](Pipeline& /*pipeline*/, service::LoopShared& shared) {
@@ -660,7 +660,7 @@ TEST(PushLoop, TheCentringSpringFollowsTheWheelWithNoInputComing) {
     wheel.moveAxis(500 * kMs, 0, -0.5F);
     EmulatedSocket game;   // force feedback, but the game sends nothing
     PushLoopRig::Options options;
-    options.rgt = true;
+    options.targetProfile = "tm_rgt";
     options.centringSpringPercent = 50.0F;
     PushLoopRig rig(clock, wheel, options);
     rig.addGameFfb(game);
