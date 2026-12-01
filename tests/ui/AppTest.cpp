@@ -4,6 +4,7 @@
 // status next to Start, the session bar, the popups (Before Start, first hide, a game run the wrong way, the shims at
 // Stop), Mode Shim's game folders, and closing while a session runs.
 
+#include "RigFakes.hpp"
 #include "UiFakes.hpp"
 
 #include "App.hpp"
@@ -12,6 +13,7 @@
 #include "PrivilegedSteps.hpp"
 #include "ServiceLogging.hpp"
 #include "UiStyle.hpp"
+#include "emulators/Catalogue.hpp"
 
 #include "wheelbri/ConfigLibrary.hpp"
 #include "wheelbri/DeviceProfile.hpp"
@@ -273,6 +275,37 @@ protected:
     FakeSession session_;
     ScriptedWindow window_;
 };
+
+// A rig device emulator (tests/emulators: the generic wheel persona) as the rig and plugged in: the Rig tab shows
+// it connected, its controls by their names, and what a control is set to by kind reaches it live (the throttle at
+// rest, then pressed). (A real session with it: docs/plans/emulators/40-integration.md.)
+TEST_F(AppRun, RigTabShowsAnEmulatedRigDevice) {
+    const emulators::RigSetup setup{"Generic", {emulators::genericWheel()}};
+    ASSERT_TRUE(setup.writeRigFile(rigsFolder()));
+    std::filesystem::create_directories(settings_.stateFile.parent_path());
+    std::ofstream(settings_.stateFile) << "[app]\nrig = Generic\nway = shim\ntarget = g920\n";
+    emulators::EmulatedRigDevice wheel(emulators::genericWheel());
+    const std::shared_ptr<FakeDevice> fake = plugInto(FakeDevices::shared(), wheel);
+    press("r");
+    waitFor("1 connected", true);
+    check([](ScriptedWindow& w) {
+        const auto* const name = w.find("Generic wheel");
+        ASSERT_NE(name, nullptr) << w.dump();
+        EXPECT_TRUE(w.has("Connected")) << w.dump();
+        const auto* const gas = w.find("Gas");
+        ASSERT_NE(gas, nullptr) << w.dump();
+        const auto* const value = w.find("-1.000");   // the throttle (and brake, clutch) at rest
+        ASSERT_NE(value, nullptr) << w.dump();
+        EXPECT_TRUE(w.has("Clutch")) << w.dump();
+    });
+    once([&wheel, fake](ScriptedWindow&) {
+        wheel.move("Throttle", 1.0F);
+        pushState(FakeDevices::shared(), fake, wheel);
+        return uitest::nothing();
+    });
+    waitFor("+1.000", false);
+    EXPECT_EQ(run(), 0);
+}
 
 // The window cannot be opened: runApp says so and returns 1.
 TEST_F(AppRun, NoWindow) {
