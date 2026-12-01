@@ -1,6 +1,11 @@
 # Plan: emulators 13, rig sequential shifter
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-01). As built: `sequentialOverUsb` (1234:0031, Shift up 0, Shift down 1) and
+`sequentialThroughBase` (1234:0013: Steering, the same two buttons), neither a real device (the user has none);
+setup "R3 + sequential over USB"; `up`, `down` in `rig/SequentialShifter.hpp` take the push device and a time (a
+tap: `kTapNs`). Up is the R Paddle, Gear 1, "+" (the G25's up is not documented; the G27 has no sequential mode:
+there a mapping only). A press shorter than a pass shows after a quiet spell, but one inside `minGapNs` (500 us)
+of the last pass is lost: `DISABLED_ShortPressInsideMinGapShows`. Index: `docs/plans/emulators/README.md`.
 Depends on: 01.
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md`.
 
