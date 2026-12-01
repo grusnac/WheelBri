@@ -176,8 +176,10 @@ refused); `CreateVirtualWheel` takes the wheel's accessory names after the wheel
 helper's refusal falls back to the wheel alone; `VirtualWheelDevice` makes one software device each (its own
 container), the session sends the state to their ports; an accessory mapped or unmapped while running is said as
 waiting for the next Start. Linux tests as above (1973 pass); the Windows build (app, service, helper, tests)
-compiles with MinGW GCC 13 in the cloud workspace, no warnings. Still to do on the PC: build and install the
-driver, `app.sh --test`, then B4.
+compiles with MinGW GCC 13 in the cloud workspace, no warnings.
+
+B1, B2 (2026-11-30, Windows 11, Mode Virtual, the user in joy.cpl): "T500 RS Gear Shift" and "TSS Handbrake" listed
+next to the TMX while running, and both work there (pass). B4: joy.cpl part pass; DiRT Rally 2.0 still to do.
 
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
