@@ -60,8 +60,8 @@ constexpr std::size_t kRgtStickMinus = 9;
 constexpr std::size_t kRgtBaseLeft = 10;
 constexpr std::size_t kRgtBaseRight = 11;
 // The RGT's wheel: about 15% bigger than the Logitech wheels', a little lower so its steering line clears the heading.
-constexpr float kRgtWheelY = 238.0F;
-constexpr float kRgtWheelR = 140.0F;
+constexpr float kRgtWheelY = 250.0F;   // every wheel the TMX's size and place (kTmxWheelR, kTmxWheelY)
+constexpr float kRgtWheelR = 152.0F;
 
 // The TMX's (tmxSpec): the paddles 0 and 1, X 2, the lower left pod's outer and inner 3 and 5, A 4, View and Menu 6
 // and 7, B 8, Y 9, the lower right pod's inner and outer 10 and 11, the base's Xbox button 12 (Thrustmaster's TMX PRO
@@ -96,8 +96,8 @@ constexpr float kDesignTop = 54.0F;
 
 // Wheel.
 constexpr float kWheelX = 260.0F;
-constexpr float kWheelY = 222.0F;
-constexpr float kWheelR = 122.0F;
+constexpr float kWheelY = 250.0F;   // the TMX's size and place, as every wheel's
+constexpr float kWheelR = 152.0F;
 // Pedals.
 constexpr float kPedalsX = 30.0F;
 constexpr float kPedalsY = 412.0F;
@@ -141,6 +141,9 @@ std::string gateLabel(const std::string& name) {
 }
 
 // A gear's print by its slot on every gate (the TH8A's): 1..7, R. The rig's label outside the boot is short: G1.., R.
+// Every gate places them alike: a print 21 above its top-row slot or 14 under its bottom-row one, clear of the knob
+// (r 11) by 2 either way; a label 13 above the boot or 6 under it, 4 from its edge either way (the letters fill the
+// 8-pixel line from just above it, so a text under something starts lower than one over it ends).
 std::string gearPrint(const std::size_t gear, const bool reverse) {
     return reverse ? std::string("R") : std::to_string(gear + 1);
 }
@@ -1224,10 +1227,10 @@ void ShadowView::drawShifter(const std::uint32_t pressed, const std::int8_t hat)
         if (bit(pressed, target) && !engaged) engaged = g;
         window_.fillEllipse(slot.x, slot.y, 5, 5, controlColour(target, pressed, style::kShadowControl));
         const Colour ink = bit(pressed, target) ? style::kActive : labelColour(target, pressed);
-        textCentred(slot.x, up ? gateTop - 18 : gateBottom + 8, gearPrint(g, g + 1 == slots.size()), ink);
+        textCentred(slot.x, up ? gateTop - 21 : gateBottom + 14, gearPrint(g, g + 1 == slots.size()), ink);
         const std::string rig = sourceLabel(mapper_.buttonDevice[target], mapper_.buttonMap[target], false);
         if (!rig.empty()) {
-            textCentred(slot.x, up ? bcy - kBoot - 14 : bcy + kBoot + 4, gateLabel(rig), labelColour(target, pressed));
+            textCentred(slot.x, up ? bcy - kBoot - 13 : bcy + kBoot + 6, gateLabel(rig), labelColour(target, pressed));
         }
     }
     const ShapePoint knob = engaged ? slots[*engaged] : ShapePoint{(cols[1] + cols[2]) / 2, bcy};
@@ -1502,10 +1505,10 @@ void ShadowView::drawDrivingForceShifter(const std::uint32_t pressed) {
         if (bit(pressed, target) && !engaged) engaged = g;
         window_.fillEllipse(slot.x, slot.y, 5, 5, controlColour(target, pressed, style::kShadowControl));
         const Colour ink = bit(pressed, target) ? style::kActive : labelColour(target, pressed);
-        textCentred(slot.x, up ? gateTop - 18 : gateBottom + 8, printed(target), ink);   // in the boot
+        textCentred(slot.x, up ? gateTop - 21 : gateBottom + 14, printed(target), ink);   // in the boot
         const std::string rig = sourceLabel(mapper_.buttonDevice[target], mapper_.buttonMap[target], false);
         if (!rig.empty()) {
-            textCentred(slot.x, up ? bcy - kBoot - 14 : bcy + kBoot + 4, gateLabel(rig), labelColour(target, pressed));
+            textCentred(slot.x, up ? bcy - kBoot - 13 : bcy + kBoot + 6, gateLabel(rig), labelColour(target, pressed));
         }
     }
     const ShapePoint knob = engaged ? slots[*engaged] : ShapePoint{(cols[1] + cols[2]) / 2, bcy};
@@ -1553,10 +1556,10 @@ void ShadowView::drawTh8a(const std::uint32_t pressed) {
         if (bit(pressed, target) && !engaged) engaged = g;
         window_.fillEllipse(slot.x, slot.y, 5, 5, controlColour(target, pressed, style::kShadowControl));
         const Colour ink = bit(pressed, target) ? style::kActive : labelColour(target, pressed);
-        textCentred(slot.x, up ? gateTop - 18 : gateBottom + 8, printed(target), ink);   // in the boot
+        textCentred(slot.x, up ? gateTop - 21 : gateBottom + 14, printed(target), ink);   // in the boot
         const std::string rig = sourceLabel(mapper_.buttonDevice[target], mapper_.buttonMap[target], false);
         if (!rig.empty()) {
-            textCentred(slot.x, up ? bcy - kBoot - 14 : bcy + kBoot + 4, gateLabel(rig), labelColour(target, pressed));
+            textCentred(slot.x, up ? bcy - kBoot - 13 : bcy + kBoot + 6, gateLabel(rig), labelColour(target, pressed));
         }
     }
     const ShapePoint knob = engaged ? slots[*engaged] : ShapePoint{(cols[1] + cols[2]) / 2, bcy};

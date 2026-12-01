@@ -24,6 +24,7 @@
 #include <optional>
 
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -529,6 +530,29 @@ TEST_F(LiveView, ShadowViewNamesEachUnitUnderTheBaseline) {
         }
         if (std::string(c.target) != "tm_rgt") {
             EXPECT_TRUE(window_.has("1") && window_.has("R")) << c.target << "\n" << window_.dump();
+        }
+    }
+}
+
+// Every H gate spaces its prints alike: the engaged gear's print stays clear of the knob (r 11) above a top-row slot
+// (gear 3) and under a bottom-row one (gear 4), on the TH8A, the Driving Force Shifter and the G25's gate.
+TEST_F(LiveView, GatePrintsClearTheKnob) {
+    for (const auto& [target, gear1] : {std::pair{"tm_tmx", 13}, std::pair{"g920", 12}, std::pair{"g25", 8}}) {
+        profile_ = makeProfile(target);
+        auto view = makeView(8, 40, mozaRimMapping(target, {}));
+        view->showShadow(true);
+        for (const auto& [gear, up] : {std::pair{2, true}, std::pair{3, false}}) {
+            TargetReport report;
+            report.buttons = 1U << (gear1 + gear);
+            draw(*view, {}, {}, report);
+            const std::string print = std::to_string(gear + 1);
+            std::vector<float> ys;   // in the gate: the print by the slot and the one on the knob
+            for (const auto& t : window_.last.texts) {
+                if (t.value == print && t.x >= 420 && t.y >= 370 && sameColour(t.colour, style::kActive)) ys.push_back(t.y);
+            }
+            ASSERT_EQ(ys.size(), 2U) << target << " gear " << print << "\n" << window_.dump();
+            const float apart = std::fabs(ys[0] - ys[1]);
+            EXPECT_GE(apart, up ? 17.0F : 18.0F) << target << " gear " << print;
         }
     }
 }
