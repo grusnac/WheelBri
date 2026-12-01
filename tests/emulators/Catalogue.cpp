@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Catalogue.hpp"
 
+#include "rig/HShifter.hpp"
 #include "rig/Pedals.hpp"
 #include "rig/WheelBase.hpp"
 
@@ -36,7 +37,8 @@ RigDeviceSpec genericWheel() {
 
 std::vector<RigDeviceSpec> personas() {
     return {genericWheel(), r3Alone(),   r3ThroughBase(), dpadAsButtons(),  bareBase(),
-            fullRim128(),   usbPedals(), twoPedals(),     restHighPedals(), mozaPedalsThroughBase()};
+            fullRim128(),   usbPedals(), twoPedals(),     restHighPedals(), mozaPedalsThroughBase(),
+            hgpOverUsb(),   sixPlusReverse()};
 }
 
 std::vector<RigSetup> setups() {
@@ -44,6 +46,8 @@ std::vector<RigSetup> setups() {
         {"R3 + USB pedals", {r3Alone(), usbPedals()}},
         {"R3 + two pedals", {r3Alone(), twoPedals()}},
         {"R3 + rest high pedals", {r3Alone(), restHighPedals()}},
+        {"R3 + HGP over USB", {r3Alone(), hgpOverUsb()}},
+        {"R3 + 6 + R", {r3Alone(), sixPlusReverse()}},
     };
 }
 
