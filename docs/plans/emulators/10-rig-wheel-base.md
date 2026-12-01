@@ -1,6 +1,8 @@
 # Plan: emulators 10, rig wheel base
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-01). As built: the R3 as Windows reports it (8 axes, 128 buttons, 1 hat; the D-pad as
+buttons 4-7); each persona has a configurable rotation (`RigDeviceSpec::rotationDeg`, `turnDeg`); a full-rim persona
+(Menu, View, RSB, LSB, Xbox, hat, button 127) stands for the 128-button one. Index: `docs/plans/emulators/README.md`.
 Depends on: 01 (rig device model, target probe, `wheelbri_emulators`).
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md` ("What to build").
 
