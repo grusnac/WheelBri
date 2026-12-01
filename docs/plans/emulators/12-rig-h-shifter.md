@@ -1,6 +1,9 @@
 # Plan: emulators 12, rig H-pattern shifter
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-01). As built: the HGP through the base is plan 10's (`r3ThroughBase`, R3 buttons 112-119,
+`RigWheelBase.GearsThroughTheBase`); here `hgpOverUsb` (346e:001e, Reverse 4, Gear 1-7 on 5-11: the user's Rig file;
+12 buttons is a minimum, Windows' count not captured) and `sixPlusReverse` next to `r3Alone` (a gear on both devices
+maps on neither, AutoMap.hpp); `shiftTo` and `neutral` in `rig/HShifter.hpp`. Index: `docs/plans/emulators/README.md`.
 Depends on: 01.
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md`; `docs/plans/g25-shifter-modes.md` (context).
 
