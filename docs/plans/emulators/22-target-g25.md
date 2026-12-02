@@ -1,6 +1,11 @@
 # Plan: emulators 22, target G25 (+ shifter unit)
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-02; tests pass on Linux, Windows to run). As built: the entry (`tests/emulators/targets/G25.cpp`)
+has both orders (`TargetEntry::orders`; each check runs every order, `targetCases()`: `Targets/TargetTest.*/g25`,
+`g25_native`), the Slider 0 combined pedals (`TargetAxis::nth`), and the rim A, B, X, Y on the black diamond (the
+shared `checkCoreButtons`); the sequential check (9 / 10) in `TargetG25Test.cpp`. The mapping files, centring spring
+and sequential presses at the report are tested elsewhere (named there). Sequential mode: `g25-sequential-mode.md`.
+Index: `docs/plans/emulators/README.md`.
 Depends on: 01.
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md`, `docs/target-g25.md`,
 `docs/plans/g25-shifter-modes.md`.
@@ -29,7 +34,7 @@ combined value is also in Slider 0 (`TargetReport::combined`). The shifter unit 
   (`withCombinedPedals`).
 - Centring spring: `[ffb] centring_spring` reaches the FFB sink (`PushLoopRig` `centringSpringPercent`; check
   `PushLoopTest` first, don't repeat).
-- Sequential mode: not a WheelBri setting (open in `g25-shifter-modes.md`); one test shows a sequential shifter mapped
+- Sequential mode: not a WheelBri setting (`docs/plans/g25-sequential-mode.md`); one test shows a sequential shifter mapped
   to Gear 1 / Gear 2 presses 9 and 10 (joy.cpl), as the real shifter does in sequential mode.
 
 ## Done when
