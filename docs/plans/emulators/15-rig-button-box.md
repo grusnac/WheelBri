@@ -1,6 +1,13 @@
 # Plan: emulators 15, rig button box
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-02; tests run on Linux, Windows not yet). As built: `buttonBox` (1234:0050) and
+`buttonBoxWithHat` (1234:0051), not real devices, 128 buttons each (DirectInput 8's `DIJOYSTATE2`,
+`kMaxSourceButtons`), not the 32 and 16 below; `mapEveryTargetButton(mapper, profile, box, Main | Secondary)` in
+`rig/ButtonBox.hpp` (box button n -> target button n, the device number by `deviceNumber`). The RGT's Force button
+stays in the `TargetReport` (the Live tab shows it): "never reported" is checked at HID level (12 buttons). No hat
+test: only the wheel's hat reaches a target (`Mapper::mapHat`), as decided. The fourth accessory: `applyRig` has no
+notice for a box (nothing on it maps by itself); refused by `readRig` and the mapping (helper, config line), the
+other four still work. Taking the limit off: plan 41. Index: `docs/plans/emulators/README.md`.
 Depends on: 01.
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md`.
 

@@ -1,6 +1,6 @@
 # Emulators: plan index
 
-Status: 01, 10, 11, 12, 13 and 14 done (2026-12-01); the rest not started.
+Status: 01, 10, 11, 12, 13 and 14 done (2026-12-01), 15 done (2026-12-02); the rest not started.
 
 Goal: an emulator for every device WheelBri reads (the rig: wheel base and accessories) and every device it presents
 (the Targets and their accessories), so a test can run the app, poke every button, lever and axis, check what the game
@@ -30,6 +30,7 @@ read first, what it depends on, and when it is done.
 | 27 | `27-target-tss.md`: TMX's TSS handbrake (its own device) | 01, 25 |
 | 30 | `30-screenshots.md`: docs screenshots from the real window | 01 (10-15 for full scenes) |
 | 40 | `40-integration.md`: everything plugged in, real session, full matrix | all above |
+| 41 | `41-rig-device-limit.md`: take the rig's device limit (wheel + 3 accessories) off; app code | 01, 15 |
 
 After 01, the 1x and 2x plans are independent of each other and can run in any order or in parallel sessions.
 
