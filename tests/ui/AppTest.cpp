@@ -28,6 +28,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -958,6 +959,41 @@ TEST_F(AppRun, MappingForAnotherTarget) {
     once([this](ScriptedWindow&) { return clickStart(); });
     waitFor("TO DO Mapping: ", true);
     EXPECT_EQ(run(), 0);
+}
+
+// The RGT with the pedal set Levers and neither lever mapped (leversProblem: the Rig never maps them): the status by
+// Start says so and is not Ready; a click on Start shows Before Start with it and no session runs. Both levers mapped
+// in the mapping (as the Mapping tab saves it): Ready.
+TEST_F(AppRun, RgtLeversNotMapped) {
+    setUpRig();
+    const auto builtin = root_ / "builtin" / "tm_rgt.ini";
+    std::filesystem::copy_file(std::filesystem::path(WHEELBRI_CONFIG_DIR) / "tm_rgt.ini", builtin);
+    std::ofstream(settings_.stateFile) << "[app]\nrig = My rig\nway = shim\ntarget = tm_rgt\n";
+    listGame();
+    plugWheel();
+    std::ifstream in(builtin, std::ios::binary);
+    std::string levers((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string clutch = "\npedal_set = clutch";   // the key's line, not the comment above it
+    ASSERT_NE(levers.find(clutch), std::string::npos);
+    levers.replace(levers.find(clutch), clutch.size(), "\npedal_set = levers");
+    const auto mine = settings_.userConfigFolder / "my-tm_rgt.ini";
+    std::filesystem::create_directories(settings_.userConfigFolder);
+    std::ofstream(mine, std::ios::binary) << levers;
+
+    waitFor("LEFT AND RIGHT LEVER NOT MAPPED", true, 600);
+    check([](ScriptedWindow& w) { EXPECT_FALSE(w.has("Ready")) << w.dump(); });
+    once([this](ScriptedWindow&) { return clickStart(); });
+    waitFor("TO DO Mapping: LEFT AND RIGHT LEVER NOT MAPPED", true);
+    clickWhenShown("OK");
+    pumps(30);
+    check([this](ScriptedWindow&) { EXPECT_EQ(session_.runs, 0) << "Start ran a session"; });
+    once([mine, levers](ScriptedWindow&) {
+        std::ofstream(mine, std::ios::binary) << levers << "\n[left_lever]\naxis = 1\n\n[right_lever]\naxis = 2\n";
+        return uitest::nothing();
+    });
+    waitFor("Ready", false, 600);
+    EXPECT_EQ(run(), 0);
+    EXPECT_EQ(session_.runs, 0);
 }
 
 // The tab a session opens on is the one showing when it showed itself: switched while it was still starting.
