@@ -2,6 +2,7 @@
 #include "Catalogue.hpp"
 
 #include "rig/HShifter.hpp"
+#include "rig/Handbrake.hpp"
 #include "rig/Pedals.hpp"
 #include "rig/SequentialShifter.hpp"
 #include "rig/WheelBase.hpp"
@@ -39,7 +40,8 @@ RigDeviceSpec genericWheel() {
 std::vector<RigDeviceSpec> personas() {
     return {genericWheel(), r3Alone(),   r3ThroughBase(), dpadAsButtons(),  bareBase(),
             fullRim128(),   usbPedals(), twoPedals(),     restHighPedals(), mozaPedalsThroughBase(),
-            hgpOverUsb(),   sixPlusReverse(), sequentialOverUsb(), sequentialThroughBase()};
+            hgpOverUsb(),   sixPlusReverse(), sequentialOverUsb(), sequentialThroughBase(), hbpOverUsb(),
+            handbrakeButton()};
 }
 
 std::vector<RigSetup> setups() {
@@ -50,6 +52,8 @@ std::vector<RigSetup> setups() {
         {"R3 + HGP over USB", {r3Alone(), hgpOverUsb()}},
         {"R3 + 6 + R", {r3Alone(), sixPlusReverse()}},
         {"R3 + sequential over USB", {r3Alone(), sequentialOverUsb()}},
+        {"R3 + HBP over USB", {r3Alone(), hbpOverUsb()}},
+        {"R3 + handbrake button", {r3Alone(), handbrakeButton()}},
     };
 }
 
