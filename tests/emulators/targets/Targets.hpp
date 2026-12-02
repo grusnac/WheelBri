@@ -9,6 +9,7 @@
 #include "emulators/HidFields.hpp"
 #include "emulators/TargetProbe.hpp"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string_view>
@@ -21,7 +22,9 @@ struct TargetButton {
     std::string_view name;
     int gameNumber = 0;      // the Driver order: joy.cpl's, from 1 (an accessory's from its own 1)
     int nativeNumber = -1;   // the Native order: the app's, from 0 (joy.cpl shows it + 1); -1: no native order
-    bool reported = true;    // false: WheelBri's own, never in a report (the RGT's Force: IDeviceProfile::forceButton)
+    // false: WheelBri's own, never on the game's report (HID, or the shim's reportedButtonCount), only in the published
+    // state, which the Live view draws (the RGT's Force: IDeviceProfile::forceButton).
+    bool reported = true;
 
     [[nodiscard]] int number(const ButtonOrder order) const {
         return order == ButtonOrder::Native ? nativeNumber : gameNumber;
@@ -98,8 +101,23 @@ struct TargetCase {
 [[nodiscard]] const TargetEntry& g923Entry();   // the G920's, with its own extras
 [[nodiscard]] const TargetEntry& g25Entry();    // both button orders
 [[nodiscard]] const TargetEntry& g27Entry();    // both button orders, the G25's with four more wheel buttons
+[[nodiscard]] const TargetEntry& rgtEntry();    // the Force button, both identities (WheelBri's, the maker's)
 
-// Every target with an entry; plans 22-25 add theirs.
+// What one of the RGT's four pedal axes carries in a mode: a pedal or lever alone; a pedal and its lever, the one
+// pressed further; gas (with the right lever) and brake (with the left lever) on one axis, as combinedPedals (the
+// middle at rest, gas down, brake up); or nothing (at rest, the top).
+enum class RgtCarries : std::uint8_t { Brake, Throttle, Clutch, LeftLever, RightLever, BrakeOrLeft, GasOrRight, BothOnY,
+                                       Rest };
+// One of the RGT's modes, AXES x PEDAL SET (RgtMode), and what its pedal axes carry: Y, Rz, Slider 0, Slider 1 (the
+// maker's identity's Dial), as docs/target-rgt.md "Axes" (Thrustmaster's manual) has them.
+struct RgtModeRow {
+    RgtMode mode;
+    std::array<RgtCarries, 4> axes;
+};
+// All six: 2, 3, 5 axes with the levers (2 L), and with the clutch (3 P), which is always 5 axes.
+[[nodiscard]] const std::vector<RgtModeRow>& rgtModes();
+
+// Every target with an entry; plan 25 adds the TMX.
 [[nodiscard]] std::vector<const TargetEntry*> targetEntries();
 // Every entry in each of its orders, as each of its identities.
 [[nodiscard]] std::vector<TargetCase> targetCases();

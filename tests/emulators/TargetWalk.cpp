@@ -75,19 +75,17 @@ TargetOptions optionsOf(const TargetCase& c) {
 }
 
 // Exactly `name` pressed on the probe and, on the HID report that carries it, exactly its usage in the case's order;
-// nothing on the others. An empty name, or a button never reported (the RGT's Force): nothing anywhere. A button the
-// identity's report has no field for (the maker's RGT: Button 11, 12): pressed on the probe, nothing on the HID.
+// nothing on the others. An empty name: nothing anywhere. A button the identity's report has no field for (the RGT's
+// Force, TargetButton::reported; the maker's RGT's Button 11, 12): pressed on the probe (the published state, which
+// the Live view draws), nothing on the HID.
 void expectOnly(const TargetCase& c, const TargetProbe& probe, const std::string_view name) {
+    for (const TargetButton& b : c.entry->buttons) EXPECT_EQ(probe.pressed(b.name), b.name == name) << b.name;
     const TargetButton* const pressed = entryButton(c, name);
-    const bool inReport = pressed != nullptr && pressed->reported;
-    for (const TargetButton& b : c.entry->buttons) {
-        EXPECT_EQ(probe.pressed(b.name), inReport && b.name == name) << b.name;
-    }
     std::optional<Accessory> on;
-    if (inReport) on = accessoryOf(probe.profile(), *probe.buttonIndex(name));
+    if (pressed != nullptr) on = accessoryOf(probe.profile(), *probe.buttonIndex(name));
     const std::vector<std::uint16_t> none;
     const std::vector<std::uint16_t> mine = {hidUsageOf(c, name)};
-    const bool onWheel = inReport && !on && c.onHid(*pressed);
+    const bool onWheel = pressed != nullptr && !on && c.onHid(*pressed);
     EXPECT_EQ(wheelButtons(probe), onWheel ? mine : none) << "the wheel's HID report";
     for (const Accessory& a : probe.profile().accessories()) {
         const auto report = probe.accessoryHid(a.name);
@@ -174,6 +172,12 @@ void checkEntryMatchesTarget(const TargetCase& c) {
         }
     }
     EXPECT_EQ(listed, named);
+    // What the shim reports (reportedButtonCount): the wheel's numbers, a never reported button not among them.
+    std::size_t wheelReported = entry.unused.size();
+    for (const TargetButton& b : entry.buttons) {
+        wheelReported += b.reported && !accessoryOf(profile, *probe.buttonIndex(b.name)) ? 1 : 0;
+    }
+    EXPECT_EQ(profile.reportedButtonCount(), wheelReported);
     for (const int u : entry.unused) {
         ASSERT_LT(static_cast<std::size_t>(u - 1), profile.buttonCount()) << u;
         EXPECT_TRUE(profile.buttonName(static_cast<std::size_t>(u - 1)).empty()) << u;
@@ -236,10 +240,6 @@ void checkEveryButton(const TargetCase& c) {
         SCOPED_TRACE(mapped[i].name);
         probe.take(got[i].report);
         expectOnly(c, probe, mapped[i].name);
-        const TargetButton* const b = entryButton(c, mapped[i].name);
-        if (b != nullptr && !b->reported) {
-            EXPECT_EQ(got[i].report.buttons, 0U) << "never reported";
-        }
     }
     for (std::size_t i = 0; i < entry.unused.size(); ++i) {
         SCOPED_TRACE("unused " + std::to_string(entry.unused[i]));

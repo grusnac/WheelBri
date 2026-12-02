@@ -3,7 +3,9 @@
 
 namespace wheelbri::emulators {
 
-std::vector<const TargetEntry*> targetEntries() { return {&g920Entry(), &g923Entry(), &g25Entry(), &g27Entry()}; }
+std::vector<const TargetEntry*> targetEntries() {
+    return {&g920Entry(), &g923Entry(), &g25Entry(), &g27Entry(), &rgtEntry()};
+}
 
 std::vector<TargetCase> targetCases() {
     std::vector<TargetCase> cases;

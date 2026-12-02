@@ -53,7 +53,8 @@ struct WalkRun {
 // Every check runs the case's entry in the case's button order (TargetOptions::buttonOrder): the loop publishes the
 // buttons in that order, and a button's number and HID usage are the order's (TargetButton::number, hidUsage). The
 // HID report is the case's identity's (TargetOptions::makerIdentity): its button fields and axes (TargetCase). A
-// button never reported (TargetButton::reported: the RGT's Force) is never pressed at either level.
+// button never reported (TargetButton::reported: the RGT's Force) is in the published state (the Live view draws it)
+// and on no HID report, and the shim does not count it (reportedButtonCount).
 
 // The entry against the spec and the descriptor: the same named buttons in the same order, their game numbers, the
 // rotation, the descriptor's buttons, axes (usage, range) and hat.
