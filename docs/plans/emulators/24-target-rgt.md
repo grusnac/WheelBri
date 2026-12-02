@@ -1,6 +1,6 @@
 # Plan: emulators 24, target RGT
 
-Status: done (2026-12-02; tests pass on Linux, Windows to run). As built: the entry (`tests/emulators/targets/Rgt.cpp`)
+Status: done (2026-12-02; tests pass on Windows and Linux). As built: the entry (`tests/emulators/targets/Rgt.cpp`)
 as both identities in the shared walk (`Targets/TargetTest.*/tm_rgt`, `tm_rgt_maker`; `TargetEntry::maker`,
 `TargetCase::identity`, `TargetOptions::makerIdentity`): the maker's has 10 buttons, Button 11 and 12 not on it, X
 -512..511, the pedal axes 0..255 and its right lever on Dial. Force (`TargetButton::reported`) is in the published state
