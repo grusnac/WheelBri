@@ -1,0 +1,356 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "TargetWalk.hpp"
+
+#include "Catalogue.hpp"
+#include "rig/ButtonBox.hpp"
+#include "rig/HShifter.hpp"
+#include "rig/Pedals.hpp"
+#include "rig/WheelBase.hpp"
+
+#include "wheelbri/DeviceProfile.hpp"
+#include "wheelbri/GameRotation.hpp"
+#include "wheelbri/MappingEdit.hpp"
+
+#include <gtest/gtest.h>
+
+#include <array>
+#include <bit>
+#include <deque>
+#include <optional>
+#include <string>
+
+namespace wheelbri::emulators {
+
+namespace {
+
+// Every axis is 16 bits: well within this of where it should be.
+constexpr double kTol = 0.002;
+
+constexpr std::size_t kBase = 0;      // walkRig's devices
+constexpr std::size_t kShifter = 1;
+constexpr std::size_t kBox = 2;
+
+const TargetAxis* entryAxis(const TargetEntry& entry, const ProbeAxis axis) {
+    for (const TargetAxis& a : entry.axes) {
+        if (a.axis == axis) return &a;
+    }
+    return nullptr;
+}
+
+int gameNumberOf(const TargetEntry& entry, const std::string_view name) {
+    for (const TargetButton& b : entry.buttons) {
+        if (b.name == name) return b.gameNumber;
+    }
+    return 0;
+}
+
+std::vector<std::uint16_t> wheelButtons(const TargetProbe& probe) {
+    return hidButtons(probe.hidFields(), probe.hid().view());
+}
+
+// Exactly `name` pressed on the probe and, on the HID report that carries it, exactly `gameNumber`; nothing on the
+// others. An empty name: nothing anywhere.
+void expectOnly(const TargetEntry& entry, const TargetProbe& probe, const std::string_view name) {
+    for (const TargetButton& b : entry.buttons) EXPECT_EQ(probe.pressed(b.name), b.name == name) << b.name;
+    std::optional<Accessory> on;
+    if (!name.empty()) on = accessoryOf(probe.profile(), *probe.buttonIndex(name));
+    const std::vector<std::uint16_t> none;
+    const std::vector<std::uint16_t> mine = {static_cast<std::uint16_t>(gameNumberOf(entry, name))};
+    EXPECT_EQ(wheelButtons(probe), name.empty() || on ? none : mine) << "the wheel's HID report";
+    for (const Accessory& a : probe.profile().accessories()) {
+        const auto report = probe.accessoryHid(a.name);
+        EXPECT_EQ(hidButtons(probe.accessoryFields(a.name), report), on && on->name == a.name ? mine : none) << a.name;
+    }
+}
+
+Step onBase(std::function<void(EmulatedRigDevice&)> change) {
+    return [change = std::move(change)](std::vector<EmulatedRigDevice>& d) { change(d[kBase]); };
+}
+
+}  // namespace
+
+RigSetup walkRig() { return {"R3 + pedals, HGP, button box", {mozaPedalsThroughBase(), hgpOverUsb(), buttonBox()}}; }
+
+std::vector<PushLoopRig::Published> walk(const RigSetup& setup, const std::string_view profile,
+                                         const MapperConfig& mapper, const TargetOptions& options,
+                                         const std::vector<Step>& steps) {
+    VirtualClock clock;
+    std::deque<EmulatedPushDevice> push;
+    std::vector<EmulatedRigDevice> devices;
+    for (const RigDeviceSpec& spec : setup.devices) {
+        push.emplace_back(spec.name, clock);
+        devices.emplace_back(spec);
+    }
+    for (std::size_t i = 0; i < steps.size(); ++i) {
+        steps[i](devices);
+        for (std::size_t d = 0; d < devices.size(); ++d) devices[d].toPushDevice(push[d], (i + 1) * 10 * kMs);
+    }
+    PushLoopRig::Options loop;
+    loop.targetProfile = std::string(profile);
+    loop.mapper = mapper;
+    loop.target = options;
+    PushLoopRig rig(clock, push.front(), loop);
+    // The loop's accessories in the mapping's order (device 1, 2, 3), as runLoop opens them.
+    for (std::size_t a = 0; a < mapper.accessoryCount(); ++a) {
+        for (std::size_t d = 1; d < setup.devices.size(); ++d) {
+            if (setup.devices[d].id() == mapper.accessories[a]) rig.addAccessory(push[d]);
+        }
+    }
+    rig.run((steps.size() + 1) * 10 * kMs);
+    std::vector<PushLoopRig::Published> got;
+    for (std::size_t i = 0; i < steps.size(); ++i) {
+        const PushLoopRig::Published* const p = rig.publishedAt((i + 1) * 10 * kMs + 5 * kMs);
+        EXPECT_NE(p, nullptr) << "step " << i;
+        got.push_back(p != nullptr ? *p : PushLoopRig::Published{0, neutralReport(), 0});
+    }
+    return got;
+}
+
+std::vector<std::uint16_t> hidButtons(const std::vector<HidField>& fields, const std::span<const std::uint8_t> report) {
+    std::vector<std::uint16_t> pressed;
+    for (const HidField& f : fields) {
+        if (f.usagePage == kPageButton && readField(f, report).value_or(0) != 0) pressed.push_back(f.usage);
+    }
+    return pressed;
+}
+
+void checkEntryMatchesTarget(const TargetEntry& entry) {
+    SCOPED_TRACE(std::string(entry.profile));
+    const TargetProbe probe(entry.profile);
+    const IDeviceProfile& profile = probe.profile();
+    std::vector<std::string_view> named;
+    for (std::size_t i = 0; i < profile.buttonCount(); ++i) {
+        if (!profile.buttonName(i).empty()) named.push_back(profile.buttonName(i));
+    }
+    std::vector<std::string_view> listed;
+    for (const TargetButton& b : entry.buttons) {
+        listed.push_back(b.name);
+        EXPECT_EQ(probe.gameNumber(b.name), b.gameNumber) << b.name;
+    }
+    EXPECT_EQ(listed, named);
+    for (const int u : entry.unused) {
+        ASSERT_LT(static_cast<std::size_t>(u - 1), profile.buttonCount()) << u;
+        EXPECT_TRUE(profile.buttonName(static_cast<std::size_t>(u - 1)).empty()) << u;
+    }
+    EXPECT_FLOAT_EQ(profile.identity().rotationDeg, entry.maxRotationDeg);
+    EXPECT_FLOAT_EQ(maxRotationDeg(entry.profile), entry.maxRotationDeg);
+
+    const std::vector<HidField>& fields = probe.hidFields();
+    std::size_t buttons = 0;
+    for (const HidField& f : fields) buttons += f.usagePage == kPageButton ? 1 : 0;
+    EXPECT_EQ(buttons, entry.hidButtons);
+    for (const TargetButton& b : entry.buttons) {
+        if (accessoryOf(profile, *probe.buttonIndex(b.name))) continue;   // on its accessory's report
+        EXPECT_NE(findField(fields, kPageButton, static_cast<std::uint16_t>(b.gameNumber)), nullptr) << b.name;
+    }
+    for (const int u : entry.unused) {
+        EXPECT_NE(findField(fields, kPageButton, static_cast<std::uint16_t>(u)), nullptr) << u;
+    }
+    for (const TargetAxis& a : entry.axes) {
+        const HidField* const f = findField(fields, kPageGenericDesktop, a.usage);
+        ASSERT_NE(f, nullptr) << "usage " << a.usage;
+        EXPECT_EQ(f->logicalMin, a.logicalMin) << "usage " << a.usage;
+        EXPECT_EQ(f->logicalMax, a.logicalMax) << "usage " << a.usage;
+    }
+    EXPECT_EQ(findField(fields, kPageGenericDesktop, kUsageHat) != nullptr, entry.hat);
+}
+
+void checkEveryButton(const TargetEntry& entry) {
+    SCOPED_TRACE(std::string(entry.profile));
+    const RigSetup rig = walkRig();
+    MapperConfig mapper = autoMapped(rig, entry.profile);
+    TargetProbe probe(entry.profile);
+    const std::vector<BoxButton> mapped = mapEveryTargetButton(mapper, probe.profile(), rig.devices[kBox]);
+    ASSERT_EQ(mapped.size(), entry.buttons.size());
+    const std::optional<int> box = deviceNumber(mapper, rig.devices[kBox].id());
+    ASSERT_TRUE(box.has_value());
+    for (const int u : entry.unused) {   // mapped as the user could: the box presses it, the game gets nothing
+        const auto t = static_cast<std::size_t>(u - 1);
+        mapper.buttonMap[t] = static_cast<int>(t);
+        mapper.buttonDevice[t] = *box;
+        mapper.buttonSecondary[t] = {};
+    }
+    std::vector<Step> steps;
+    const auto pressBox = [](const int b) {
+        return [b](std::vector<EmulatedRigDevice>& d) {
+            d[kBox].rest();
+            d[kBox].pressIndex(b);
+        };
+    };
+    for (const BoxButton& b : mapped) steps.push_back(pressBox(b.boxButton));
+    for (const int u : entry.unused) steps.push_back(pressBox(u - 1));
+    const std::vector<PushLoopRig::Published> got = walk(rig, entry.profile, mapper, {}, steps);
+    for (std::size_t i = 0; i < mapped.size(); ++i) {
+        SCOPED_TRACE(mapped[i].name);
+        probe.take(got[i].report);
+        expectOnly(entry, probe, mapped[i].name);
+    }
+    for (std::size_t i = 0; i < entry.unused.size(); ++i) {
+        SCOPED_TRACE("unused " + std::to_string(entry.unused[i]));
+        probe.take(got[mapped.size() + i].report);
+        EXPECT_EQ(got[mapped.size() + i].report.buttons, 0U);
+        expectOnly(entry, probe, "");
+    }
+}
+
+void checkGears(const TargetEntry& entry) {
+    SCOPED_TRACE(std::string(entry.profile));
+    ASSERT_EQ(entry.gears.size(), kGearCount);
+    const RigSetup rig = walkRig();
+    std::vector<Step> steps;
+    for (const TargetGear& g : entry.gears) {
+        steps.push_back([kind = g.rigKind](std::vector<EmulatedRigDevice>& d) { shiftTo(d[kShifter], kind); });
+    }
+    steps.push_back([](std::vector<EmulatedRigDevice>& d) { neutral(d[kShifter]); });
+    const std::vector<PushLoopRig::Published> got = walk(rig, entry.profile, autoMapped(rig, entry.profile), {}, steps);
+    TargetProbe probe(entry.profile);
+    for (std::size_t i = 0; i < entry.gears.size(); ++i) {
+        SCOPED_TRACE(std::string(entry.gears[i].rigKind));
+        probe.take(got[i].report);
+        expectOnly(entry, probe, entry.gears[i].targetName);
+        EXPECT_EQ(std::popcount(got[i].report.buttons), entry.gears[i].targetName.empty() ? 0 : 1);
+    }
+    SCOPED_TRACE("neutral");
+    probe.take(got.back().report);
+    expectOnly(entry, probe, "");
+}
+
+void checkAxes(const TargetEntry& entry) {
+    SCOPED_TRACE(std::string(entry.profile));
+    struct Pose {
+        float steering;   // raw, -1..1
+        std::array<float, 3> pedals;   // throttle, brake, clutch: 0..1
+    };
+    const std::vector<Pose> poses = {{-1, {0, 0, 0}},    {0, {0, 0, 0}},    {1, {0, 0, 0}},
+                                     {0, {0.5F, 0, 0}}, {0, {1, 0, 0}},    {0, {0, 0.5F, 0}},
+                                     {0, {0, 1, 0}},    {0, {0, 0, 0.5F}}, {0, {0, 0, 1}}};
+    const RigSetup rig = walkRig();
+    std::vector<Step> steps;
+    for (const Pose& p : poses) {
+        steps.push_back(onBase([p](EmulatedRigDevice& base) {
+            turn(base, p.steering);
+            pressAll(base, p.pedals[0], p.pedals[1], p.pedals[2]);
+        }));
+    }
+    const std::vector<PushLoopRig::Published> got = walk(rig, entry.profile, autoMapped(rig, entry.profile), {}, steps);
+    TargetProbe probe(entry.profile);
+    for (std::size_t i = 0; i < poses.size(); ++i) {
+        SCOPED_TRACE("pose " + std::to_string(i));
+        probe.take(got[i].report);
+        const auto expected = [&](const ProbeAxis axis) -> std::optional<double> {
+            switch (axis) {
+                case ProbeAxis::Steering: return (poses[i].steering + 1.0) / 2.0;
+                case ProbeAxis::Throttle: return poses[i].pedals[0];
+                case ProbeAxis::Brake: return poses[i].pedals[1];
+                case ProbeAxis::Clutch: return poses[i].pedals[2];
+                default: return std::nullopt;   // not moved by this walk (the RGT's levers, the TMX's handbrake)
+            }
+        };
+        for (const TargetAxis& a : entry.axes) {
+            const std::optional<double> want = expected(a.axis);
+            if (!want) continue;
+            SCOPED_TRACE("usage " + std::to_string(a.usage));
+            EXPECT_NEAR(probe.axis(a.axis), *want, kTol);
+            const HidField* const f = findField(probe.hidFields(), kPageGenericDesktop, a.usage);
+            ASSERT_NE(f, nullptr);
+            const std::optional<std::int64_t> value = probe.hidValue(kPageGenericDesktop, a.usage);
+            ASSERT_TRUE(value.has_value());
+            EXPECT_NEAR(fractionOf(*f, *value), a.restsAtMax ? 1.0 - *want : *want, kTol);
+            if (a.axis == ProbeAxis::Steering && poses[i].steering == 0.0F) {
+                EXPECT_EQ(*value, a.logicalMin + (std::int64_t{a.logicalMax} - a.logicalMin + 1) / 2) << "centre";
+            }
+        }
+    }
+}
+
+void checkHat(const TargetEntry& entry) {
+    SCOPED_TRACE(std::string(entry.profile));
+    TargetProbe probe(entry.profile);
+    const HidField* const hat = findField(probe.hidFields(), kPageGenericDesktop, kUsageHat);
+    ASSERT_EQ(hat != nullptr, entry.hat);
+    if (!entry.hat) return;
+    // The R3's D-pad buttons for each direction, 0 up, clockwise; two at once for a diagonal.
+    const std::array<std::vector<std::string_view>, 8> presses = {{{"D Up"},
+                                                                    {"D Up", "D Right"},
+                                                                    {"D Right"},
+                                                                    {"D Down", "D Right"},
+                                                                    {"D Down"},
+                                                                    {"D Down", "D Left"},
+                                                                    {"D Left"},
+                                                                    {"D Up", "D Left"}}};
+    std::vector<Step> steps;
+    for (const auto& kinds : presses) {
+        steps.push_back(onBase([kinds](EmulatedRigDevice& base) {
+            base.rest();
+            for (const std::string_view k : kinds) base.press(k);
+        }));
+    }
+    steps.push_back(onBase([](EmulatedRigDevice& base) { base.rest(); }));
+    const RigSetup rig = walkRig();
+    const std::vector<PushLoopRig::Published> got = walk(rig, entry.profile, autoMapped(rig, entry.profile), {}, steps);
+    for (std::size_t i = 0; i < got.size(); ++i) {
+        SCOPED_TRACE("step " + std::to_string(i));
+        probe.take(got[i].report);
+        const std::optional<std::int64_t> value = readField(*hat, probe.hid().view());
+        ASSERT_TRUE(value.has_value());
+        EXPECT_EQ(got[i].report.buttons, 0U);
+        if (i < presses.size()) {
+            EXPECT_EQ(probe.hat(), static_cast<std::int8_t>(i));
+            EXPECT_EQ(*value, static_cast<std::int64_t>(i));
+        } else {
+            EXPECT_EQ(probe.hat(), kHatCentered);
+            EXPECT_TRUE(*value < hat->logicalMin || *value > hat->logicalMax) << "centre: null, got " << *value;
+        }
+    }
+}
+
+void checkCombinedPedals(const TargetEntry& entry) {
+    SCOPED_TRACE(std::string(entry.profile));
+    if (!entry.combinedPedals) return;
+    const std::vector<std::array<float, 3>> presses = {{0, 0, 0}, {0.5F, 0, 0}, {1, 0, 0},
+                                                       {0, 1, 0}, {1, 1, 0},    {0, 0, 1}};
+    const std::array<double, 6> combined = {0.5, 0.25, 0.0, 1.0, 0.5, 0.5};
+    TargetOptions options;
+    options.combinedPedals = true;
+    const RigSetup rig = walkRig();
+    std::vector<Step> steps;
+    for (const auto& p : presses) {
+        steps.push_back(onBase([p](EmulatedRigDevice& base) { pressAll(base, p[0], p[1], p[2]); }));
+    }
+    const std::vector<PushLoopRig::Published> got =
+        walk(rig, entry.profile, autoMapped(rig, entry.profile), options, steps);
+    TargetProbe probe(entry.profile, options);
+    const TargetAxis* const throttle = entryAxis(entry, ProbeAxis::Throttle);
+    const TargetAxis* const brake = entryAxis(entry, ProbeAxis::Brake);
+    const TargetAxis* const clutch = entryAxis(entry, ProbeAxis::Clutch);
+    ASSERT_TRUE(throttle != nullptr && brake != nullptr);
+    const auto fraction = [&](const TargetAxis& a) {
+        const HidField* const f = findField(probe.hidFields(), kPageGenericDesktop, a.usage);
+        const std::optional<std::int64_t> v = probe.hidValue(kPageGenericDesktop, a.usage);
+        return f != nullptr && v ? fractionOf(*f, *v) : -1.0;
+    };
+    for (std::size_t i = 0; i < presses.size(); ++i) {
+        SCOPED_TRACE("press " + std::to_string(i));
+        probe.take(got[i].report);
+        EXPECT_NEAR(probe.axis(ProbeAxis::Combined), combined[i], kTol);
+        EXPECT_NEAR(fraction(*throttle), combined[i], kTol) << "the throttle's field";
+        EXPECT_NEAR(fraction(*brake), 0.5, kTol) << "the brake's field";
+        if (clutch != nullptr) {
+            EXPECT_NEAR(fraction(*clutch), clutch->restsAtMax ? 1.0 - presses[i][2] : presses[i][2], kTol);
+        }
+    }
+}
+
+void checkRotation(const TargetEntry& entry) {
+    SCOPED_TRACE(std::string(entry.profile));
+    const RigSetup rig = walkRig();
+    for (const float deg : {270.0F, entry.maxRotationDeg}) {
+        MapperConfig mapper = autoMapped(rig, entry.profile);
+        mapper.steering.targetRotationDeg = deg;
+        const std::vector<PushLoopRig::Published> got =
+            walk(rig, entry.profile, mapper, {}, {onBase([](EmulatedRigDevice& base) { turn(base, 0.5F); })});
+        EXPECT_EQ(got.front().rotationDeg, static_cast<std::uint16_t>(deg)) << deg;
+    }
+}
+
+}  // namespace wheelbri::emulators
