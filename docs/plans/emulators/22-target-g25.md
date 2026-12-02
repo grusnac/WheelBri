@@ -1,6 +1,6 @@
 # Plan: emulators 22, target G25 (+ shifter unit)
 
-Status: done (2026-12-02; tests pass on Linux, Windows to run). As built: the entry (`tests/emulators/targets/G25.cpp`)
+Status: done (2026-12-02; tests pass on Windows and Linux). As built: the entry (`tests/emulators/targets/G25.cpp`)
 has both orders (`TargetEntry::orders`; each check runs every order, `targetCases()`: `Targets/TargetTest.*/g25`,
 `g25_native`), the Slider 0 combined pedals (`TargetAxis::nth`), and the rim A, B, X, Y on the black diamond (the
 shared `checkCoreButtons`); the sequential check (9 / 10) in `TargetG25Test.cpp`. The mapping files, centring spring
