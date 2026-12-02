@@ -209,7 +209,7 @@ public:
     explicit CountingPublisher(PushLoopRig& rig) : rig_(rig) {}
     bool publish(const StatePacket& packet) override {
         ++published;
-        rig_.published_.push_back({rig_.clock_.now(), packet.report});
+        rig_.published_.push_back({rig_.clock_.now(), packet.report, packet.rotationDeg});
         return true;
     }
     std::uint64_t published = 0;
@@ -260,6 +260,11 @@ private:
         while (rig_.liveChangesDone_ < changes.size() && changes[rig_.liveChangesDone_].atNs <= rig_.clock_.now()) {
             changes[rig_.liveChangesDone_++].apply(*rig_.pipeline_, rig_.shared_);
         }
+        auto& rotations = rig_.options_.rotationChanges;
+        while (rig_.rotationChangesDone_ < rotations.size() &&
+               rotations[rig_.rotationChangesDone_].atNs <= rig_.clock_.now()) {
+            (void)rig_.tee_->setRotation(rotations[rig_.rotationChangesDone_++].rotationDeg);
+        }
     }
 
     PushLoopRig& rig_;
@@ -309,7 +314,9 @@ int PushLoopRig::run(const std::uint64_t endNs) {
     const std::string shortName = profile.identity().shortName;
     const bool spring = profile.identity().centringSpring;
     CountingPublisher publisher(*this);
-    Pipeline pipeline(wheel_, mapper, profile, publisher);
+    service::TeePublisher tee(publisher, {}, options_.mapper.steering.targetRotationDeg);   // as runLoop
+    tee_ = &tee;
+    Pipeline pipeline(wheel_, mapper, profile, tee);
     pipeline.setAccessories(accessories_);
     // As runLoop at Start: the button order, combined pedals, the RGT's mode, the TMX's pedals.
     pipeline.setButtonOrder(options_.target.buttonOrder);
@@ -345,6 +352,7 @@ int PushLoopRig::run(const std::uint64_t endNs) {
 
     result_ = loop_->run();
     pipeline_ = nullptr;
+    tee_ = nullptr;
     endedAtNs_ = clock_.now();
     if (result_ == service::kWheelLost) lostAtNs_ = endedAtNs_;
     return result_;

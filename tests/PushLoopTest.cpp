@@ -596,6 +596,35 @@ TEST(PushLoop, TheRgtsModeSwitchedMidSessionIsInTheNextPublishedReport) {
     EXPECT_EQ(rig.publishedAt(1 * kS)->report.brake, combinedPedals(pair));   // and it stays
 }
 
+// The rotation the virtual wheel reports (StatePacket::rotationDeg; ACC divides its steering by it): the mapping's at
+// Start, then a running game's own and back (WindowSide::followRotation: TeePublisher::setRotation), each from the
+// next published state on.
+TEST(PushLoop, ThePublishedRotationFollowsTheMappingThenTheRunningGame) {
+    VirtualClock clock;
+    EmulatedPushDevice wheel("R3", clock);
+    wheel.sweep(0, 1 * kS, 1 * kMs);
+    PushLoopRig::Options options;
+    options.mapper.steering.targetRotationDeg = 540.0F;
+    options.rotationChanges.push_back({400 * kMs, 180.0F});   // a game with its own rotation starts (NFS Payback)
+    options.rotationChanges.push_back({700 * kMs, 540.0F});   // it ends
+    PushLoopRig rig(clock, wheel, options);
+    rig.run(1 * kS);
+
+    ASSERT_FALSE(rig.published().empty());
+    const auto rotationsBetween = [&](const std::uint64_t from, const std::uint64_t to) {
+        std::vector<std::uint16_t> seen;
+        for (const auto& p : rig.published()) {
+            if (p.atNs >= from && p.atNs < to && (seen.empty() || seen.back() != p.rotationDeg)) {
+                seen.push_back(p.rotationDeg);
+            }
+        }
+        return seen;
+    };
+    EXPECT_EQ(rotationsBetween(0, 400 * kMs), std::vector<std::uint16_t>{540});
+    EXPECT_EQ(rotationsBetween(400 * kMs, 700 * kMs), std::vector<std::uint16_t>{180});
+    EXPECT_EQ(rotationsBetween(700 * kMs, 1 * kS), std::vector<std::uint16_t>{540});
+}
+
 // The centring spring's strength changed while running: the loop takes it at its next pass. With the RGT's Force
 // button switched off it stays off, and the next press plays the new strength.
 TEST(PushLoop, ACentringSpringChangedWhileRunningReachesTheWheelAndTheForceButtonKeepsIt) {

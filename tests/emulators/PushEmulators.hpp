@@ -9,6 +9,7 @@
 // force feedback and when, the window's copy, and how the loop ended.
 
 #include "ServiceLoop.hpp"
+#include "TeePublisher.hpp"
 #include "TargetOptions.hpp"
 
 #include "wheelbri/Devices.hpp"
@@ -193,11 +194,20 @@ public:
             std::function<void(Pipeline&, service::LoopShared&)> apply;
         };
         std::vector<LiveChange> liveChanges;
+        // The window side's rotation changes (WindowSide::followRotation: TeePublisher::setRotation, a running game's
+        // own or the mapping's), each at its time as the live changes: what the virtual wheel reports from then on.
+        struct RotationChange {
+            std::uint64_t atNs = 0;
+            float rotationDeg = 900.0F;
+        };
+        std::vector<RotationChange> rotationChanges;
     };
-    // A published state: when, and what the game got.
+    // A published state: when, and what the game got: the report and the rotation the virtual wheel reports
+    // (StatePacket::rotationDeg: the mapping's [steering] target_rotation_deg at the start, as runLoop's TeePublisher).
     struct Published {
         std::uint64_t atNs = 0;
         TargetReport report;
+        std::uint16_t rotationDeg = 0;
     };
 
     PushLoopRig(VirtualClock& clock, EmulatedPushDevice& wheel, const Options& options);
@@ -262,7 +272,9 @@ private:
     std::vector<std::uint64_t> logLevelTimes_;
     std::vector<Published> published_;
     Pipeline* pipeline_ = nullptr;   // during run()
+    service::TeePublisher* tee_ = nullptr;   // during run()
     std::size_t liveChangesDone_ = 0;
+    std::size_t rotationChangesDone_ = 0;
     std::optional<std::uint64_t> lostAtNs_;
     int result_ = 0;
     std::uint64_t endedAtNs_ = 0;
