@@ -1,6 +1,7 @@
 # Plan: emulators 25, target TMX (the wheel)
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-02): `targets/Tmx.cpp`, `TargetTmxTest.cpp`; the walk reads an accessory's buttons and report
+only when the entry lists them (the TMX's: plans 26, 27). Index: `docs/plans/emulators/README.md`.
 Depends on: 01.
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md`, `docs/target-tmx.md`.
 
