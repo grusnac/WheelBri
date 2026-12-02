@@ -4,7 +4,7 @@
 namespace wheelbri::emulators {
 
 std::vector<const TargetEntry*> targetEntries() {
-    return {&g920Entry(), &g923Entry(), &g25Entry(), &g27Entry(), &rgtEntry()};
+    return {&g920Entry(), &g923Entry(), &g25Entry(), &g27Entry(), &rgtEntry(), &tmxEntry()};
 }
 
 std::vector<TargetCase> targetCases() {

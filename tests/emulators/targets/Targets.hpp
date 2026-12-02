@@ -102,6 +102,7 @@ struct TargetCase {
 [[nodiscard]] const TargetEntry& g25Entry();    // both button orders
 [[nodiscard]] const TargetEntry& g27Entry();    // both button orders, the G25's with four more wheel buttons
 [[nodiscard]] const TargetEntry& rgtEntry();    // the Force button, both identities (WheelBri's, the maker's)
+[[nodiscard]] const TargetEntry& tmxEntry();    // the wheel's 13 buttons; the TH8A's and TSS's are their own devices
 
 // What one of the RGT's four pedal axes carries in a mode: a pedal or lever alone; a pedal and its lever, the one
 // pressed further; gas (with the right lever) and brake (with the left lever) on one axis, as combinedPedals (the
@@ -117,7 +118,7 @@ struct RgtModeRow {
 // All six: 2, 3, 5 axes with the levers (2 L), and with the clutch (3 P), which is always 5 axes.
 [[nodiscard]] const std::vector<RgtModeRow>& rgtModes();
 
-// Every target with an entry; plan 25 adds the TMX.
+// Every target with an entry.
 [[nodiscard]] std::vector<const TargetEntry*> targetEntries();
 // Every entry in each of its orders, as each of its identities.
 [[nodiscard]] std::vector<TargetCase> targetCases();
