@@ -139,8 +139,8 @@ car twitches as the wheel crosses the centre. Best set per game (Games tab).
   the virtual TMX, not yet tested with a game ([target-tmx.md](target-tmx.md#force-feedback)).
 
 The Target's buttons show **the numbers the game uses**: from 1 in Logitech order (as `joy.cpl` and games count), from
-0 in Native. To see which one the game gets, use the [Shadow view](#shadow-view) on the Live tab while running. Each
-Target's buttons: [targets.md](targets.md).
+0 in Native (`joy.cpl` shows those one more). To see which one the game gets, use the [Shadow view](#shadow-view)
+on the Live tab while running. Each Target's buttons: [targets.md](targets.md).
 
 **Default** goes back to WheelBri's mapping.
 

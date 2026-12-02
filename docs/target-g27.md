@@ -56,12 +56,13 @@ the wheel's lower buttons, as Logitech's Profiler lays out the G27 (right 7, 20,
 bottom) and owners report (GRID Autosport, AC Rally). Not checked on a real G27.
 
 Sources: [Logitech Profiler's G27 layout](https://www.scribd.com/document/832662039/Logitech-G27-controls),
-[Live for Speed](https://www.lfs.net/forum/post/1680362), [BeamNG](https://www.beamng.com/threads/logitech-g27-no-reverse.8483/),
+[Live for Speed](https://www.lfs.net/forum/post/1680362),
+[BeamNG](https://www.beamng.com/threads/logitech-g27-no-reverse.8483/),
 [GRID Autosport](https://steamcommunity.com/app/255220/discussions/0/616188473089082602/).
 
 ## Buttons, Order Native
 
-Numbers from 0, as the app shows them in this order; joy.cpl counts from 1, so it shows each one more.
+Numbers from 0, as the app shows them in this order; `joy.cpl` counts from 1, so it shows each one more.
 
 | # | Button |
 |---|---|

@@ -48,7 +48,7 @@ No button order has been checked against a real wheel.
   paddles and an H-pattern shifter's gears (on a Target with a shifter; Gear 7 has none on the Logitech ones). Every
   other button you map on the Mapping tab, and the RGT's levers too.
 - **Button numbers in the app** are the ones the game uses: from 1 (as `joy.cpl` and games count), from 0 in the
-  G25's and G27's **Native** order. The INI's `target_N` always counts from 0.
+  G25's and G27's **Native** order (`joy.cpl` shows those one more). The INI's `target_N` always counts from 0.
 - **Force feedback** through WheelBri's safety limits ([user-guide.md](user-guide.md#force-feedback)). On Windows, a
   Logitech driver plays it when G HUB has installed one, else Windows' HID PID driver:
 

@@ -65,7 +65,7 @@ American Truck Simulator users' reports.
 ## Buttons, Order Native
 
 The G25 without Logitech's driver (Linux, or Windows without it), as newer presets read it. Numbers from 0, as the app
-shows them in this order.
+shows them in this order; `joy.cpl` counts from 1, so it shows each one more.
 
 | # | Button |
 |---|---|
