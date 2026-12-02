@@ -42,4 +42,4 @@ Personas in the catalogue, tests pass on Windows and Linux.
 
 ## Not in this plan
 
-The G25's sequential mode (open in `docs/plans/g25-shifter-modes.md`; 22 notes it). Sequential shifters (13).
+The G25's sequential mode (`docs/plans/g25-sequential-mode.md`). Sequential shifters (13).

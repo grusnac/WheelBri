@@ -1,6 +1,6 @@
 # Plan: G25 shifter, H-pattern and sequential
 
-Status: put aside (2026-11-10) until an H-pattern shifter is on the rig.
+Status: replaced by `g25-sequential-mode.md` (2026-12-02).
 
 ## What it is
 
