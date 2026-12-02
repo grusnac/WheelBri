@@ -17,7 +17,9 @@ build/tests/wheelbri_fuzz -max_total_time=600 <corpus folder>
   `turn`, `turnDeg`, `sweep`; pedals: `Pedals.hpp`, with `pedal`, `pressAll`; H-pattern shifters: `HShifter.hpp`,
   with `shiftTo`, `neutral`; sequential shifters: `SequentialShifter.hpp`, with `up`, `down`; handbrakes:
   `Handbrake.hpp`, with `pull`; button boxes: `ButtonBox.hpp`, with `mapEveryTargetButton`, as main or secondary
-  source), listed in `personas()` (`Catalogue.cpp`). UI side: `tests/ui/RigFakes.hpp`; a fake wheel's force
+  source), listed in `personas()` (`Catalogue.cpp`). Targets: an entry per target in `emulators/targets/` (from its
+  `docs/target-*.md`), walked by `TargetWalk.hpp`'s checks in `TargetTest.cpp` (parametrized; a new entry goes in
+  `targetEntries()`). UI side: `tests/ui/RigFakes.hpp`; a fake wheel's force
   feedback: `FakeDevice::forceFeedback` (`FakeFfb`). Plans: `docs/plans/emulators/`.
 - Tests running a `wheelbri-uhid` take `UhidTestLock` (`ctest -j` must not run two at once).
 - Every `*Test.cpp` must be in a test program; one only Windows or only the other systems build goes in

@@ -1,6 +1,6 @@
 # Emulators: plan index
 
-Status: 01, 10, 11, 12, 13 and 14 done (2026-12-01), 15 done (2026-12-02); the rest not started.
+Status: 01, 10, 11, 12, 13 and 14 done (2026-12-01), 15 and 20 done (2026-12-02); the rest not started.
 
 Goal: an emulator for every device WheelBri reads (the rig: wheel base and accessories) and every device it presents
 (the Targets and their accessories), so a test can run the app, poke every button, lever and axis, check what the game
@@ -45,6 +45,10 @@ After 01, the 1x and 2x plans are independent of each other and can run in any o
 - **Target probe** (`TargetProbe`, 01): reads what a Target presents, by the names the Target's spec gives
   (`DeviceProfile.cpp`: `buttonNames`, accessories), at two levels: the `TargetReport`, and the HID input report the
   game reads (`packInputFor`, `packAccessoryInput`, `HidWheelDevice.hpp`).
+- **Target entry** (`TargetEntry`, 20): a target as its `docs/target-*.md` describes it (named buttons and game
+  numbers, unused numbers, HID axes and ranges, hat, gears, options, rotation) in `tests/emulators/targets/`, listed in
+  `targetEntries()`. `tests/TargetTest.cpp` runs the shared checks (`TargetWalk.hpp`) on every entry: a 2x plan adds
+  its entry, and its target's extras in a `Target<Name>Test.cpp`.
 - **Rig setup**: up to `Rig::kMaxDevices` (4) devices: the wheel and three accessories (`WheelState.hpp`,
   `kMaxInputDevices`). A shifter or handbrake may come through the base (its controls on the wheel device) or as its
   own USB device; both are setups.

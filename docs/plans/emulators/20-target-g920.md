@@ -1,6 +1,10 @@
 # Plan: emulators 20, target G920 (+ Driving Force Shifter)
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-02). Built as a catalogue entry (`tests/emulators/targets/G920.cpp`, `Targets.hpp`), checks
+shared by every target (`tests/emulators/TargetWalk.hpp`) and one parametrized test (`tests/TargetTest.cpp`,
+`Targets/TargetTest.*/g920`) instead of `TargetG920Test.cpp`. Not test code only: `TeePublisher` moved unchanged from
+`main.cpp` to `service/src/TeePublisher.hpp`, so `PushLoopRig` publishes the rotation as runLoop does
+(`Published::rotationDeg`, `Options::rotationChanges`). Index: `docs/plans/emulators/README.md`.
 Depends on: 01.
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md`, `docs/target-g920.md`.
 
