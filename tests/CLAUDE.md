@@ -15,9 +15,10 @@ build/tests/wheelbri_fuzz -max_total_time=600 <corpus folder>
   devices driven by "It is" (`RigDevice.hpp`), `RigSetup`, `TargetProbe` (report and HID level, `HidFields.hpp`),
   `Catalogue.hpp`. New persona: a `RigDeviceSpec` function in `emulators/rig/` (wheel bases: `WheelBase.hpp`, with
   `turn`, `turnDeg`, `sweep`; pedals: `Pedals.hpp`, with `pedal`, `pressAll`; H-pattern shifters: `HShifter.hpp`,
-  with `shiftTo`, `neutral`; sequential shifters: `SequentialShifter.hpp`, with `up`, `down`), listed in
-  `personas()` (`Catalogue.cpp`). UI side: `tests/ui/RigFakes.hpp`; a fake wheel's force feedback:
-  `FakeDevice::forceFeedback` (`FakeFfb`). Plans: `docs/plans/emulators/`.
+  with `shiftTo`, `neutral`; sequential shifters: `SequentialShifter.hpp`, with `up`, `down`; handbrakes:
+  `Handbrake.hpp`, with `pull`; button boxes: `ButtonBox.hpp`, with `mapEveryTargetButton`, as main or secondary
+  source), listed in `personas()` (`Catalogue.cpp`). UI side: `tests/ui/RigFakes.hpp`; a fake wheel's force
+  feedback: `FakeDevice::forceFeedback` (`FakeFfb`). Plans: `docs/plans/emulators/`.
 - Tests running a `wheelbri-uhid` take `UhidTestLock` (`ctest -j` must not run two at once).
 - Every `*Test.cpp` must be in a test program; one only Windows or only the other systems build goes in
   `WE_WINDOWS_ONLY_TESTS` / `WE_NOT_WINDOWS_TESTS` (`tests/CMakeLists.txt`), or the configure warns (fails in CI).

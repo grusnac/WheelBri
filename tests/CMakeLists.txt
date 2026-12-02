@@ -184,12 +184,13 @@ if(TARGET wheelbri_privileged)
     add_library(wheelbri_emulators STATIC emulators/PushEmulators.cpp emulators/RigDevice.cpp
         emulators/HidFields.cpp emulators/TargetProbe.cpp emulators/Catalogue.cpp emulators/rig/WheelBase.cpp
         emulators/rig/Pedals.cpp emulators/rig/HShifter.cpp emulators/rig/SequentialShifter.cpp
-        emulators/rig/Handbrake.cpp
+        emulators/rig/Handbrake.cpp emulators/rig/ButtonBox.cpp
         ${PROJECT_SOURCE_DIR}/service/src/ServiceLoop.cpp)
     target_include_directories(wheelbri_emulators PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/service/src)
     target_link_libraries(wheelbri_emulators PUBLIC wheelbri_privileged GTest::gtest)
     target_sources(wheelbri_tests PRIVATE PushLoopTest.cpp EmulatorFoundationTest.cpp RigWheelBaseTest.cpp
-        RigPedalsTest.cpp RigHShifterTest.cpp RigSequentialShifterTest.cpp RigHandbrakeTest.cpp)
+        RigPedalsTest.cpp RigHShifterTest.cpp RigSequentialShifterTest.cpp RigHandbrakeTest.cpp
+        RigButtonBoxTest.cpp)
     target_link_libraries(wheelbri_tests PRIVATE wheelbri_emulators)
 endif()
 
