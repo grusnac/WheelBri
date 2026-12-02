@@ -54,7 +54,9 @@ struct WalkRun {
 // buttons in that order, and a button's number and HID usage are the order's (TargetButton::number, hidUsage). The
 // HID report is the case's identity's (TargetOptions::makerIdentity): its button fields and axes (TargetCase). A
 // button never reported (TargetButton::reported: the RGT's Force) is in the published state (the Live view draws it)
-// and on no HID report, and the shim does not count it (reportedButtonCount).
+// and on no HID report, and the shim does not count it (reportedButtonCount). An accessory's buttons (the TMX's TH8A
+// and TSS: their own devices) are walked, and its report read, only when the entry lists them; a gear on an accessory
+// the entry leaves out (the TMX's TH8A) is checked in the published state and as absent from the wheel's report.
 
 // The entry against the spec and the descriptor: the same named buttons in the same order, their game numbers, the
 // rotation, the descriptor's buttons, axes (usage, range) and hat.

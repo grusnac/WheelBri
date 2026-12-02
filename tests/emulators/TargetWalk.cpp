@@ -74,13 +74,24 @@ TargetOptions optionsOf(const TargetCase& c) {
     return options;
 }
 
+// Whether the entry lists one of the accessory's buttons: only then does a walk read that accessory's own report.
+bool entryHasButtonOf(const TargetCase& c, const TargetProbe& probe, const Accessory& accessory) {
+    return std::any_of(c.entry->buttons.begin(), c.entry->buttons.end(), [&](const TargetButton& b) {
+        const std::optional<Accessory> on = accessoryOf(probe.profile(), *probe.buttonIndex(b.name));
+        return on && on->name == accessory.name;
+    });
+}
+
 // Exactly `name` pressed on the probe and, on the HID report that carries it, exactly its usage in the case's order;
 // nothing on the others. An empty name: nothing anywhere. A button the identity's report has no field for (the RGT's
 // Force, TargetButton::reported; the maker's RGT's Button 11, 12): pressed on the probe (the published state, which
-// the Live view draws), nothing on the HID.
+// the Live view draws), nothing on the HID. A target button the entry does not list (the TMX's TH8A gears, an
+// accessory's own entry): pressed on the probe, nothing on the wheel's HID report. An accessory's report is read only
+// when the entry lists one of its buttons.
 void expectOnly(const TargetCase& c, const TargetProbe& probe, const std::string_view name) {
     for (const TargetButton& b : c.entry->buttons) EXPECT_EQ(probe.pressed(b.name), b.name == name) << b.name;
     const TargetButton* const pressed = entryButton(c, name);
+    if (pressed == nullptr && !name.empty()) EXPECT_TRUE(probe.pressed(name)) << name << ", not in the entry";
     std::optional<Accessory> on;
     if (pressed != nullptr) on = accessoryOf(probe.profile(), *probe.buttonIndex(name));
     const std::vector<std::uint16_t> none;
@@ -88,6 +99,7 @@ void expectOnly(const TargetCase& c, const TargetProbe& probe, const std::string
     const bool onWheel = pressed != nullptr && !on && c.onHid(*pressed);
     EXPECT_EQ(wheelButtons(probe), onWheel ? mine : none) << "the wheel's HID report";
     for (const Accessory& a : probe.profile().accessories()) {
+        if (!entryHasButtonOf(c, probe, a)) continue;
         const auto report = probe.accessoryHid(a.name);
         EXPECT_EQ(hidButtons(probe.accessoryFields(a.name), report), on && on->name == a.name ? mine : none) << a.name;
     }
@@ -160,9 +172,12 @@ void checkEntryMatchesTarget(const TargetCase& c) {
     SCOPED_TRACE(traceOf(c));
     const TargetProbe probe(entry.profile, optionsOf(c));
     const IDeviceProfile& profile = probe.profile();
+    // The wheel's own named buttons; an accessory's (the TMX's TH8A, TSS) only when the entry lists any of them.
     std::vector<std::string_view> named;
     for (std::size_t i = 0; i < profile.buttonCount(); ++i) {
-        if (!profile.buttonName(i).empty()) named.push_back(profile.buttonName(i));
+        if (profile.buttonName(i).empty()) continue;
+        const std::optional<Accessory> on = accessoryOf(profile, i);
+        if (!on || entryHasButtonOf(c, probe, *on)) named.push_back(profile.buttonName(i));
     }
     std::vector<std::string_view> listed;
     for (const TargetButton& b : entry.buttons) {
@@ -216,7 +231,9 @@ void checkEveryButton(const TargetCase& c) {
     const RigSetup rig = walkRig();
     MapperConfig mapper = autoMapped(rig, entry.profile);
     TargetProbe probe(entry.profile, optionsOf(c));
-    const std::vector<BoxButton> mapped = mapEveryTargetButton(mapper, probe.profile(), rig.devices[kBox]);
+    // Every target button mapped, as the user could; the box presses only those the entry lists.
+    std::vector<BoxButton> mapped = mapEveryTargetButton(mapper, probe.profile(), rig.devices[kBox]);
+    std::erase_if(mapped, [&](const BoxButton& b) { return entryButton(c, b.name) == nullptr; });
     ASSERT_EQ(mapped.size(), entry.buttons.size());
     const std::optional<int> box = deviceNumber(mapper, rig.devices[kBox].id());
     ASSERT_TRUE(box.has_value());
