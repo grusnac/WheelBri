@@ -281,14 +281,15 @@ TEST(RigButtonBox, AFourthAccessoryGetsNoPlaceInTheMapping) {
         "[emulator]\ntarget_profile = tm_tmx\n"
         "[throttle]\naxis = 1234:0020/0\n"
         "[handbrake]\naxis = 346e:001f/2\n"
-        "[buttons]\ntarget_13 = 346e:001e/5\ntarget_0 = 1234:0050/0\n");
+        "[buttons]\ntarget_13 = 346e:001e/5\ntarget_24 = 1234:0050/0\n");   // read in target order: the box last
     const EmulatorConfigResult loaded = loadEmulatorConfig(parsed.document);
     const bool refused = std::any_of(loaded.errors.begin(), loaded.errors.end(), [](const std::string& e) {
         return e.find("1234:0050/0") != std::string::npos &&
                e.find("at most 3 accessories besides the wheel can be read at once") != std::string::npos;
     });
     EXPECT_TRUE(refused) << (loaded.errors.empty() ? std::string("no error") : loaded.errors.front());
-    EXPECT_EQ(loaded.config.mapper.buttonMap[0], kUnmapped);
+    EXPECT_EQ(loaded.config.mapper.buttonDevice[24], 0);   // the line is refused: its default stays
+    for (const DeviceId& id : loaded.config.mapper.accessories) EXPECT_FALSE(id == buttonBox().id());
 }
 
 // The four devices the loop reads still work with the box left out: throttle, a gear, the handbrake on the TMX.
