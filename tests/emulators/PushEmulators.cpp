@@ -3,10 +3,12 @@
 
 #include "wheelbri/DeviceProfile.hpp"
 #include "wheelbri/FfbController.hpp"
+#include "wheelbri/HidWheelDevice.hpp"
 #include "wheelbri/Mapper.hpp"
 
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 
 namespace wheelbri::emulators {
 
@@ -218,6 +220,20 @@ private:
     PushLoopRig& rig_;
 };
 
+// A state the loop sent to one of TeePublisher's others (runLoop: the TrueForce interface's port), recorded.
+class PushLoopRig::RecordingPublisher final : public IStatePublisher {
+public:
+    RecordingPublisher(VirtualClock& clock, std::vector<Published>& into) : clock_(clock), into_(into) {}
+    bool publish(const StatePacket& packet) override {
+        into_.push_back({clock_.now(), packet.report, packet.rotationDeg});
+        return true;
+    }
+
+private:
+    VirtualClock& clock_;
+    std::vector<Published>& into_;
+};
+
 // What the loop asks of the system, on the virtual clock: EmulatedWaitSet for the wait, each pass costing
 // passWorkNs (charged before the wait or sleep that follows it), the end of the run as a stop, and the window side
 // closing at closeWindowAtNs.
@@ -314,7 +330,14 @@ int PushLoopRig::run(const std::uint64_t endNs) {
     const std::string shortName = profile.identity().shortName;
     const bool spring = profile.identity().centringSpring;
     CountingPublisher publisher(*this);
-    service::TeePublisher tee(publisher, {}, options_.mapper.steering.targetRotationDeg);   // as runLoop
+    // As runLoop: with trueforce on, on a target that has the interface, the state goes there too.
+    RecordingPublisher trueForceState(clock_, trueForceStates_);
+    std::vector<IStatePublisher*> others;
+    if (const VirtualWheel* wheel = virtualWheel(options_.targetProfile);
+        options_.target.trueForce && wheel != nullptr && wheel->trueForce) {
+        others.push_back(&trueForceState);
+    }
+    service::TeePublisher tee(publisher, std::move(others), options_.mapper.steering.targetRotationDeg);
     tee_ = &tee;
     Pipeline pipeline(wheel_, mapper, profile, tee);
     pipeline.setAccessories(accessories_);

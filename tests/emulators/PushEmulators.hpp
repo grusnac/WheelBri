@@ -247,6 +247,9 @@ public:
     [[nodiscard]] const RecordingFfbSink& ffbSink() const { return sink_; }
     // Every state the loop published, in order.
     [[nodiscard]] const std::vector<Published>& published() const { return published_; }
+    // Every state the loop sent to the TrueForce interface (kTrueForceStatePort), in order: none unless
+    // Options::target.trueForce and the target has one, as runLoop.
+    [[nodiscard]] const std::vector<Published>& trueForceStates() const { return trueForceStates_; }
     // The last state published at or before `atNs` (nullptr: none yet).
     [[nodiscard]] const Published* publishedAt(std::uint64_t atNs) const;
     // When the loop sent the app's log level to the state's reader.
@@ -256,6 +259,7 @@ private:
     class System;
     class GameFfb;
     class CountingPublisher;
+    class RecordingPublisher;
 
     VirtualClock& clock_;
     EmulatedPushDevice& wheel_;
@@ -271,6 +275,7 @@ private:
     std::array<std::uint64_t, static_cast<std::size_t>(WakeReason::kCount)> wokenBy_{};
     std::vector<std::uint64_t> logLevelTimes_;
     std::vector<Published> published_;
+    std::vector<Published> trueForceStates_;
     Pipeline* pipeline_ = nullptr;   // during run()
     service::TeePublisher* tee_ = nullptr;   // during run()
     std::size_t liveChangesDone_ = 0;

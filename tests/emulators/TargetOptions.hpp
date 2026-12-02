@@ -13,6 +13,9 @@ struct TargetOptions {
     bool combinedPedals = false;                     // [pedals] combined (not on the RGT)
     RgtMode rgt;                                     // [tm_rgt] axes, pedal_set (the RGT only)
     bool tmxPedalsSwapped = false;                   // [tm_tmx] pedals (the TMX only)
+    // [emulator] trueforce (the app's TrueForce switch): the state goes to the TrueForce interface too, on a target
+    // that has one (VirtualWheel::trueForce: the G923).
+    bool trueForce = false;
 };
 
 }  // namespace wheelbri::emulators
