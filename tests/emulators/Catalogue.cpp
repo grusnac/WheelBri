@@ -76,6 +76,26 @@ MapperConfig autoMapped(const RigSetup& setup, const std::string_view profileNam
     return config.mapper;
 }
 
+namespace {
+
+// The mapping's device number for setup device `d` (0: the wheel), its accessory slot set as the Mapping tab writes it:
+// the one with its id, else the first free; the loop reads accessories in the setup's order, so the slot must be its
+// place. Throws std::invalid_argument when it is not.
+int deviceSlot(MapperConfig& mapper, const RigSetup& setup, const std::size_t d) {
+    if (d == 0) return 0;
+    const RigDeviceSpec& spec = setup.devices[d];
+    std::size_t slot = 0;
+    while (slot < mapper.accessories.size() && !mapper.accessories[slot].empty() &&
+           !(mapper.accessories[slot] == spec.id())) {
+        ++slot;
+    }
+    if (slot != d - 1) throw std::invalid_argument(spec.name + ": its slot is not its place in " + setup.name);
+    mapper.accessories[slot] = spec.id();
+    return static_cast<int>(slot) + 1;
+}
+
+}  // namespace
+
 void mapRigButton(MapperConfig& mapper, const RigSetup& setup, const std::string_view kind,
                   const std::string_view profileName, const std::string_view targetName) {
     std::size_t d = 0;
@@ -88,19 +108,24 @@ void mapRigButton(MapperConfig& mapper, const RigSetup& setup, const std::string
     if (targetName.empty() || to == profile->buttonCount()) {
         throw std::invalid_argument(std::string(profileName) + " has no button " + std::string(targetName));
     }
-    int device = 0;
-    if (d > 0) {
-        std::size_t slot = 0;
-        while (slot < mapper.accessories.size() && !mapper.accessories[slot].empty() &&
-               !(mapper.accessories[slot] == spec.id())) {
-            ++slot;
-        }
-        if (slot != d - 1) throw std::invalid_argument(spec.name + ": its slot is not its place in " + setup.name);
-        mapper.accessories[slot] = spec.id();
-        device = static_cast<int>(slot) + 1;
-    }
+    const int device = deviceSlot(mapper, setup, d);
     mapper.buttonMap[to] = spec.control(ControlType::Button, kind)->index;
     mapper.buttonDevice[to] = device;
+}
+
+PedalConfig mapRigAxis(MapperConfig& mapper, const RigSetup& setup, const std::size_t device,
+                       const std::string_view kind) {
+    if (device >= setup.devices.size()) {
+        throw std::invalid_argument(setup.name + " has no device " + std::to_string(device));
+    }
+    const RigControlSpec* const axis = setup.devices[device].control(ControlType::Axis, kind);
+    if (axis == nullptr) {
+        throw std::invalid_argument(setup.devices[device].name + " has no axis " + std::string(kind));
+    }
+    PedalConfig pedal;
+    pedal.sourceDevice = deviceSlot(mapper, setup, device);
+    pedal.sourceAxis = axis->index;
+    return pedal;
 }
 
 }  // namespace wheelbri::emulators

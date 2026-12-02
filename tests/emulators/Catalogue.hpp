@@ -36,4 +36,10 @@ inline constexpr std::array<std::string_view, 6> kTargets = {"g920", "g923", "g2
 void mapRigButton(MapperConfig& mapper, const RigSetup& setup, std::string_view kind, std::string_view profileName,
                   std::string_view targetName);
 
+// The axis `kind` ("It is") of setup device `device`, as the Mapping tab maps it to a target axis nothing auto-maps
+// (the RGT's levers: mapper.leftLever = mapRigAxis(...)); its accessory slot set as mapRigButton does, Invert off
+// (never taken from the Rig). Throws std::invalid_argument for no such device or axis, or a slot not its place.
+[[nodiscard]] PedalConfig mapRigAxis(MapperConfig& mapper, const RigSetup& setup, std::size_t device,
+                                     std::string_view kind);
+
 }  // namespace wheelbri::emulators

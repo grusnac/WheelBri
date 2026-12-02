@@ -7,6 +7,8 @@
 #include "emulators/RigDevice.hpp"
 #include "emulators/RigSetup.hpp"
 #include "emulators/TargetProbe.hpp"
+#include "emulators/rig/Handbrake.hpp"
+#include "emulators/rig/WheelBase.hpp"
 
 #include <gtest/gtest-spi.h>
 #include <gtest/gtest.h>
@@ -166,6 +168,28 @@ TEST(EmulatorFoundation, RigSetupHoldsFourDevices) {
     EXPECT_EQ(setup.rig().devices.size(), 5U);
     EXPECT_EQ(setup.device(DeviceKind::Wheel), &setup.devices[0]);
     EXPECT_EQ(setup.device(DeviceKind::Pedals), nullptr);
+}
+
+// An axis mapped by hand (mapRigAxis), as the Mapping tab maps the RGT's levers: the base's on device 0, an
+// accessory's on its slot (set to its id); a device or axis it has not, or a slot that is not its place, throws.
+TEST(EmulatorFoundation, MapRigAxisMapsOnTheDevicesSlot) {
+    const RigSetup rig{"R3 + HBP", {r3ThroughBase(), hbpOverUsb()}};
+    MapperConfig mapper;
+    const PedalConfig base = mapRigAxis(mapper, rig, 0, "Clutch");
+    EXPECT_EQ(base.sourceDevice, 0);
+    EXPECT_EQ(base.sourceAxis, 6);
+    EXPECT_FALSE(base.invert);
+    const PedalConfig hbp = mapRigAxis(mapper, rig, 1, "Handbrake");
+    EXPECT_EQ(hbp.sourceDevice, 1);
+    EXPECT_EQ(hbp.sourceAxis, 2);
+    EXPECT_EQ(mapper.accessories[0], hbpOverUsb().id());
+    EXPECT_THROW((void)mapRigAxis(mapper, rig, 1, "Clutch"), std::invalid_argument);
+    EXPECT_THROW((void)mapRigAxis(mapper, rig, 2, "Handbrake"), std::invalid_argument);
+    MapperConfig taken;
+    taken.accessories[0] = r3Alone().id();   // another device holds the HBP's place
+    taken.accessories[1] = r3Alone().id();
+    taken.accessories[2] = r3Alone().id();
+    EXPECT_THROW((void)mapRigAxis(taken, rig, 1, "Handbrake"), std::invalid_argument);
 }
 
 }  // namespace
