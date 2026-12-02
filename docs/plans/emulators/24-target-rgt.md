@@ -1,6 +1,15 @@
 # Plan: emulators 24, target RGT
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-02; tests pass on Linux, Windows to run). As built: the entry (`tests/emulators/targets/Rgt.cpp`)
+as both identities in the shared walk (`Targets/TargetTest.*/tm_rgt`, `tm_rgt_maker`; `TargetEntry::maker`,
+`TargetCase::identity`, `TargetOptions::makerIdentity`): the maker's has 10 buttons, Button 11 and 12 not on it, X
+-512..511, the pedal axes 0..255 and its right lever on Dial. Force (`TargetButton::reported`) is in the published state
+(the Live view draws it) and on no HID report, and the shim does not count it (`reportedButtonCount`). The six modes
+(`rgtModes()`) through each identity's HID report in `TargetRgtTest.cpp`, the levers mapped by hand (`mapRigAxis`) on
+the clutch pedal and the handbrake, so with Clutch they stay mapped and must not reach the game. The lever check is
+`leversProblem` (`StartNeeds.hpp`); Start refused in the app: `AppRun.RgtLeversNotMapped`. Thrustmaster's Clutch
+manual also lists 3 axes with the clutch (brake and clutch on Y) while saying 3 P switches to 5 axes; WheelBri keeps
+Clutch = 5 axes (the user's choice). Index: `docs/plans/emulators/README.md`.
 Depends on: 01.
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md`, `docs/target-rgt.md`.
 
