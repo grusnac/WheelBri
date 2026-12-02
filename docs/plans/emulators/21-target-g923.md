@@ -1,12 +1,14 @@
 # Plan: emulators 21, target G923 (+ TrueForce state)
 
-Status: done (2026-12-02; tests run on Linux, Windows not yet). As built: the entry (`tests/emulators/targets/G923.cpp`)
+Status: done (2026-12-02; tests pass on Windows and Linux). As built: the entry (`tests/emulators/targets/G923.cpp`)
 is the G920's plus 20-24 and unsigned axes (0..65535, `VirtualWheel::unsignedAxes`), walked by `TargetTest.cpp`
 (`Targets/TargetTest.*/g923`); the dial and TrueForce in `TargetG923Test.cpp`. TrueForce state: sent inside
 `ServiceLoop`, so `PushLoopRig` records it (`TargetOptions::trueForce`, `trueForceStates()`). `runLoop`
 (`service/src/main.cpp` 1228-1240) adds a publisher on `kTrueForceStatePort` to `TeePublisher`'s others (1250) when
 `config.trueForce` and the virtual wheel has TrueForce; `TeePublisher::publish` sends to it from `Pipeline::tick`.
-`walkAll` (`TargetWalk.hpp`) gives every recorded state, at any step spacing. Index: `docs/plans/emulators/README.md`.
+The recorded state also goes through the driver's part (`decodeStatePacket`, `TrueForceDevice::steering`): its
+status shows the wheel's angle as Logitech's DLL reads it (`TrueForceStatus.hpp`). `walkAll` (`TargetWalk.hpp`) gives
+every recorded state, at any step spacing. Index: `docs/plans/emulators/README.md`.
 Depends on: 01, 20 (copies its structure).
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md`, `20-target-g920.md`, `docs/target-g923.md`.
 
