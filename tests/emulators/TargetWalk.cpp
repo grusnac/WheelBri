@@ -71,9 +71,8 @@ Step onBase(std::function<void(EmulatedRigDevice&)> change) {
 
 RigSetup walkRig() { return {"R3 + pedals, HGP, button box", {mozaPedalsThroughBase(), hgpOverUsb(), buttonBox()}}; }
 
-std::vector<PushLoopRig::Published> walk(const RigSetup& setup, const std::string_view profile,
-                                         const MapperConfig& mapper, const TargetOptions& options,
-                                         const std::vector<Step>& steps) {
+WalkRun walkAll(const RigSetup& setup, const std::string_view profile, const MapperConfig& mapper,
+               const TargetOptions& options, const std::vector<Step>& steps, const std::uint64_t stepNs) {
     VirtualClock clock;
     std::deque<EmulatedPushDevice> push;
     std::vector<EmulatedRigDevice> devices;
@@ -83,7 +82,7 @@ std::vector<PushLoopRig::Published> walk(const RigSetup& setup, const std::strin
     }
     for (std::size_t i = 0; i < steps.size(); ++i) {
         steps[i](devices);
-        for (std::size_t d = 0; d < devices.size(); ++d) devices[d].toPushDevice(push[d], (i + 1) * 10 * kMs);
+        for (std::size_t d = 0; d < devices.size(); ++d) devices[d].toPushDevice(push[d], (i + 1) * stepNs);
     }
     PushLoopRig::Options loop;
     loop.targetProfile = std::string(profile);
@@ -96,12 +95,24 @@ std::vector<PushLoopRig::Published> walk(const RigSetup& setup, const std::strin
             if (setup.devices[d].id() == mapper.accessories[a]) rig.addAccessory(push[d]);
         }
     }
-    rig.run((steps.size() + 1) * 10 * kMs);
+    rig.run((steps.size() + 1) * stepNs);
+    return {rig.published(), rig.trueForceStates()};
+}
+
+std::vector<PushLoopRig::Published> walk(const RigSetup& setup, const std::string_view profile,
+                                         const MapperConfig& mapper, const TargetOptions& options,
+                                         const std::vector<Step>& steps) {
+    const WalkRun run = walkAll(setup, profile, mapper, options, steps);
     std::vector<PushLoopRig::Published> got;
     for (std::size_t i = 0; i < steps.size(); ++i) {
-        const PushLoopRig::Published* const p = rig.publishedAt((i + 1) * 10 * kMs + 5 * kMs);
-        EXPECT_NE(p, nullptr) << "step " << i;
-        got.push_back(p != nullptr ? *p : PushLoopRig::Published{0, neutralReport(), 0});
+        const std::uint64_t at = (i + 1) * 10 * kMs + 5 * kMs;
+        const PushLoopRig::Published* found = nullptr;   // the last one at or before `at` (PushLoopRig::publishedAt)
+        for (const PushLoopRig::Published& p : run.published) {
+            if (p.atNs > at) break;
+            found = &p;
+        }
+        EXPECT_NE(found, nullptr) << "step " << i;
+        got.push_back(found != nullptr ? *found : PushLoopRig::Published{0, neutralReport(), 0});
     }
     return got;
 }

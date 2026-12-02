@@ -29,7 +29,19 @@ namespace wheelbri::emulators {
 // One step of a walk: what changes on the rig's devices (in setup order) before it.
 using Step = std::function<void(std::vector<EmulatedRigDevice>&)>;
 
-// Runs `setup` on `profile` with `mapper` and `options`: step i at (i + 1) * 10 ms. What the game had 5 ms after each.
+// Everything a walk recorded, in order: every state the game got, and every one the TrueForce interface got
+// (PushLoopRig::trueForceStates: none unless TargetOptions::trueForce on a target that has it).
+struct WalkRun {
+    std::vector<PushLoopRig::Published> published;
+    std::vector<PushLoopRig::Published> trueForce;
+};
+
+// Runs `setup` on `profile` with `mapper` and `options`: step i at (i + 1) * `stepNs`, the run ending a step after the
+// last. Everything recorded.
+[[nodiscard]] WalkRun walkAll(const RigSetup& setup, std::string_view profile, const MapperConfig& mapper,
+                              const TargetOptions& options, const std::vector<Step>& steps,
+                              std::uint64_t stepNs = 10 * kMs);
+// The same, steps 10 ms apart: what the game had 5 ms after each.
 [[nodiscard]] std::vector<PushLoopRig::Published> walk(const RigSetup& setup, std::string_view profile,
                                                        const MapperConfig& mapper, const TargetOptions& options,
                                                        const std::vector<Step>& steps);
