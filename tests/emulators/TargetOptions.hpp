@@ -16,6 +16,9 @@ struct TargetOptions {
     // [emulator] trueforce (the app's TrueForce switch): the state goes to the TrueForce interface too, on a target
     // that has one (VirtualWheel::trueForce: the G923).
     bool trueForce = false;
+    // Start found the maker's own force feedback driver installed (makerFfbDriverInstalled): the target is presented
+    // as its maker's identity (makerVirtualWheel: the RGT's real descriptor), the same report through it.
+    bool makerIdentity = false;
 };
 
 }  // namespace wheelbri::emulators

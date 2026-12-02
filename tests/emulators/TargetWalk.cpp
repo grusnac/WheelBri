@@ -13,6 +13,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <deque>
@@ -37,38 +38,57 @@ const TargetAxis* entryAxis(const TargetEntry& entry, const ProbeAxis axis) {
     return nullptr;
 }
 
-std::uint16_t hidUsageOf(const TargetCase& c, const std::string_view name) {
+const TargetButton* entryButton(const TargetCase& c, const std::string_view name) {
     for (const TargetButton& b : c.entry->buttons) {
-        if (b.name == name) return b.hidUsage(c.order);
+        if (b.name == name) return &b;
     }
-    return 0;
+    return nullptr;
+}
+
+std::uint16_t hidUsageOf(const TargetCase& c, const std::string_view name) {
+    const TargetButton* const b = entryButton(c, name);
+    return b != nullptr ? b->hidUsage(c.order) : 0;
+}
+
+// How near an axis field must be: the walk's tolerance, or one step of a coarser field (the maker's 8-bit pedals).
+double tolOf(const HidField& f) {
+    return std::max(kTol, 1.0 / (static_cast<double>(f.logicalMax) - static_cast<double>(f.logicalMin)));
 }
 
 std::vector<std::uint16_t> wheelButtons(const TargetProbe& probe) {
     return hidButtons(probe.hidFields(), probe.hid().view());
 }
 
-// The profile, and the order when it is not the Driver one.
+// The profile, the order when it is not the Driver one, "maker" as the maker's identity.
 std::string traceOf(const TargetCase& c) {
-    return std::string(c.entry->profile) + (c.order == ButtonOrder::Native ? " native" : "");
+    return std::string(c.entry->profile) + (c.order == ButtonOrder::Native ? " native" : "") +
+           (c.maker() ? " maker" : "");
 }
 
-// The case's options: its button order, as runLoop sets it at Start.
+// The case's options: its button order, as runLoop sets it at Start, and its identity (the maker's when Start found
+// the maker's driver).
 TargetOptions optionsOf(const TargetCase& c) {
     TargetOptions options;
     options.buttonOrder = c.order;
+    options.makerIdentity = c.maker();
     return options;
 }
 
 // Exactly `name` pressed on the probe and, on the HID report that carries it, exactly its usage in the case's order;
-// nothing on the others. An empty name: nothing anywhere.
+// nothing on the others. An empty name, or a button never reported (the RGT's Force): nothing anywhere. A button the
+// identity's report has no field for (the maker's RGT: Button 11, 12): pressed on the probe, nothing on the HID.
 void expectOnly(const TargetCase& c, const TargetProbe& probe, const std::string_view name) {
-    for (const TargetButton& b : c.entry->buttons) EXPECT_EQ(probe.pressed(b.name), b.name == name) << b.name;
+    const TargetButton* const pressed = entryButton(c, name);
+    const bool inReport = pressed != nullptr && pressed->reported;
+    for (const TargetButton& b : c.entry->buttons) {
+        EXPECT_EQ(probe.pressed(b.name), inReport && b.name == name) << b.name;
+    }
     std::optional<Accessory> on;
-    if (!name.empty()) on = accessoryOf(probe.profile(), *probe.buttonIndex(name));
+    if (inReport) on = accessoryOf(probe.profile(), *probe.buttonIndex(name));
     const std::vector<std::uint16_t> none;
     const std::vector<std::uint16_t> mine = {hidUsageOf(c, name)};
-    EXPECT_EQ(wheelButtons(probe), name.empty() || on ? none : mine) << "the wheel's HID report";
+    const bool onWheel = inReport && !on && c.onHid(*pressed);
+    EXPECT_EQ(wheelButtons(probe), onWheel ? mine : none) << "the wheel's HID report";
     for (const Accessory& a : probe.profile().accessories()) {
         const auto report = probe.accessoryHid(a.name);
         EXPECT_EQ(hidButtons(probe.accessoryFields(a.name), report), on && on->name == a.name ? mine : none) << a.name;
@@ -149,7 +169,9 @@ void checkEntryMatchesTarget(const TargetCase& c) {
     std::vector<std::string_view> listed;
     for (const TargetButton& b : entry.buttons) {
         listed.push_back(b.name);
-        EXPECT_EQ(probe.gameNumber(b.name), b.number(c.order)) << b.name;
+        if (b.reported) {
+            EXPECT_EQ(probe.gameNumber(b.name), b.number(c.order)) << b.name;
+        }
     }
     EXPECT_EQ(listed, named);
     for (const int u : entry.unused) {
@@ -162,15 +184,20 @@ void checkEntryMatchesTarget(const TargetCase& c) {
     const std::vector<HidField>& fields = probe.hidFields();
     std::size_t buttons = 0;
     for (const HidField& f : fields) buttons += f.usagePage == kPageButton ? 1 : 0;
-    EXPECT_EQ(buttons, entry.hidButtons);
+    EXPECT_EQ(buttons, c.hidButtons());
     for (const TargetButton& b : entry.buttons) {
         if (accessoryOf(profile, *probe.buttonIndex(b.name))) continue;   // on its accessory's report
-        EXPECT_NE(findField(fields, kPageButton, b.hidUsage(c.order)), nullptr) << b.name;
+        const HidField* const f = findField(fields, kPageButton, b.hidUsage(c.order));
+        if (c.onHid(b)) {
+            EXPECT_NE(f, nullptr) << b.name;
+        } else {
+            EXPECT_EQ(f, nullptr) << b.name << ": no field";
+        }
     }
     for (const int u : entry.unused) {
         EXPECT_NE(findField(fields, kPageButton, static_cast<std::uint16_t>(u)), nullptr) << u;
     }
-    for (const TargetAxis& a : entry.axes) {
+    for (const TargetAxis& a : c.axes()) {
         const HidField* const f = findField(fields, kPageGenericDesktop, a.usage, a.nth);
         ASSERT_NE(f, nullptr) << "usage " << a.usage;
         EXPECT_EQ(f->logicalMin, a.logicalMin) << "usage " << a.usage;
@@ -209,6 +236,10 @@ void checkEveryButton(const TargetCase& c) {
         SCOPED_TRACE(mapped[i].name);
         probe.take(got[i].report);
         expectOnly(c, probe, mapped[i].name);
+        const TargetButton* const b = entryButton(c, mapped[i].name);
+        if (b != nullptr && !b->reported) {
+            EXPECT_EQ(got[i].report.buttons, 0U) << "never reported";
+        }
     }
     for (std::size_t i = 0; i < entry.unused.size(); ++i) {
         SCOPED_TRACE("unused " + std::to_string(entry.unused[i]));
@@ -305,7 +336,7 @@ void checkAxes(const TargetCase& c) {
                 default: return std::nullopt;   // not moved by this walk (the RGT's levers, the TMX's handbrake)
             }
         };
-        for (const TargetAxis& a : entry.axes) {
+        for (const TargetAxis& a : c.axes()) {
             const std::optional<double> want = expected(a.axis);
             if (!want) continue;
             SCOPED_TRACE("usage " + std::to_string(a.usage));
@@ -314,7 +345,7 @@ void checkAxes(const TargetCase& c) {
             ASSERT_NE(f, nullptr);
             const std::optional<std::int64_t> value = probe.hidValue(kPageGenericDesktop, a.usage, a.nth);
             ASSERT_TRUE(value.has_value());
-            EXPECT_NEAR(fractionOf(*f, *value), a.restsAtMax ? 1.0 - *want : *want, kTol);
+            EXPECT_NEAR(fractionOf(*f, *value), a.restsAtMax ? 1.0 - *want : *want, tolOf(*f));
             if (a.axis == ProbeAxis::Steering && poses[i].steering == 0.0F) {
                 EXPECT_EQ(*value, a.logicalMin + (std::int64_t{a.logicalMax} - a.logicalMin + 1) / 2) << "centre";
             }

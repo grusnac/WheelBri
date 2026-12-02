@@ -17,8 +17,11 @@ DeviceProfileSpec targetSpec(const std::string_view profileName) {
 
 TargetProbe::TargetProbe(const std::string_view profileName, const TargetOptions options)
     : name_(profileName), options_(options), spec_(targetSpec(profileName)), profile_(spec_),
-      wheel_(virtualWheel(profileName)) {
-    if (wheel_ == nullptr) throw std::invalid_argument("no virtual wheel for " + name_);
+      wheel_(options.makerIdentity ? makerVirtualWheel(profileName) : virtualWheel(profileName)) {
+    if (wheel_ == nullptr) {
+        const std::string what = options.makerIdentity ? "no maker's identity for " : "no virtual wheel for ";
+        throw std::invalid_argument(what + name_);
+    }
     fields_ = inputFields(reportDescriptorFor(*wheel_));
 }
 

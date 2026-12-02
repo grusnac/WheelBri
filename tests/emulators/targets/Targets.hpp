@@ -10,6 +10,7 @@
 #include "emulators/TargetProbe.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -20,6 +21,7 @@ struct TargetButton {
     std::string_view name;
     int gameNumber = 0;      // the Driver order: joy.cpl's, from 1 (an accessory's from its own 1)
     int nativeNumber = -1;   // the Native order: the app's, from 0 (joy.cpl shows it + 1); -1: no native order
+    bool reported = true;    // false: WheelBri's own, never in a report (the RGT's Force: IDeviceProfile::forceButton)
 
     [[nodiscard]] int number(const ButtonOrder order) const {
         return order == ButtonOrder::Native ? nativeNumber : gameNumber;
@@ -52,6 +54,14 @@ struct TargetCore {
     std::string_view targetName;
 };
 
+// The maker's identity of a target (makerVirtualWheel: the RGT when Thrustmaster's driver is installed): the same
+// pipeline and named buttons, read through its own descriptor (reportDescriptorFor).
+struct MakerIdentity {
+    std::size_t hidButtons = 0;      // button fields on its report
+    std::vector<int> notOnHid;       // game numbers pressed in the report that it has no field for (the RGT's 11, 12)
+    std::vector<TargetAxis> axes;    // on its report
+};
+
 struct TargetEntry {
     std::string_view profile;               // makeProfile's name
     float maxRotationDeg = 0.0F;            // full lock to full lock
@@ -64,12 +74,24 @@ struct TargetEntry {
     bool combinedPedals = false;            // [pedals] combined offered
     std::vector<TargetCore> core;           // every core input (kCoreButtonKinds), in that order
     std::vector<ButtonOrder> orders = {ButtonOrder::Driver};   // the [buttons] orders it offers
+    std::optional<MakerIdentity> maker = std::nullopt;   // its maker's identity, when it has one
 };
 
-// One walk of the shared checks: an entry in one of its orders.
+// Which of a target's identities a game sees: WheelBri's own, or the maker's (TargetEntry::maker).
+enum class Identity : std::uint8_t { WheelBri, Maker };
+
+// One walk of the shared checks: an entry in one of its orders, as one of its identities.
 struct TargetCase {
     const TargetEntry* entry = nullptr;
     ButtonOrder order = ButtonOrder::Driver;
+    Identity identity = Identity::WheelBri;
+
+    [[nodiscard]] bool maker() const { return identity == Identity::Maker; }
+    // The identity's report: its button fields and axes.
+    [[nodiscard]] std::size_t hidButtons() const { return maker() ? entry->maker->hidButtons : entry->hidButtons; }
+    [[nodiscard]] const std::vector<TargetAxis>& axes() const { return maker() ? entry->maker->axes : entry->axes; }
+    // Whether the identity's report has a field for that button (reported, and not one the maker's lacks).
+    [[nodiscard]] bool onHid(const TargetButton& button) const;
 };
 
 [[nodiscard]] const TargetEntry& g920Entry();
@@ -79,7 +101,7 @@ struct TargetCase {
 
 // Every target with an entry; plans 22-25 add theirs.
 [[nodiscard]] std::vector<const TargetEntry*> targetEntries();
-// Every entry in each of its orders.
+// Every entry in each of its orders, as each of its identities.
 [[nodiscard]] std::vector<TargetCase> targetCases();
 
 }  // namespace wheelbri::emulators

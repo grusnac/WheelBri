@@ -49,7 +49,8 @@ public:
     [[nodiscard]] float axis(ProbeAxis axis) const;
     [[nodiscard]] std::int8_t hat() const { return report_.hat; }
 
-    // The HID input report the virtual wheel sends for the report, and its descriptor's input fields.
+    // The HID input report the virtual wheel sends for the report, and its descriptor's input fields: WheelBri's
+    // identity's, or the maker's (TargetOptions::makerIdentity).
     [[nodiscard]] InputReport hid() const;
     [[nodiscard]] const std::vector<HidField>& hidFields() const { return fields_; }
     // A field of hid() by usage (`nth` of that usage); nullopt: no such field.

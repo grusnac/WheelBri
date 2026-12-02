@@ -13,9 +13,11 @@
 
 namespace wheelbri::emulators {
 
-// The case's name: the profile, "_native" after it in the Native order (g25, g25_native).
+// The case's name: the profile, "_native" after it in the Native order (g25, g25_native), "_maker" as its maker's
+// identity (tm_rgt_maker).
 std::string caseName(const TargetCase& c) {
-    return std::string(c.entry->profile) + (c.order == ButtonOrder::Native ? "_native" : "");
+    return std::string(c.entry->profile) + (c.order == ButtonOrder::Native ? "_native" : "") +
+           (c.maker() ? "_maker" : "");
 }
 
 // gtest prints the parameter by its name, not its bytes.
