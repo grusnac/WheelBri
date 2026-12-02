@@ -19,7 +19,8 @@ build/tests/wheelbri_fuzz -max_total_time=600 <corpus folder>
   `Handbrake.hpp`, with `pull`; button boxes: `ButtonBox.hpp`, with `mapEveryTargetButton`, as main or secondary
   source), listed in `personas()` (`Catalogue.cpp`). Targets: an entry per target in `emulators/targets/` (from its
   `docs/target-*.md`), walked by `TargetWalk.hpp`'s checks in `TargetTest.cpp` (parametrized; a new entry goes in
-  `targetEntries()`). UI side: `tests/ui/RigFakes.hpp`; a fake wheel's force
+  `targetEntries()`; `walkAll` for every recorded state, the TrueForce interface's too:
+  `TargetOptions::trueForce`). UI side: `tests/ui/RigFakes.hpp`; a fake wheel's force
   feedback: `FakeDevice::forceFeedback` (`FakeFfb`). Plans: `docs/plans/emulators/`.
 - Tests running a `wheelbri-uhid` take `UhidTestLock` (`ctest -j` must not run two at once).
 - Every `*Test.cpp` must be in a test program; one only Windows or only the other systems build goes in
