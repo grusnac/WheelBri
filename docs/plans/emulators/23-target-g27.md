@@ -1,6 +1,9 @@
 # Plan: emulators 23, target G27
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-02; tests pass on Linux, Windows to run). As built: the entry (`tests/emulators/targets/G27.cpp`)
+in both orders in the shared walk (`Targets/TargetTest.*/g27`, `g27_native`): every button, gear, core input, axis and
+the 23 HID buttons there; `TargetG27Test.cpp` adds the six wheel buttons pressed together (six bits, both orders).
+Index: `docs/plans/emulators/README.md`.
 Depends on: 01, 22 (same structure).
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md`, `22-target-g25.md`, `docs/target-g27.md`.
 
