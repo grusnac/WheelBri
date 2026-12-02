@@ -264,7 +264,9 @@ TEST(RigSequentialShifter, UnmappedPressesNothing) {
             for (const PushLoopRig::Published& p : published) {
                 probe.take(p.report);
                 for (const std::string& name : targetSpec(target).buttonNames) {
-                    if (!name.empty()) EXPECT_FALSE(probe.pressed(name)) << name << " at " << p.atNs;
+                    if (!name.empty()) {
+                        EXPECT_FALSE(probe.pressed(name)) << name << " at " << p.atNs;
+                    }
                 }
             }
         }
