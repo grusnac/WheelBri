@@ -50,23 +50,30 @@ struct WalkRun {
 [[nodiscard]] std::vector<std::uint16_t> hidButtons(const std::vector<HidField>& fields,
                                                     std::span<const std::uint8_t> report);
 
+// Every check runs the case's entry in the case's button order (TargetOptions::buttonOrder): the loop publishes the
+// buttons in that order, and a button's number and HID usage are the order's (TargetButton::number, hidUsage).
+
 // The entry against the spec and the descriptor: the same named buttons in the same order, their game numbers, the
 // rotation, the descriptor's buttons, axes (usage, range) and hat.
-void checkEntryMatchesTarget(const TargetEntry& entry);
+void checkEntryMatchesTarget(const TargetCase& c);
 // Every named button from the box, one at a time: exactly that one on the probe, and on the HID report that carries it
-// (an accessory's own, else the wheel's) exactly its game number. An unused number mapped from the box: never pressed.
-void checkEveryButton(const TargetEntry& entry);
+// (an accessory's own, else the wheel's) exactly its usage. An unused number mapped from the box: never pressed.
+void checkEveryButton(const TargetCase& c);
 // Every gear of the HGP, auto-mapped, one at a time: the entry's target button alone on both levels, or nothing.
-void checkGears(const TargetEntry& entry);
+void checkGears(const TargetCase& c);
+// Every core input of the R3's rim (A, B, X, Y, the paddles), auto-mapped, one at a time: the entry's target button
+// alone on both levels (the G25's and G27's black diamond for A, B, X, Y).
+void checkCoreButtons(const TargetCase& c);
 // Steering full left, centre, full right, each pedal at 0, 0.5 and 1: the probe's axis and the entry's HID field, the
-// steering's centre in the middle of its logical range.
-void checkAxes(const TargetEntry& entry);
+// steering's centre in the middle of its logical range; a combined pedals axis (the G25's and G27's Slider 0) always
+// carries them, whether combined pedals are on or not.
+void checkAxes(const TargetCase& c);
 // The D-pad's 8 directions and centre: the report's hat and the HID hat (centre: outside its logical range, null).
-void checkHat(const TargetEntry& entry);
+void checkHat(const TargetCase& c);
 // Combined pedals on (an entry that offers them): the throttle's field carries both, the brake's rests in the middle,
 // the clutch its own.
-void checkCombinedPedals(const TargetEntry& entry);
+void checkCombinedPedals(const TargetCase& c);
 // The published rotation (StatePacket::rotationDeg) follows the mapping's, up to the target's most.
-void checkRotation(const TargetEntry& entry);
+void checkRotation(const TargetCase& c);
 
 }  // namespace wheelbri::emulators

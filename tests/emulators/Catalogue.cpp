@@ -9,7 +9,12 @@
 #include "rig/WheelBase.hpp"
 
 #include "wheelbri/AutoMap.hpp"
+#include "wheelbri/DeviceProfile.hpp"
 #include "wheelbri/EmulatorConfig.hpp"
+
+#include <memory>
+#include <stdexcept>
+#include <string>
 
 namespace wheelbri::emulators {
 
@@ -69,6 +74,33 @@ MapperConfig autoMapped(const RigSetup& setup, const std::string_view profileNam
     config.autoInputs.buttons.fill(true);
     (void)applyRig(config, setup.rig());
     return config.mapper;
+}
+
+void mapRigButton(MapperConfig& mapper, const RigSetup& setup, const std::string_view kind,
+                  const std::string_view profileName, const std::string_view targetName) {
+    std::size_t d = 0;
+    while (d < setup.devices.size() && setup.devices[d].control(ControlType::Button, kind) == nullptr) ++d;
+    if (d == setup.devices.size()) throw std::invalid_argument(setup.name + " has no " + std::string(kind));
+    const RigDeviceSpec& spec = setup.devices[d];
+    const std::unique_ptr<IDeviceProfile> profile = makeProfile(profileName);
+    std::size_t to = 0;
+    while (to < profile->buttonCount() && profile->buttonName(to) != targetName) ++to;
+    if (targetName.empty() || to == profile->buttonCount()) {
+        throw std::invalid_argument(std::string(profileName) + " has no button " + std::string(targetName));
+    }
+    int device = 0;
+    if (d > 0) {
+        std::size_t slot = 0;
+        while (slot < mapper.accessories.size() && !mapper.accessories[slot].empty() &&
+               !(mapper.accessories[slot] == spec.id())) {
+            ++slot;
+        }
+        if (slot != d - 1) throw std::invalid_argument(spec.name + ": its slot is not its place in " + setup.name);
+        mapper.accessories[slot] = spec.id();
+        device = static_cast<int>(slot) + 1;
+    }
+    mapper.buttonMap[to] = spec.control(ControlType::Button, kind)->index;
+    mapper.buttonDevice[to] = device;
 }
 
 }  // namespace wheelbri::emulators

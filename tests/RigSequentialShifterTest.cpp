@@ -18,7 +18,6 @@
 #include <array>
 #include <deque>
 #include <functional>
-#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -39,8 +38,8 @@ struct SeqCase {
     std::string_view downName;
 };
 // Up on the right paddle (Forza Horizon 5's TMX profile: shift up 1, the R Paddle; down 0). The G25 in sequential mode
-// presses Gear 1 and Gear 2 (docs/target-g25.md), which of them for up is not documented: up on Gear 1 is a choice.
-// The G27 has no sequential mode (docs/plans/g25-shifter-modes.md): there Gear 1 / Gear 2 is only a mapping.
+// presses Gear 1 for up and Gear 2 for down (docs/plans/g25-sequential-mode.md, from a G25 owner's report).
+// The G27 has no sequential mode (docs/plans/g25-sequential-mode.md): there Gear 1 / Gear 2 is only a mapping.
 constexpr std::array<SeqCase, 10> kCases = {{
     {"g920", "R Paddle", "L Paddle"},
     {"g923", "R Paddle", "L Paddle"},
@@ -62,36 +61,12 @@ std::size_t shifterDevice(const RigSetup& setup) {
     throw std::invalid_argument(setup.name + " has no sequential shifter");
 }
 
-// The session's mapping for `setup` on `target` (autoMapped), then `kind` on the shifter mapped to the target button
-// called `name`, as the Mapping tab writes it ("1234:0031/0" for an accessory's button).
-void mapButton(MapperConfig& mapper, const RigSetup& setup, const TargetProbe& probe, const std::string_view kind,
-               const std::string_view name) {
-    const std::size_t d = shifterDevice(setup);
-    const RigDeviceSpec& spec = setup.devices[d];
-    const std::optional<std::size_t> to = probe.buttonIndex(name);
-    ASSERT_TRUE(to.has_value()) << name;
-    int device = 0;
-    if (d > 0) {
-        // The accessory's slot: the one with its id, else the first free (the loop reads accessories in setup order).
-        std::size_t slot = 0;
-        while (slot < mapper.accessories.size() && !mapper.accessories[slot].empty() &&
-               !(mapper.accessories[slot] == spec.id())) {
-            ++slot;
-        }
-        ASSERT_LT(slot, mapper.accessories.size());
-        ASSERT_EQ(slot, d - 1) << "the loop gets the accessories in the setup's order";
-        mapper.accessories[slot] = spec.id();
-        device = static_cast<int>(slot) + 1;
-    }
-    mapper.buttonMap[*to] = spec.control(ControlType::Button, kind)->index;
-    mapper.buttonDevice[*to] = device;
-}
-
+// The session's mapping for `setup` on `target` (autoMapped), then Shift up and Shift down mapped as the case says
+// (mapRigButton: as the Mapping tab writes them).
 MapperConfig mappedTo(const RigSetup& setup, const SeqCase& c) {
     MapperConfig mapper = autoMapped(setup, c.target);
-    const TargetProbe probe(c.target);
-    mapButton(mapper, setup, probe, "Shift up", c.upName);
-    mapButton(mapper, setup, probe, "Shift down", c.downName);
+    mapRigButton(mapper, setup, "Shift up", c.target, c.upName);
+    mapRigButton(mapper, setup, "Shift down", c.target, c.downName);
     return mapper;
 }
 

@@ -13,26 +13,30 @@
 
 namespace wheelbri::emulators {
 
-// gtest prints the parameter by its profile name, not its address.
-void PrintTo(const TargetEntry* const entry, std::ostream* const out) { *out << entry->profile; }
+// The case's name: the profile, "_native" after it in the Native order (g25, g25_native).
+std::string caseName(const TargetCase& c) {
+    return std::string(c.entry->profile) + (c.order == ButtonOrder::Native ? "_native" : "");
+}
+
+// gtest prints the parameter by its name, not its bytes.
+void PrintTo(const TargetCase& c, std::ostream* const out) { *out << caseName(c); }
 
 namespace {
 
-class TargetTest : public ::testing::TestWithParam<const TargetEntry*> {};
+class TargetTest : public ::testing::TestWithParam<TargetCase> {};
 
 // The entry is the target's docs: the spec's named buttons, game numbers, rotation and the descriptor's fields match it.
-TEST_P(TargetTest, TheEntryMatchesTheTarget) { checkEntryMatchesTarget(*GetParam()); }
-TEST_P(TargetTest, EveryNamedButtonOnBothLevels) { checkEveryButton(*GetParam()); }
-TEST_P(TargetTest, EveryGearOnBothLevels) { checkGears(*GetParam()); }
-TEST_P(TargetTest, AxesOnBothLevels) { checkAxes(*GetParam()); }
-TEST_P(TargetTest, HatOnBothLevels) { checkHat(*GetParam()); }
-TEST_P(TargetTest, CombinedPedalsOnBothLevels) { checkCombinedPedals(*GetParam()); }
-TEST_P(TargetTest, ThePublishedRotationFollowsTheMapping) { checkRotation(*GetParam()); }
+TEST_P(TargetTest, TheEntryMatchesTheTarget) { checkEntryMatchesTarget(GetParam()); }
+TEST_P(TargetTest, EveryNamedButtonOnBothLevels) { checkEveryButton(GetParam()); }
+TEST_P(TargetTest, EveryGearOnBothLevels) { checkGears(GetParam()); }
+TEST_P(TargetTest, EveryCoreButtonOnBothLevels) { checkCoreButtons(GetParam()); }
+TEST_P(TargetTest, AxesOnBothLevels) { checkAxes(GetParam()); }
+TEST_P(TargetTest, HatOnBothLevels) { checkHat(GetParam()); }
+TEST_P(TargetTest, CombinedPedalsOnBothLevels) { checkCombinedPedals(GetParam()); }
+TEST_P(TargetTest, ThePublishedRotationFollowsTheMapping) { checkRotation(GetParam()); }
 
-INSTANTIATE_TEST_SUITE_P(Targets, TargetTest, ::testing::ValuesIn(targetEntries()),
-                         [](const ::testing::TestParamInfo<const TargetEntry*>& info) {
-                             return std::string(info.param->profile);
-                         });
+INSTANTIATE_TEST_SUITE_P(Targets, TargetTest, ::testing::ValuesIn(targetCases()),
+                         [](const ::testing::TestParamInfo<TargetCase>& info) { return caseName(info.param); });
 
 }  // namespace
 }  // namespace wheelbri::emulators

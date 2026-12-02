@@ -29,4 +29,11 @@ inline constexpr std::array<std::string_view, 6> kTargets = {"g920", "g923", "g2
 // from_rig, every input left to it), filled by applyRig (AutoMap.hpp) as the service does before Start.
 [[nodiscard]] MapperConfig autoMapped(const RigSetup& setup, std::string_view profileName);
 
+// The button `kind` ("It is") of the first device of `setup` that has one, mapped to the target button called
+// `targetName`, as the Mapping tab writes it: an accessory's on its slot (the one with its id, else the first free;
+// the loop reads accessories in the setup's order, so the slot must be its place). Throws std::invalid_argument when
+// no device has `kind`, the target has no such button, or the slot is not the device's place.
+void mapRigButton(MapperConfig& mapper, const RigSetup& setup, std::string_view kind, std::string_view profileName,
+                  std::string_view targetName);
+
 }  // namespace wheelbri::emulators

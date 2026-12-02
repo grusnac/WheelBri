@@ -26,6 +26,12 @@ const TargetEntry& g920Entry() {
         .gears = {{"Gear 1", "Gear 1"}, {"Gear 2", "Gear 2"}, {"Gear 3", "Gear 3"}, {"Gear 4", "Gear 4"},
                   {"Gear 5", "Gear 5"}, {"Gear 6", "Gear 6"}, {"Gear 7", ""},       {"Reverse", "Gear R"}},
         .combinedPedals = true,
+        .core = {{"A", "A"},
+                 {"B", "B"},
+                 {"X", "X"},
+                 {"Y", "Y"},
+                 {"L Paddle", "L Paddle"},
+                 {"R Paddle", "R Paddle"}},
     };
     return entry;
 }
