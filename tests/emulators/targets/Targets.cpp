@@ -3,6 +3,6 @@
 
 namespace wheelbri::emulators {
 
-std::vector<const TargetEntry*> targetEntries() { return {&g920Entry()}; }
+std::vector<const TargetEntry*> targetEntries() { return {&g920Entry(), &g923Entry()}; }
 
 }  // namespace wheelbri::emulators

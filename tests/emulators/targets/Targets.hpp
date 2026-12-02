@@ -49,8 +49,9 @@ struct TargetEntry {
 };
 
 [[nodiscard]] const TargetEntry& g920Entry();
+[[nodiscard]] const TargetEntry& g923Entry();   // the G920's, with its own extras
 
-// Every target with an entry; plans 21-25 add theirs.
+// Every target with an entry; plans 22-25 add theirs.
 [[nodiscard]] std::vector<const TargetEntry*> targetEntries();
 
 }  // namespace wheelbri::emulators
