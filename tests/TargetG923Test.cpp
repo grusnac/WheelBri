@@ -9,10 +9,16 @@
 #include "emulators/rig/ButtonBox.hpp"
 #include "emulators/rig/WheelBase.hpp"
 
+#include "TrueForceStatus.hpp"
+
+#include "wheelbri/StatePacket.hpp"
+#include "wheelbri/TrueForce.hpp"
+
 #include <gtest/gtest.h>
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -116,6 +122,47 @@ TEST(TargetG923, TrueForceStateFollowsTheSteering) {
         atSteps.push_back(last->report.steering);
     }
     for (std::size_t i = 1; i < atSteps.size(); ++i) EXPECT_GT(atSteps[i], atSteps[i - 1]) << "step " << i;
+}
+
+// TrueForce on, rotation 540: the rig's wheel turned to known angles, each state the interface got read as the
+// driver reads it (decodeStatePacket, then TrueForceDevice::steering in a session), and its status as Logitech's DLL
+// reads it: the same angle (+ = left).
+TEST(TargetG923, TrueForceStatusShowsTheWheelsAngle) {
+    // The R3's own software set to the same rotation, as the app tells the user: the axis goes through 1:1, end stop
+    // to full lock (MapperConfig::targetRotationDeg).
+    RigSetup rig = walkRig();
+    rig.devices[kBase].rotationDeg = 540.0F;
+    MapperConfig mapper = autoMapped(rig, "g923");
+    mapper.steering.targetRotationDeg = 540.0F;
+    TargetOptions options;
+    options.trueForce = true;
+    const std::vector<float> degrees = {-270.0F, -90.0F, 0.0F, 90.0F, 270.0F};
+    std::vector<Step> steps;
+    for (const float deg : degrees) {
+        steps.push_back([deg](std::vector<EmulatedRigDevice>& d) { turnDeg(d[kBase], deg); });
+    }
+    const WalkRun run = walkAll(rig, "g923", mapper, options, steps);
+    TrueForceDevice device([](LogLevel, const std::string&) {});
+    std::vector<std::uint8_t> start{kTrueForceReportId, 0, 0, 0, 0x03, 0x01};   // the SDK starts a session
+    start.resize(kTrueForceReportSize, 0);
+    (void)device.output(start, 0);
+    ASSERT_TRUE(device.running());
+    for (std::size_t step = 0; step < degrees.size(); ++step) {
+        SCOPED_TRACE("at " + std::to_string(degrees[step]) + " degrees");
+        const std::uint64_t at = (step + 1) * 10 * kMs + 5 * kMs;
+        const PushLoopRig::Published* last = nullptr;
+        for (const PushLoopRig::Published& p : run.trueForce) {
+            if (p.atNs <= at) last = &p;
+        }
+        ASSERT_NE(last, nullptr);
+        const auto wire = encode(StatePacket{0, last->rotationDeg, last->report});
+        const std::optional<StatePacket> packet = decodeStatePacket(wire);
+        ASSERT_TRUE(packet.has_value());
+        const std::optional<TrueForceDevice::Report> status =
+            device.steering(packet->report.steering, packet->rotationDeg, static_cast<std::int64_t>(at / kUs));
+        ASSERT_TRUE(status.has_value());
+        EXPECT_NEAR(angleDegrees(*status), -degrees[step], 0.1);
+    }
 }
 
 // TrueForce off on the G923, or on for a target without the interface (the G920): nothing goes there.

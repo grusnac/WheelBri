@@ -2,6 +2,8 @@
 #include "wheelbri/HidWheelDevice.hpp"
 #include "wheelbri/TrueForce.hpp"
 
+#include "TrueForceStatus.hpp"
+
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -147,18 +149,7 @@ struct Device {
     }
 };
 
-// Counts a turn as Logitech's DLL works them out: p4 * p5, in float32 as it multiplies them.
-double countsPerTurn() {
-    return static_cast<double>(TrueForceDevice::parameter(0x04) * TrueForceDevice::parameter(0x05));
-}
-
-// The angle and speed as Logitech's DLL works them out of a status: -(position - range / 2) / (p4 * p5) turns.
-double angleDegrees(const TrueForceDevice::Report& r) {
-    const auto position = static_cast<double>(r[6] | (r[7] << 8) | (r[8] << 16));
-    const auto range = static_cast<double>(r[22] | (r[23] << 8) | (r[24] << 16));
-    return -(position - std::floor(range / 2.0)) / countsPerTurn() * 360.0;
-}
-
+// The speed as Logitech's DLL works it out of a status (the angle: TrueForceStatus.hpp).
 double speedDegreesPerSecond(const TrueForceDevice::Report& r) {
     const std::uint32_t raw = r[17] | (r[18] << 8) | (r[19] << 16) | (static_cast<std::uint32_t>(r[20]) << 24);
     return -static_cast<double>(static_cast<std::int64_t>(raw) - 0x80000000LL) / countsPerTurn() * 360.0;
