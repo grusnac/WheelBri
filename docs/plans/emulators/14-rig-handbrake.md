@@ -1,6 +1,11 @@
 # Plan: emulators 14, rig handbrake
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-01). As built: `hbpOverUsb` (346e:001f, 4 axes, 128 buttons, no hat; Handbrake on axis 2,
+-1 released, +1 pulled, no button: the user's service log and `--print`) and `handbrakeButton` (1234:0040, not a real
+device) next to `r3Alone`; through the base it is plan 10's `r3ThroughBase` (axis 7; its rest, -1, not captured).
+`pull(device, 0..1)` in `rig/Handbrake.hpp` (a button: 0 or 1 only). A button Handbrake never auto-maps (not an
+`isAutoKind`), the TMX included: `[handbrake]` takes an axis only. On the other targets the axis reaches a target
+button as a secondary source (`ButtonSource::axis`). Index: `docs/plans/emulators/README.md`.
 Depends on: 01.
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md`.
 
