@@ -186,13 +186,13 @@ if(TARGET wheelbri_privileged)
         emulators/rig/Pedals.cpp emulators/rig/HShifter.cpp emulators/rig/SequentialShifter.cpp
         emulators/rig/Handbrake.cpp emulators/rig/ButtonBox.cpp
         emulators/TargetWalk.cpp emulators/targets/Targets.cpp emulators/targets/G920.cpp emulators/targets/G923.cpp
-        emulators/targets/G25.cpp
+        emulators/targets/G25.cpp emulators/targets/G27.cpp
         ${PROJECT_SOURCE_DIR}/service/src/ServiceLoop.cpp)
     target_include_directories(wheelbri_emulators PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/service/src)
     target_link_libraries(wheelbri_emulators PUBLIC wheelbri_privileged GTest::gtest)
     target_sources(wheelbri_tests PRIVATE PushLoopTest.cpp EmulatorFoundationTest.cpp RigWheelBaseTest.cpp
         RigPedalsTest.cpp RigHShifterTest.cpp RigSequentialShifterTest.cpp RigHandbrakeTest.cpp
-        RigButtonBoxTest.cpp TargetTest.cpp TargetG923Test.cpp TargetG25Test.cpp)
+        RigButtonBoxTest.cpp TargetTest.cpp TargetG923Test.cpp TargetG25Test.cpp TargetG27Test.cpp)
     target_link_libraries(wheelbri_tests PRIVATE wheelbri_emulators)
 endif()
 

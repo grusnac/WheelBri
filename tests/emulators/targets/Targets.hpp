@@ -75,6 +75,7 @@ struct TargetCase {
 [[nodiscard]] const TargetEntry& g920Entry();
 [[nodiscard]] const TargetEntry& g923Entry();   // the G920's, with its own extras
 [[nodiscard]] const TargetEntry& g25Entry();    // both button orders
+[[nodiscard]] const TargetEntry& g27Entry();    // both button orders, the G25's with four more wheel buttons
 
 // Every target with an entry; plans 22-25 add theirs.
 [[nodiscard]] std::vector<const TargetEntry*> targetEntries();
