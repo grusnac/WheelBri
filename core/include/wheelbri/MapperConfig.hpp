@@ -21,8 +21,8 @@ struct DeviceId {
 };
 
 // Every source below is a control on one device: `sourceDevice` 0 is the wheel ([emulator] source_device),
-// 1..3 are MapperConfig::accessories[0..2]. In the config a source is written "2" (the wheel's axis or button 2)
-// or "044f:b696/2" (that accessory's).
+// 1..kMaxAccessories are MapperConfig::accessories[0..kMaxAccessories - 1]. In the config a source is written "2"
+// (the wheel's axis or button 2) or "044f:b696/2" (that accessory's).
 
 struct SteeringConfig {
     int sourceAxis = 0;
@@ -93,7 +93,7 @@ struct MapperConfig {
     static constexpr std::size_t kMaxAccessories = kMaxInputDevices - 1;
     static constexpr std::size_t kMaxSecondaries = 8;   // per target button (fixed: the service loop never allocates)
 
-    // The accessories the mapping reads (device 1, 2, 3); empty = not used. Filled from the sources' ids.
+    // The accessories the mapping reads (device 1, 2, ...); empty = not used. Filled from the sources' ids.
     std::array<DeviceId, kMaxAccessories> accessories{};
 
     SteeringConfig steering;

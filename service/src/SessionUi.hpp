@@ -34,7 +34,7 @@ struct SessionInfo {
     // The RGT's axis mode and pedal set at Start (Pipeline::rgtMode, [tm_rgt]; then UiFrame::rgtMode); nullopt for
     // every other target.
     std::optional<RgtMode> rgtMode;
-    // The accessories the mapping reads (device 1, 2, 3; empty ids = none), named from the Wheel setup tab.
+    // The accessories the mapping reads (device 1, 2, ...; empty ids = none), named from the Wheel setup tab.
     std::array<DeviceLabels, MapperConfig::kMaxAccessories> accessories{};
     FilesDisplay files;
     std::string ffbStatus;      // why there is no game force feedback, when there is none

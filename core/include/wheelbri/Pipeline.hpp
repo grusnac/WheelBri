@@ -19,7 +19,7 @@ class Pipeline {
 public:
     Pipeline(IInputSource& source, const Mapper& mapper, const IDeviceProfile& profile, IStatePublisher& publisher);
 
-    // The accessories the mapping reads (device 1, 2, 3; null = not used), polled after the wheel every tick.
+    // The accessories the mapping reads (device 1, 2, ...; null = not used), polled after the wheel every tick.
     void setAccessories(const std::array<IInputSource*, MapperConfig::kMaxAccessories>& accessories) {
         accessories_ = accessories;
     }

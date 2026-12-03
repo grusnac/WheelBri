@@ -49,8 +49,8 @@ inline constexpr std::array<std::string_view, 4> kAutoHatKinds = {"D Up", "D Rig
 [[nodiscard]] DeviceId mappingWheel(const std::string& sourceDevice, const Rig& rig);
 
 // Fills `config`'s auto inputs (fromRig only) from `rig` for its target; returns the notices (autoMapping's, and an
-// input left out because a fourth accessory cannot be read). Called before a session starts and before Start's
-// checks (StartNeeds).
+// input left out because an accessory past MapperConfig::kMaxAccessories cannot be read). Called before a session
+// starts and before Start's checks (StartNeeds).
 std::vector<std::string> applyRig(EmulatorConfig& config, const Rig& rig);
 
 // The same for the Mapping tab's model: its auto inputs (MappingModel::autoInputs) get the Rig's sources.

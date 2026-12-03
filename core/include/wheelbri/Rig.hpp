@@ -70,7 +70,7 @@ struct RigDevice {
 };
 
 struct Rig {
-    static constexpr std::size_t kMaxDevices = kMaxInputDevices;   // the wheel and three accessories
+    static constexpr std::size_t kMaxDevices = kMaxInputDevices;   // the wheel and its accessories
 
     std::vector<RigDevice> devices;
 

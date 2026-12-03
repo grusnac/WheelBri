@@ -19,7 +19,6 @@
 #include "wheelbri/FfbPacket.hpp"
 #include "wheelbri/HidWheelDevice.hpp"
 #include "wheelbri/Logging.hpp"
-#include "wheelbri/MapperConfig.hpp"
 #include "wheelbri/StatePacket.hpp"
 #include "wheelbri/UdpLoopback.hpp"
 
@@ -28,7 +27,6 @@
 #include <unistd.h>
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
@@ -199,13 +197,15 @@ int main(int argc, char** argv) {
     std::optional<std::tuple<int, std::size_t, bool>> shown;
     const int stateSocket = static_cast<int>(states->nativeSocket());
 
+    // A slot for the wheel, the state socket and each accessory made above, set up once (the loop never allocates).
+    std::vector<pollfd> pfds(2 + accessories.size());
     while (!gStop) {
         // Wakes for a uhid event (the game's force feedback), a state from the service, or what is due next: the
         // tick, a keep-alive, going neutral. Until 2026-10-08 it woke every 2 ms and read one uhid event each time.
         const std::int64_t before = nowMs();
         const std::int64_t timeout =
             std::clamp<std::int64_t>(std::min(lastTick + kTickMs - before, feed.msUntilDue(before)), 0, kTickMs);
-        std::array<pollfd, 2 + wheelbri::MapperConfig::kMaxAccessories> pfds{};
+        std::fill(pfds.begin(), pfds.end(), pollfd{});
         pfds[0] = {fd, POLLIN, 0};
         pfds[1] = {stateSocket, POLLIN, 0};
         std::size_t polled = 2;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// A rig as a test sets it up: up to Rig::kMaxDevices devices (the wheel and three accessories, kMaxInputDevices). A
+// A rig as a test sets it up: up to Rig::kMaxDevices devices (the wheel and its accessories, kMaxInputDevices). A
 // shifter or handbrake through the base (its controls on the wheel's device) and one as its own USB device are both
 // setups.
 
@@ -18,7 +18,7 @@ namespace wheelbri::emulators {
 struct RigSetup {
     std::string name;
     std::vector<RigDeviceSpec> devices;
-    bool allowOverLimit = false;   // a fifth device on purpose (the app must refuse it); else rig() fails the test
+    bool allowOverLimit = false;   // one past the limit on purpose (the app must refuse it); else rig() fails the test
 
     // The Rig the Rig tab would have saved for it.
     [[nodiscard]] Rig rig() const;

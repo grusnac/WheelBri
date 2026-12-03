@@ -535,14 +535,27 @@ void MappingView::drawAxes(const RawInputs& inputs, const WheelState& state, con
         std::snprintf(value, sizeof(value), "%5d", row.target);
         text(window_, targetX + targetW + 6, y + 1, value, kText);
     }
-    std::string accessories;
+    // The accessories after the pedal note, each name whole: those past the line's room are counted ("+3 more").
+    constexpr std::size_t kMoreRoom = 10;   // " +15 more"
+    const std::size_t room = 118 + extraChars();
+    std::string line = pedalNote_;
+    bool listed = false;
+    std::size_t more = 0;
     for (std::size_t i = 0; i < accessories_.size(); ++i) {
         if (accessories_[i].vendorId == 0 && accessories_[i].productId == 0) continue;
-        accessories += (accessories.empty() ? "  d" : ", d") + std::to_string(i + 1) + " = " +
-                       (accessories_[i].name.empty() ? deviceId(accessories_[i].vendorId, accessories_[i].productId)
-                                                     : accessories_[i].name);
+        const std::string entry =
+            (listed ? ", d" : "  d") + std::to_string(i + 1) + " = " +
+            (accessories_[i].name.empty() ? deviceId(accessories_[i].vendorId, accessories_[i].productId)
+                                          : accessories_[i].name);
+        if (more == 0 && line.size() + entry.size() + kMoreRoom <= room) {
+            line += entry;
+            listed = true;
+        } else {
+            ++more;
+        }
     }
-    text(window_, 4, kTop + 78, (pedalNote_ + accessories).substr(0, 118 + extraChars()).c_str(), kDim);
+    if (more > 0) line += " +" + std::to_string(more) + " more";
+    text(window_, 4, kTop + 78, line.substr(0, room).c_str(), kDim);
 }
 
 void MappingView::drawRawAxes(const RawInputState& raw, const float top) {

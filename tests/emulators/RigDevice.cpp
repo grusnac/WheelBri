@@ -142,7 +142,7 @@ void EmulatedRigDevice::toPushDevice(EmulatedPushDevice& device, const std::uint
 Rig RigSetup::rig() const {
     if (devices.size() > Rig::kMaxDevices && !allowOverLimit) {
         ADD_FAILURE() << "rig setup '" << name << "' has " << devices.size() << " devices: at most "
-                      << Rig::kMaxDevices << " (set allowOverLimit to test a fifth)";
+                      << Rig::kMaxDevices << " (set allowOverLimit to test one more)";
     }
     Rig rig;
     for (const RigDeviceSpec& spec : devices) rig.devices.push_back(toRigDevice(spec));

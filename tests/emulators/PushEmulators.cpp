@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace wheelbri::emulators {
@@ -312,7 +313,9 @@ PushLoopRig::PushLoopRig(VirtualClock& clock, EmulatedPushDevice& wheel, const O
 PushLoopRig::~PushLoopRig() = default;
 
 void PushLoopRig::addAccessory(EmulatedPushDevice& accessory) {
-    if (accessoryCount_ >= accessories_.size()) throw std::invalid_argument("at most three accessories");
+    if (accessoryCount_ >= accessories_.size()) {
+        throw std::invalid_argument("at most " + std::to_string(accessories_.size()) + " accessories");
+    }
     accessories_[accessoryCount_++] = &accessory;
 }
 

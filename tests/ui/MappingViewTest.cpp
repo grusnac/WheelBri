@@ -883,6 +883,31 @@ TEST_F(LiveView, MappingTabShowsEverySource) {
     EXPECT_TRUE(window_.has("Move every control and check where it lands.", true));
 }
 
+// The accessories' line names each one whole; those past its room are counted, never cut in the middle of a name.
+TEST_F(LiveView, AccessoriesPastTheLinesRoomAreCounted) {
+    auto view = makeView();
+    std::array<DeviceLabels, MapperConfig::kMaxAccessories> accessories{};
+    for (std::size_t i = 0; i < accessories.size(); ++i) {
+        accessories[i].name = "Accessory " + std::to_string(i + 1) + " long name";
+        accessories[i].vendorId = 0x1234;
+        accessories[i].productId = static_cast<std::uint16_t>(i + 1);
+    }
+    view->setAccessories(accessories);
+    draw(*view, {}, {}, {});
+    std::size_t whole = 0;
+    for (std::size_t i = 0; i < accessories.size(); ++i) {
+        const std::string number = "d" + std::to_string(i + 1) + " = ";
+        if (window_.has(number + accessories[i].name, true)) {
+            ++whole;
+        } else {
+            EXPECT_FALSE(window_.has(number, true)) << number << "cut: " << window_.dump();
+        }
+    }
+    ASSERT_GE(whole, 1U) << window_.dump();
+    ASSERT_LT(whole, accessories.size()) << "all fit: the test's names are too short";
+    EXPECT_TRUE(window_.has(" +" + std::to_string(accessories.size() - whole) + " more", true)) << window_.dump();
+}
+
 // Nothing mapped: both button panels say so.
 TEST_F(LiveView, NoButtonMappedSaysSo) {
     MapperConfig none;
