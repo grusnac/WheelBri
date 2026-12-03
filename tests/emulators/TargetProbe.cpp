@@ -104,4 +104,15 @@ std::vector<HidField> TargetProbe::accessoryFields(const std::string_view name) 
     return inputFields(accessoryReportDescriptor(accessory(name)));
 }
 
+float TargetProbe::accessoryLever(const std::string_view name) const {
+    if (!accessory(name).handbrake) throw std::invalid_argument(std::string(name) + " has no lever");
+    const std::vector<HidField> fields = accessoryFields(name);
+    const HidField* const y = findField(fields, kPageGenericDesktop, kUsageY);
+    if (y == nullptr) throw std::invalid_argument(std::string(name) + " has no Y");
+    const auto report = accessoryHid(name);
+    const std::optional<std::int64_t> value = readField(*y, report);
+    if (!value) throw std::invalid_argument(std::string(name) + "'s report has no Y");
+    return static_cast<float>(1.0 - fractionOf(*y, *value));
+}
+
 }  // namespace wheelbri::emulators

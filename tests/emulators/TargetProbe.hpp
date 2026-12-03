@@ -59,6 +59,9 @@ public:
     // An accessory's (VirtualAccessory: the TMX's TH8A, TSS) input report and its descriptor's fields, by name.
     [[nodiscard]] std::array<std::uint8_t, kAccessoryInputReportSize> accessoryHid(std::string_view name) const;
     [[nodiscard]] std::vector<HidField> accessoryFields(std::string_view name) const;
+    // A handbrake accessory's (the TSS) lever as 0..1 pulled, read from Y through its descriptor (released at the
+    // top undone). Throws for an accessory that is not a handbrake.
+    [[nodiscard]] float accessoryLever(std::string_view name) const;
 
 private:
     [[nodiscard]] std::size_t indexOf(std::string_view name) const;
