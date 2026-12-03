@@ -19,7 +19,8 @@ accept it, with force feedback. It is not tied to one wheel maker. Windows and L
 
 ## How it works
 
-1. **Rig tab**: touch each control and say what it is (Steering, Throttle, A, Left paddle...).
+1. **Rig tab**: touch each control and say what it is (Steering, Throttle, A, Left paddle...). A rig is up to 16
+   devices: the wheel and 15 accessories (pedals, shifters, handbrake, button boxes), each with its own USB id.
 2. **Mapping tab**: pick the **Target** (the wheel games see) and the **Mode**, check the mapping.
 3. **Start**, then start the game and pick the Target's wheel.
 

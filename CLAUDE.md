@@ -55,8 +55,10 @@ A new area file gets a row here.
 ## Project
 
 Makes the user's rig (wheel + accessories, Rig tab) look like a wheel games know (the Target) to games, Windows and
-Linux/Proton. Not tied to one wheel maker: Targets today G920 (default), G923, G25, G27 (Logitech), RGT
-and TMX (Thrustmaster). The user cannot add targets. User-facing text and trademark notes stay
+Linux/Proton. A rig: up to `kMaxInputDevices` (16) devices, the wheel and 15 accessories, each vid:pid once; every
+limit and message follows that one constant (`Rig::kMaxDevices`, `MapperConfig::kMaxAccessories`, the hide filter's
+`HelperProtocol.hpp` `kMaxDevices` = 2 x it). Not tied to one wheel maker: Targets today G920 (default), G923, G25,
+G27 (Logitech), RGT and TMX (Thrustmaster). The user cannot add targets. User-facing text and trademark notes stay
 maker-neutral ("any wheel maker", "trademarks of their owners").
 
 - Verified (Windows 11, Moza R3): all four targets in Mode Virtual in ACC and DiRT Rally 2.0; G920 in NFS 2015, Payback,

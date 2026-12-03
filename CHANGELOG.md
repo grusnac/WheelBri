@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Rig: up to 16 devices, the wheel and 15 accessories (was the wheel and 3), so a wheel, pedals, an H-pattern and a
+  sequential shifter, a handbrake and several button boxes fit in one rig. A rig of ten or more devices keeps its
+  order when it is read back. The Live tab's list names each accessory whole ("+3 more" when the line is full).
 - A new Target, the Thrustmaster **TMX** (the TMX PRO: the TMX with the T3PA's three pedals): 900 degrees, its
   buttons as games' TMX presets name them, PEDAL MODE (Normal / Swapped, as the real wheel's MODE button), centring
   spring, its picture in the Shadow view. Mode Virtual (Windows, Linux) and Shim. With Thrustmaster's own force
