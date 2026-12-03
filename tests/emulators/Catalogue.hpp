@@ -25,6 +25,25 @@ inline constexpr std::array<std::string_view, 6> kTargets = {"g920", "g923", "g2
 [[nodiscard]] std::vector<RigDeviceSpec> personas();
 [[nodiscard]] std::vector<RigSetup> setups();
 
+// The rigs the integration matrix runs every target on (docs/plans/emulators/40-integration.md), the devices in the
+// order the TMX's auto-map gives them slots (pedals, the handbrake, then the gears), the rest after them.
+// S1: every accessory its own USB device: the R3, pedals, the HBP handbrake, the HGP shifter.
+[[nodiscard]] RigSetup separateUsb();
+// S2: the user's rig: the R3 with the pedals, the HGP and the handbrake plugged into the base (one device).
+[[nodiscard]] RigSetup throughTheBase();
+// S3: the R3, pedals, a sequential shifter and a 128-button box, each its own USB device.
+[[nodiscard]] RigSetup sequentialAndBox();
+// S4: the generic wheel alone (every core input on one device).
+[[nodiscard]] RigSetup minimal();
+// S5: every rig persona at once: the R3, pedals, HBP, HGP, sequential shifter, a box, a box with a hat.
+[[nodiscard]] RigSetup fullRig();
+// The R3 and `count` numbered boxes (numberedBox 1..count), allowOverLimit set: past Rig::kMaxDevices on purpose.
+[[nodiscard]] RigSetup r3AndBoxes(std::size_t count);
+// S6: one device too many: the R3 and Rig::kMaxDevices boxes (the Rig file leaves the last out, the rest works).
+[[nodiscard]] RigSetup tooMany();
+// S1 .. S6, in that order.
+[[nodiscard]] std::vector<RigSetup> matrixSetups();
+
 // The mapping a session would run with for `setup` on that target: a mapping that follows the Rig ([emulator]
 // from_rig, every input left to it), filled by applyRig (AutoMap.hpp) as the service does before Start.
 [[nodiscard]] MapperConfig autoMapped(const RigSetup& setup, std::string_view profileName);

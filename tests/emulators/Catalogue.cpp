@@ -65,6 +65,37 @@ std::vector<RigSetup> setups() {
     };
 }
 
+RigSetup separateUsb() { return {"S1 separate USB", {r3Alone(), usbPedals(), hbpOverUsb(), hgpOverUsb()}}; }
+
+RigSetup throughTheBase() { return {"S2 through the base", {r3ThroughBase()}}; }
+
+RigSetup sequentialAndBox() {
+    return {"S3 sequential and box", {r3Alone(), usbPedals(), sequentialOverUsb(), buttonBox()}};
+}
+
+RigSetup minimal() { return {"S4 minimal", {genericWheel()}}; }
+
+RigSetup fullRig() {
+    return {"S5 full rig",
+            {r3Alone(), usbPedals(), hbpOverUsb(), hgpOverUsb(), sequentialOverUsb(), buttonBox(), buttonBoxWithHat()}};
+}
+
+RigSetup r3AndBoxes(const std::size_t count) {
+    RigSetup setup{"R3 + " + std::to_string(count) + " boxes", {r3Alone()}, true};
+    for (std::size_t n = 1; n <= count; ++n) setup.devices.push_back(numberedBox(static_cast<std::uint16_t>(n)));
+    return setup;
+}
+
+RigSetup tooMany() {
+    RigSetup setup = r3AndBoxes(Rig::kMaxDevices);
+    setup.name = "S6 too many";
+    return setup;
+}
+
+std::vector<RigSetup> matrixSetups() {
+    return {separateUsb(), throughTheBase(), sequentialAndBox(), minimal(), fullRig(), tooMany()};
+}
+
 MapperConfig autoMapped(const RigSetup& setup, const std::string_view profileName) {
     EmulatorConfig config;
     config.targetProfile = std::string(profileName);

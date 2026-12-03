@@ -53,19 +53,9 @@ private:
     std::filesystem::path path_;
 };
 
-// The R3 and `count` numbered boxes.
-RigSetup r3AndBoxes(const std::size_t count) {
-    RigSetup setup{"R3 + " + std::to_string(count) + " boxes", {r3Alone()}, true};
-    for (std::size_t n = 1; n <= count; ++n) setup.devices.push_back(numberedBox(static_cast<std::uint16_t>(n)));
-    return setup;
-}
-
-// --- every rig persona at once ---
-// In the order the TMX's auto-map gives them slots (pedals, the handbrake, then the gears), so mapRigButton finds
-// each device in its place; the boxes and the sequential shifter after them.
-const RigSetup kEveryPersona{"Every persona",
-                             {r3Alone(), usbPedals(), hbpOverUsb(), hgpOverUsb(), sequentialOverUsb(), buttonBox(),
-                              buttonBoxWithHat()}};
+// --- every rig persona at once (the catalogue's full rig, S5: in the order the TMX's auto-map gives them slots, so
+// mapRigButton finds each device in its place) ---
+const RigSetup kEveryPersona = fullRig();
 
 TEST(RigLimit, EveryPersonaAtOnceReachesTheTarget) {
     ASSERT_LE(kEveryPersona.devices.size(), Rig::kMaxDevices);
