@@ -4,6 +4,7 @@
 // that push their input the way DirectInput and evdev do, against devices that do it badly, and against games.
 
 #include "emulators/PushEmulators.hpp"
+#include "emulators/TargetProbe.hpp"
 
 #include "wheelbri/CentringSpring.hpp"
 #include "wheelbri/GameUseWatch.hpp"
@@ -12,6 +13,9 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <deque>
+#include <string>
+#include <vector>
 
 namespace wheelbri::emulators {
 namespace {
@@ -87,6 +91,49 @@ TEST(PushLoop, AnAccessoryWakesTheLoopToo) {
     EXPECT_FALSE(rig.control().polling());
     EXPECT_EQ(rig.maxLatency(pedals), 0U);
     EXPECT_EQ(rig.wokenBy(WakeReason::Wheel), pedals.changeTimes().size());
+}
+
+// The largest rig (Rig::kMaxDevices: the wheel and MapperConfig::kMaxAccessories accessories), each accessory
+// pressing its button 0 on a beat of its own: every press wakes the loop and is read in that pass, and each reaches
+// the game as the mapping says (accessory n's button 0 -> the target's n-th named button), the last slot's too.
+TEST(PushLoop, TheLargestRigWakesTheLoopFromEveryAccessory) {
+    VirtualClock clock;
+    EmulatedPushDevice wheel("R3", clock);
+    PushLoopRig::Options options;
+    TargetProbe probe(options.targetProfile);
+    std::vector<std::string> names;
+    for (std::size_t t = 0; t < probe.profile().buttonCount() && names.size() < MapperConfig::kMaxAccessories; ++t) {
+        const std::string_view name = probe.profile().buttonName(t);
+        if (name.empty()) continue;
+        const std::size_t slot = names.size();
+        options.mapper.accessories[slot] = {0x1234, static_cast<std::uint16_t>(0x0100 + slot)};
+        options.mapper.buttonMap[t] = 0;
+        options.mapper.buttonDevice[t] = static_cast<int>(slot + 1);
+        names.emplace_back(name);
+    }
+    ASSERT_EQ(names.size(), MapperConfig::kMaxAccessories) << "the target has too few named buttons";
+    std::deque<EmulatedPushDevice> accessories;
+    for (std::size_t a = 0; a < names.size(); ++a) {
+        accessories.emplace_back("accessory " + std::to_string(a + 1), clock);
+        accessories.back().setButton((10 + 7 * a) * kMs, 0, true);
+    }
+    PushLoopRig rig(clock, wheel, options);
+    for (EmulatedPushDevice& accessory : accessories) rig.addAccessory(accessory);
+    const std::uint64_t end = (20 + 7 * names.size()) * kMs;
+    rig.run(end);
+
+    EXPECT_FALSE(rig.control().polling());
+    std::size_t changes = 0;
+    for (const EmulatedPushDevice& accessory : accessories) {
+        EXPECT_EQ(rig.maxLatency(accessory), 0U) << accessory.name();
+        changes += accessory.changeTimes().size();
+    }
+    EXPECT_EQ(changes, names.size());
+    EXPECT_EQ(rig.wokenBy(WakeReason::Wheel), changes);
+    const PushLoopRig::Published* const last = rig.publishedAt(end);
+    ASSERT_NE(last, nullptr);
+    probe.take(last->report);
+    for (const std::string& name : names) EXPECT_TRUE(probe.pressed(name)) << name;
 }
 
 TEST(PushLoop, GameForceFeedbackWakesTheLoop) {

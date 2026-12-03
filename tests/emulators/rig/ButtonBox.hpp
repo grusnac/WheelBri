@@ -23,6 +23,8 @@ namespace wheelbri::emulators {
 [[nodiscard]] RigDeviceSpec buttonBox();
 // Not a real device: 128 buttons, each "It is" Button (kButtonMark), and a hat (1234:0051).
 [[nodiscard]] RigDeviceSpec buttonBoxWithHat();
+// Not a real device: buttonBox() as box `n` of many (1234:0100 + n, "Box n"), to fill a rig up to and past its limit.
+[[nodiscard]] RigDeviceSpec numberedBox(std::uint16_t n);
 
 // Which source of a target button the box becomes: the main one (MapperConfig::buttonMap / buttonDevice, the Mapping
 // tab's role assignment) or the first secondary ([buttons] target_N_or: buttonSecondary[N][0]).

@@ -28,6 +28,12 @@ RigDeviceSpec box(const char* const name, const std::uint16_t productId) {
 
 RigDeviceSpec buttonBox() { return box("Button box", 0x0050); }
 
+RigDeviceSpec numberedBox(const std::uint16_t n) {
+    RigDeviceSpec spec = box("", static_cast<std::uint16_t>(0x0100 + n));
+    spec.name = "Box " + std::to_string(n);
+    return spec;
+}
+
 RigDeviceSpec buttonBoxWithHat() {
     RigDeviceSpec spec = box("Button box with hat", 0x0051);
     spec.hat = true;
