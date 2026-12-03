@@ -102,7 +102,7 @@ struct TargetCase {
 [[nodiscard]] const TargetEntry& g25Entry();    // both button orders
 [[nodiscard]] const TargetEntry& g27Entry();    // both button orders, the G25's with four more wheel buttons
 [[nodiscard]] const TargetEntry& rgtEntry();    // the Force button, both identities (WheelBri's, the maker's)
-[[nodiscard]] const TargetEntry& tmxEntry();    // the wheel's 13 buttons; the TH8A's and TSS's are their own devices
+[[nodiscard]] const TargetEntry& tmxEntry();    // the wheel's 13 buttons, the TH8A's 10 (its own device)
 
 // What one of the RGT's four pedal axes carries in a mode: a pedal or lever alone; a pedal and its lever, the one
 // pressed further; gas (with the right lever) and brake (with the left lever) on one axis, as combinedPedals (the
