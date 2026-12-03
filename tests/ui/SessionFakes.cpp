@@ -2,6 +2,7 @@
 #include "SessionFakes.hpp"
 
 #include <algorithm>
+#include <cstdio>
 #include <utility>
 
 namespace wheelbri::service::uitest {
@@ -19,6 +20,48 @@ public:
 private:
     RecordingSessionSystem& owner_;
     std::uint16_t port_;
+};
+
+// The helper's steps, each "done" at once and recorded.
+class RecordingSessionSystem::Steps final : public PrivilegedSteps {
+public:
+    explicit Steps(RecordingSessionSystem& owner) : owner_(owner) {}
+    [[nodiscard]] const char* how() const override { return "the test's stand-in"; }
+    bool installWheelDriver(const Cancelled& /*cancelled*/, std::string& /*message*/) override {
+        owner_.record("steps.installWheelDriver");
+        return true;
+    }
+    privileged::HideSetup putHideFilter(const std::vector<std::string>& /*install*/,
+                                        const std::vector<std::string>& /*interfaces*/, const Cancelled& /*cancelled*/,
+                                        std::string& /*message*/) override {
+        owner_.record("steps.putHideFilter");
+        return privileged::HideSetup::Running;
+    }
+    privileged::HideSetup takeHideFilterOff(const std::vector<std::string>& /*interfaces*/,
+                                            const Cancelled& /*cancelled*/, std::string& /*message*/) override {
+        owner_.record("steps.takeHideFilterOff");
+        return privileged::HideSetup::Running;
+    }
+    bool createVirtualWheel(const VirtualWheel& wheel, const bool /*trueForceProbe*/,
+                            const std::vector<std::string>& accessories, const Cancelled& /*cancelled*/,
+                            std::string& instanceId, std::string& /*error*/) override {
+        std::string call = "steps.createVirtualWheel " + std::string(wheel.instancePrefix);
+        for (const std::string& accessory : accessories) call += " +" + accessory;
+        owner_.record(std::move(call));
+        instanceId = "TEST\\" + std::string(wheel.instancePrefix);
+        return true;
+    }
+    void removeVirtualWheel() override { owner_.record("steps.removeVirtualWheel"); }
+    bool hideRig(std::string& /*message*/) override {
+        owner_.record("steps.hideRig");
+        return true;
+    }
+    void showRig() override { owner_.record("steps.showRig"); }
+    void shareLogFolder() override { owner_.record("steps.shareLogFolder"); }
+    void setDriverLogLevel(const LogLevel /*level*/) override { owner_.record("steps.setDriverLogLevel"); }
+
+private:
+    RecordingSessionSystem& owner_;
 };
 
 RecordingSessionSystem::RecordingSessionSystem(std::string instance) : instance_(std::move(instance)) {}
@@ -47,6 +90,7 @@ void RecordingSessionSystem::record(std::string call) const {
 std::unique_ptr<PrivilegedSteps> RecordingSessionSystem::openSteps(PrivilegedSteps::Problem& problem,
                                                                    std::string& message) {
     record("openSteps");
+    if (helper) return std::make_unique<Steps>(*this);
     problem = PrivilegedSteps::Problem::NoHelper;
     message = "the test's stand-in has no helper";
     return nullptr;
@@ -59,7 +103,13 @@ std::vector<HideFilter::Check> RecordingSessionSystem::checkHide(const std::vect
     for (const HideFilter::Target& target : targets) {
         HideFilter::Check check;
         check.target = target;
-        check.state = HideFilter::State::NotConnected;   // as off Windows: no filter on any device
+        check.state = hideState;
+        if (hideState != HideFilter::State::NotConnected) {
+            // One game-controller interface per device, named as Windows names them.
+            char id[64];
+            std::snprintf(id, sizeof id, "HID\\VID_%04X&PID_%04X\\TEST", target.id.vendorId, target.id.productId);
+            check.interfaces.emplace_back(id);
+        }
         checks.push_back(std::move(check));
     }
     return checks;
