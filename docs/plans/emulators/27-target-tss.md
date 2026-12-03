@@ -1,6 +1,8 @@
 # Plan: emulators 27, target TSS (the TMX's handbrake)
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-03): TSS - / + in `targets/Tmx.cpp` (the walk reads its report), the probe's
+`accessoryLever` (Y through its descriptor as 0..1), `TargetTssTest.cpp`; the lever's `TargetReport::handbrake` and
+"not mapped: not presented" were already plan 14's (`RigHandbrakeTest.cpp`). Index: `docs/plans/emulators/README.md`.
 Depends on: 01, 25.
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md`, `25-target-tmx.md`, `docs/target-tmx.md` ("Buttons"),
 `captures/tmx/README.md` ("Accessories").
