@@ -392,7 +392,7 @@ private:
         livePane_ = std::make_unique<ui::PaneWindow>(*window_);
         sideBySide_ = readAppSetting(settings_.stateFile, "side_by_side") == "true";
         window_->setDesignColumns(sideBySide_ ? 2 : 1);
-        const std::uint32_t windowsBuild = platform::windowsBuild();
+        const std::uint32_t windowsBuild = settings_.windowsBuild ? settings_.windowsBuild() : platform::windowsBuild();
         if (windowsBuild != 0) WE_LOG_INFO(log(), "Windows build {}", windowsBuild);
         picker_ = std::make_unique<ConfigPicker>(
             *editorPane_, ConfigPicker::Settings{settings_.builtInConfigFolder, settings_.userConfigFolder,
@@ -921,7 +921,8 @@ private:
         }
         if (needsProblem_.empty() && configRead) needsProblem_ = leversProblem(config);
         // The virtual device needs Administrator or the WheelBri Helper; the shim needs neither.
-        helperMissing_ = !shimTarget() && !PrivilegedSteps::available();
+        helperMissing_ = !shimTarget() && !(settings_.privilegedAvailable ? settings_.privilegedAvailable()
+                                                                          : PrivilegedSteps::available());
         if (devices_.unavailable()) {
             needsKnown_ = true;   // nothing to wait for: Start says what is wrong
             missing_.clear();

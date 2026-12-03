@@ -6,6 +6,7 @@
 #include "wheelbri/DeviceProfile.hpp"
 #include "wheelbri/ShimGames.hpp"
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -44,6 +45,12 @@ struct AppSettings {
     // Whether the target's maker's force feedback driver is installed, by target profile (ConfigPicker::Settings):
     // the Mapping tab's gear after the Mode buttons.
     std::function<bool(std::string_view)> makerFfbDriver;
+    // Whether a session could get its privileged steps now (Mode Virtual; else "HELPER NOT INSTALLED" and no Start).
+    // Null: PrivilegedSteps::available(). The UI tests running the real session set their stand-in's answer.
+    std::function<bool()> privilegedAvailable;
+    // The Windows build (0: not Windows): whether the Mapping tab offers Mode Virtual (Windows 11). Null:
+    // platform::windowsBuild(). The UI tests set one so they run the same on any Windows (and under Wine).
+    std::function<std::uint32_t()> windowsBuild;
     // Asks the running session to stop (from the window's thread).
     std::function<void()> requestStop;
     // Clears that request before the next Start.
