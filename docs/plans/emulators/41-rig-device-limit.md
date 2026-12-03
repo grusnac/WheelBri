@@ -1,6 +1,14 @@
 # Plan: emulators 41, take the rig's device limit off
 
-Status: not started (2026-12-02). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-03; tests run on Linux, Windows not yet). Index: `docs/plans/emulators/README.md`. As built:
+`kMaxInputDevices` = 16 (the wheel and 15 accessories), the one constant; `Rig::kMaxDevices` and
+`MapperConfig::kMaxAccessories` follow it, every message takes its number from them. The hide filter's request limit
+(`HelperProtocol.hpp` `kMaxDevices`) is 2 x `kMaxInputDevices` (32: a device may list two game-controller
+interfaces), a `static_assert` keeps the longest request inside `kMaxMessage`. Same vid:pid twice: still out (one
+`SourceRef` per vid:pid). Found on the way: the Rig file's sections were read in text order (`device_10` before
+`device_2`), now by number (`loadRig`). The Live List's accessories line names each whole ("+N more"); uhid's poll
+list is sized by the target's accessories. Tests: `RigLimitTest` (every persona at once, one past the limit),
+`RigButtonBoxTest` (the fourth accessory taken in), `PushLoopTest` (`TheLargestRigWakesTheLoopFromEveryAccessory`).
 Depends on: 01, 15 (its fourth-accessory tests are what changes).
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `driver/CLAUDE.md` (the hide filter), `.claude/rules/ui.md` (Rig and
 Mapping tabs).

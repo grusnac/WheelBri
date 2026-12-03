@@ -17,7 +17,8 @@ build/tests/wheelbri_fuzz -max_total_time=600 <corpus folder>
   `turn`, `turnDeg`, `sweep`; pedals: `Pedals.hpp`, with `pedal`, `pressAll`; H-pattern shifters: `HShifter.hpp`,
   with `shiftTo`, `neutral`; sequential shifters: `SequentialShifter.hpp`, with `up`, `down`; handbrakes:
   `Handbrake.hpp`, with `pull`; button boxes: `ButtonBox.hpp`, with `mapEveryTargetButton`, as main or secondary
-  source), listed in `personas()` (`Catalogue.cpp`). Targets: an entry per target in `emulators/targets/` (from its
+  source; `numberedBox(n)` fills a rig up to and past `Rig::kMaxDevices`), listed in `personas()` (`Catalogue.cpp`).
+  Targets: an entry per target in `emulators/targets/` (from its
   `docs/target-*.md`; an accessory's buttons only when the entry lists them, else they and its report are left out),
   walked by `TargetWalk.hpp`'s checks in `TargetTest.cpp` (parametrized; a new entry goes in
   `targetEntries()`, walked in every button order it offers, `TargetEntry::orders`, and as its maker's identity too,

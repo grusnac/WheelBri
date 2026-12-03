@@ -33,12 +33,15 @@ and checks what the game gets, sees it on the Live tab, and changes the mapping 
    path, the test with a recording publisher), and a `PrivilegedSteps` stand-in that says "done". Check the hide and
    driver steps still run in the real build (their own tests stay as they are). Linux: optional later, the real
    `wheelbri-uhid` read back through hidraw (`UhidWheelTest` shows how; take `UhidTestLock`).
-4. **Rig setups** in the catalogue (each ≤ 4 devices, `Rig::kMaxDevices`):
+4. **Rig setups** in the catalogue (each ≤ 16 devices, `Rig::kMaxDevices`, plan 41; each vid:pid once):
    - S1 separate USB: R3 + pedals + HGP + handbrake;
    - S2 through the base: R3 with HGP and handbrake on it + pedals (the user's rig);
    - S3 sequential + box: R3 + pedals + sequential + 32-button box;
    - S4 minimal: generic wheel alone;
-   - S5 too many: S1 + a box (notice, the rest works).
+   - S5 full rig: R3 + pedals + handbrake + HGP + sequential + box + box with hat (7 devices, every rig persona at
+     once; `RigLimitTest` has it at loop level);
+   - S6 too many: the R3 + 16 numbered boxes (`numberedBox`), one past the limit (the Rig file leaves the last out,
+     the rest works).
 5. **Poke everything** (`pokeAll(setup, target, options)`): for every control of every device, press / move it alone,
    wait for the next state, check the probe shows exactly what the mapping says (auto-mapped by "It is", the rest
    mapped by the box helper, 15) and nothing else; then release and check rest. Report every mismatch at once (one
@@ -46,8 +49,8 @@ and checks what the game gets, sees it on the Live tab, and changes the mapping 
 6. **The matrix** (parametrized gtest):
    - Loop level (`PushLoopRig`, virtual clock, fast): every setup x every target x every option (G25/G27 order, combined
      pedals, RGT 2 x 3 modes, TMX swap). This is where the full coverage lives.
-   - App level (real time, slower): every target with S2 in Mode Shim and Mode Virtual; S1, S3, S5 with the G920 and the
-     TMX. Checks: Start reaches "Running", the Live tab (Shadow and List) shows the pressed control (texts in
+   - App level (real time, slower): every target with S2 in Mode Shim and Mode Virtual; S1, S3, S5, S6 with the G920 and
+     the TMX. Checks: Start reaches "Running", the Live tab (Shadow and List) shows the pressed control (texts in
      `ScriptedWindow`), the Mapping tab changed while running changes the next state (`LiveMapping`), Stop ends clean.
    - Keep the app level under 60 s in total; measure with `ctest --test-dir build -R Emu --timeout 120` and say the time.
 7. **Screenshots** (30): switch its Live scenes to this real session.

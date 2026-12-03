@@ -36,7 +36,7 @@ and `wheelbri_ui_tests`. Check how `PushEmulators.cpp` is built today and move i
    - `toRigDevice(spec)` (the `RigDevice` of `Rig.hpp`), so a setup can be written with `writeRig` into the test's
      `UserFolders`.
 2. **Rig setup** (`RigSetup.hpp`): `RigSetup { name, devices (≤ Rig::kMaxDevices) }`, `writeRigFile(folder)`,
-   `device(kind)`; a check that fails the test on a fifth device unless the test asks for it.
+   `device(kind)`; a check that fails the test on one device past the limit unless the test asks for it.
 3. **Target probe** (`TargetProbe.hpp/.cpp`): built from a profile name, `ButtonOrder`, and the config's target
    options (combined pedals, `RgtMode`, TMX pedals swapped).
    - `take(const TargetReport&)`.

@@ -1,7 +1,7 @@
 # Emulators: plan index
 
-Status: 01, 10, 11, 12, 13 and 14 done (2026-12-01), 15, 20, 21, 22, 23, 24 and 25 done (2026-12-02), 26 and 27 done
-(2026-12-03); the rest not started.
+Status: 01, 10, 11, 12, 13 and 14 done (2026-12-01), 15, 20, 21, 22, 23, 24 and 25 done (2026-12-02), 26, 27 and 41
+done (2026-12-03); the rest not started.
 
 Goal: an emulator for every device WheelBri reads (the rig: wheel base and accessories) and every device it presents
 (the Targets and their accessories), so a test can run the app, poke every button, lever and axis, check what the game
@@ -31,7 +31,7 @@ read first, what it depends on, and when it is done.
 | 27 | `27-target-tss.md`: TMX's TSS handbrake (its own device) | 01, 25 |
 | 30 | `30-screenshots.md`: docs screenshots from the real window | 01 (10-15 for full scenes) |
 | 40 | `40-integration.md`: everything plugged in, real session, full matrix | all above |
-| 41 | `41-rig-device-limit.md`: take the rig's device limit (wheel + 3 accessories) off; app code | 01, 15 |
+| 41 | `41-rig-device-limit.md`: the rig's device limit from 4 to 16 (wheel + 15 accessories); app code | 01, 15 |
 
 After 01, the 1x and 2x plans are independent of each other and can run in any order or in parallel sessions.
 
@@ -50,9 +50,9 @@ After 01, the 1x and 2x plans are independent of each other and can run in any o
   numbers, unused numbers, HID axes and ranges, hat, gears, options, rotation) in `tests/emulators/targets/`, listed in
   `targetEntries()`. `tests/TargetTest.cpp` runs the shared checks (`TargetWalk.hpp`) on every entry: a 2x plan adds
   its entry, and its target's extras in a `Target<Name>Test.cpp`.
-- **Rig setup**: up to `Rig::kMaxDevices` (4) devices: the wheel and three accessories (`WheelState.hpp`,
-  `kMaxInputDevices`). A shifter or handbrake may come through the base (its controls on the wheel device) or as its
-  own USB device; both are setups.
+- **Rig setup**: up to `Rig::kMaxDevices` (16) devices: the wheel and 15 accessories (`WheelState.hpp`,
+  `kMaxInputDevices`; plan 41), each vid:pid once. A shifter or handbrake may come through the base (its controls on
+  the wheel device) or as its own USB device; both are setups.
 
 ## Rules for every session
 

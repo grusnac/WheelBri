@@ -6,7 +6,7 @@ A one-page list. How to use each: [user-guide.md](user-guide.md).
 
 - **Six Targets**: Logitech G920 (default), G923, G25, G27 and Thrustmaster RGT and TMX, each on its own page
   ([targets.md](targets.md)). The RGT and TMX are not yet tested in a game.
-- **Any rig**: a wheel base plus up to 3 accessories (pedals, shifter, handbrake, button box), up to 128 buttons each
+- **Any rig**: a wheel base plus up to 15 accessories (pedals, shifter, handbrake, button box), up to 128 buttons each
   (Linux: 80, the kernel's limit). Built and tested with a Moza R3; other wheels should work but are untried.
 - **Two Modes**:
   - **Virtual**: a virtual wheel (the Target) every game sees, with your rig hidden from games while it runs (Windows 11:

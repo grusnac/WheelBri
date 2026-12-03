@@ -5,9 +5,9 @@ Status: done (2026-12-02; tests run on Linux, Windows not yet). As built: `butto
 `kMaxSourceButtons`), not the 32 and 16 below; `mapEveryTargetButton(mapper, profile, box, Main | Secondary)` in
 `rig/ButtonBox.hpp` (box button n -> target button n, the device number by `deviceNumber`). The RGT's Force button
 stays in the `TargetReport` (the Live tab shows it): "never reported" is checked at HID level (12 buttons). No hat
-test: only the wheel's hat reaches a target (`Mapper::mapHat`), as decided. The fourth accessory: `applyRig` has no
-notice for a box (nothing on it maps by itself); refused by `readRig` and the mapping (helper, config line), the
-other four still work. Taking the limit off: plan 41. Index: `docs/plans/emulators/README.md`.
+test: only the wheel's hat reaches a target (`Mapper::mapHat`), as decided. The fourth accessory: taken in since plan 41
+(the rig holds `Rig::kMaxDevices`, 16): `RigButtonBoxTest` checks the Rig file, the mapping (helper, config line) and
+all five devices at once; one past the limit: `RigLimitTest`. Index: `docs/plans/emulators/README.md`.
 Depends on: 01.
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md`.
 
@@ -23,7 +23,7 @@ base doesn't have (G25/G27 red and black buttons, the G923's dial, the RGT's But
 |---|---|
 | 32-button box | 32 buttons, no hat. |
 | Box with hat | 16 buttons and a hat. |
-| Box as fourth accessory | The same box as the rig's fifth device: the app must say it cannot be read (`AutoMap` notice: "a fourth accessory cannot be read"). |
+| Box as fourth accessory | The same box as the rig's fifth device: read like the others (plan 41; before it, refused). |
 
 ## What to build
 
@@ -39,7 +39,7 @@ For each target: every named button (`buttonNames`, gaps "" skipped) mapped from
 - the RGT's Force button is never reported (`forceButton`), and switches the centring spring (`PushLoopTest`
   already covers the switch: check, don't repeat);
 - a secondary source presses the same button.
-- Box as fourth accessory: the notice, and the other devices still work.
+- Box as fourth accessory: it works with the other four (plan 41).
 
 ## Done when
 
