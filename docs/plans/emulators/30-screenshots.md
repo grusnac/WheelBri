@@ -27,8 +27,9 @@ Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `.claude/rules/ui.md`, `01-foun
    pedals held so every unit lights.
 4. **Script** `scripts/make/shots.sh` (sources `common.sh`, header says what it does): builds and runs the runner;
    `--scene <name>` for one. Add it to the `scripts/make/` list in root `CLAUDE.md`.
-5. Live views need a running session: until 40 lands, scenes needing Live use the CLI `--ui` window path or are
-   skipped with a message; list which in this plan's Status.
+5. Live views run the real session as plan 40's app tests do (`tests/ui/EmuAppTest.cpp`): `AppHarness`, `appSession` on
+   `RecordingSessionSystem` (nothing of the PC touched, ports of its own), a rig from `matrixSetups()` plugged in
+   (`RigFakes.hpp`), the controls moved by kind; Mode Virtual scenes on Windows only.
 
 ## Checks
 
