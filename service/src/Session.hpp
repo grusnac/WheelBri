@@ -16,6 +16,8 @@
 
 namespace wheelbri::service {
 
+class SessionSystem;
+
 // The command line's options (parseOptions, main.cpp); the app sets its own for each Start (appSession).
 struct SessionOptions {
     std::string configPath;
@@ -41,6 +43,9 @@ struct SessionOptions {
     bool noVirtualDevice = false;                 // --no-virtual-wheel: the app without its virtual wheel
     bool telemetryTab = false;                  // --telemetry-tab: show the Telemetry tab (hidden otherwise)
     bool ffbTab = false;                        // --ffb-tab: show the Force feedback tab (hidden otherwise)
+    // What the session asks of the computer (SessionSystem.hpp); null: the computer itself (realSessionSystem). The UI
+    // tests set a stand-in; it must outlive the session.
+    SessionSystem* system = nullptr;
 };
 
 struct LoadedConfig {

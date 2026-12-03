@@ -4,6 +4,7 @@
 // records telemetry of both directions for later tuning.
 
 #include "Session.hpp"
+#include "SessionSystem.hpp"
 
 #include "App.hpp"
 #include "AppLogLevel.hpp"
@@ -82,6 +83,10 @@
 #include <tuple>
 #include <vector>
 
+#ifndef WHEELBRI_VERSION
+#define WHEELBRI_VERSION "dev"
+#endif
+
 namespace {
 
 using wheelbri::logging::Logger;
@@ -97,6 +102,7 @@ void requestStop() { gStop = true; }
 bool sessionActive() { return gSessionActive; }
 
 using wheelbri::service::kWheelLost;
+using wheelbri::service::SessionSystem;
 
 const Logger& log() {
     static const Logger logger = wheelbri::logging::get("service");
@@ -149,7 +155,7 @@ using privileged::HideSetup;
 // nothing, until every device runs the filter, restarting a device itself when Windows does not (HideFilter::
 // waitUntilStarted), and says who keeps one when that fails.
 // `say`: what it is doing when that takes a while (the app shows it next to Start).
-HideSetup ensureHideFilter(const std::vector<wheelbri::service::HideFilter::Target>& targets,
+HideSetup ensureHideFilter(SessionSystem& system, const std::vector<wheelbri::service::HideFilter::Target>& targets,
                            wheelbri::service::PrivilegedSteps& steps,
                            const std::function<void(const std::string&)>& say = {}) {
 #ifdef _WIN32
@@ -158,7 +164,7 @@ HideSetup ensureHideFilter(const std::vector<wheelbri::service::HideFilter::Targ
     std::vector<std::string> all; // every connected game-controller interface of the rig
     std::string waitingNames;     // set but not started (put on earlier, by the installer for example)
     bool backIn = true;           // every one without the filter has our driver: a Stop took the filter out
-    for (const HideFilter::Check& c : HideFilter::check(targets)) {
+    for (const HideFilter::Check& c : system.checkHide(targets, /*quiet=*/false)) {
         for (const std::string& id : c.interfaces) all.push_back(id);
         if (c.state == HideFilter::State::NotInstalled) {
             for (const std::string& id : c.interfaces) {
@@ -182,6 +188,7 @@ HideSetup ensureHideFilter(const std::vector<wheelbri::service::HideFilter::Targ
     if (say) say({});
     return result;
 #else
+    (void)system;
     (void)targets;
     (void)steps;
     (void)say;
@@ -190,11 +197,12 @@ HideSetup ensureHideFilter(const std::vector<wheelbri::service::HideFilter::Targ
 }
 
 // The rig's game-controller interfaces that are connected (`listedOnly`: only those with the filter in their stack).
-std::vector<std::string> hideInterfaces(const std::vector<wheelbri::service::HideFilter::Target>& targets,
+std::vector<std::string> hideInterfaces(SessionSystem& system,
+                                        const std::vector<wheelbri::service::HideFilter::Target>& targets,
                                         const bool listedOnly) {
     using wheelbri::service::HideFilter;
     std::vector<std::string> interfaces;
-    for (const HideFilter::Check& c : HideFilter::check(targets, /*quiet=*/true)) {
+    for (const HideFilter::Check& c : system.checkHide(targets, /*quiet=*/true)) {
         if (listedOnly && c.state != HideFilter::State::Ready && c.state != HideFilter::State::NeedsRestart) continue;
         for (const std::string& id : c.interfaces) {
             const bool out = std::find(c.detached.begin(), c.detached.end(), id) != c.detached.end();
@@ -207,15 +215,15 @@ std::vector<std::string> hideInterfaces(const std::vector<wheelbri::service::Hid
 // Mode Shim, at Start: the hide filter out of the rig's stack when it is still in (a session that crashed, a WheelBri
 // from before Stop took it out), before the wheel is opened (its restart would be refused). Only then is the
 // Administrator part needed; without it the filter stays (logged).
-void takeLeftoverHideFilterOff(const std::vector<wheelbri::service::HideFilter::Target>& targets,
+void takeLeftoverHideFilterOff(SessionSystem& system, const std::vector<wheelbri::service::HideFilter::Target>& targets,
                                wheelbri::service::UiHost* const host) {
     if (targets.empty()) return;
-    const std::vector<std::string> interfaces = hideInterfaces(targets, /*listedOnly=*/true);
+    const std::vector<std::string> interfaces = hideInterfaces(system, targets, /*listedOnly=*/true);
     if (interfaces.empty()) return;
     WE_LOG_INFO(log(), "hide: the hide filter is still in the rig's stack: taking it off (Mode Shim needs none)");
     wheelbri::service::PrivilegedSteps::Problem problem{};
     std::string message;
-    const auto steps = wheelbri::service::PrivilegedSteps::open(problem, message);
+    const auto steps = system.openSteps(problem, message);
     if (steps == nullptr) {
         WE_LOG_WARN(log(), "hide: the hide filter stays in the rig's stack (it costs CPU): {}", message);
         return;
@@ -494,9 +502,10 @@ wheelbri::SenderVerdict lookupFfbSender(const std::uint16_t port) {
 // The game's force feedback, sent by the shim or the virtual wheel, limited and played on the physical wheel.
 class GameFfb final : public wheelbri::service::LoopFfb {
 public:
-    // Returns nullptr (and says why) when game force feedback is off or cannot run; input still works.
+    // Returns nullptr (and says why) when game force feedback is off or cannot run; input still works. `system` says
+    // who sends (SessionSystem::ffbSender); it outlives the result.
     static std::unique_ptr<GameFfb> open(const wheelbri::EmulatorConfig& config, wheelbri::service::Wheel& wheel,
-                                         std::string& status) {
+                                         SessionSystem& system, std::string& status) {
         if (!config.gameFfb) {
             status = "off ([ffb] game_effects = false)";
             WE_LOG_INFO(log(), "game force feedback off ([ffb] game_effects = false)");
@@ -533,7 +542,8 @@ public:
 #if defined(_WIN32) || defined(__linux__)
         wheelbri::SenderGate::Settings gate;
         gate.acceptUnknown = true;   // the lookup failing must not take a game's force feedback away
-        ffb->gate_ = std::make_unique<wheelbri::SenderGate>(lookupFfbSender, gate);
+        ffb->gate_ = std::make_unique<wheelbri::SenderGate>(
+            [&system](const std::uint16_t port) { return system.ffbSender(port); }, gate);
 #endif
         WE_LOG_INFO(log(), "game force feedback on: all the game asks, through the safety limits (the wheel's own app "
                            "sets how strong)");
@@ -1088,7 +1098,7 @@ int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const 
             const std::filesystem::path& logFolder, const bool logToFile, wheelbri::service::Wheel& source,
             const Accessories& accessories, const bool print, wheelbri::service::UiHost* const host,
             const DeviceSummary& devices, std::optional<UiFrame>& lastFrame, const bool routePedals,
-            const std::vector<std::uint16_t>& accessoryStatePorts) {
+            const std::vector<std::uint16_t>& accessoryStatePorts, SessionSystem& sessionSystem) {
     const auto profile = wheelbri::makeProfile(config.targetProfile);
     if (profile == nullptr) {
         WE_LOG_CRITICAL(log(), "unknown target_profile '{}' (known: {})", config.targetProfile,
@@ -1100,21 +1110,21 @@ int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const 
         WE_LOG_CRITICAL(log(), "cannot publish state, the game shim would receive nothing");
         return 1;
     }
-    std::unique_ptr<wheelbri::UdpLoopbackPublisher> trueForceState;
+    std::unique_ptr<wheelbri::IStatePublisher> trueForceState;
     if (const wheelbri::VirtualWheel* wheel = wheelbri::virtualWheel(config.targetProfile);
         config.trueForce && wheel != nullptr && wheel->trueForce) {
-        trueForceState = wheelbri::UdpLoopbackPublisher::create(wheelbri::kTrueForceStatePort);
+        trueForceState = sessionSystem.fixedPortPublisher(wheelbri::kTrueForceStatePort);
         if (trueForceState) {
             WE_LOG_INFO(log(), "trueforce: the state goes to the TrueForce interface too (127.0.0.1:{})",
                         wheelbri::kTrueForceStatePort);
         }
     }
     // The accessories' devices (Windows: wheelbri\TM_TH8A, TM_TSS) read the same packet, each on its own port.
-    std::vector<std::unique_ptr<wheelbri::UdpLoopbackPublisher>> accessoryStates;
+    std::vector<std::unique_ptr<wheelbri::IStatePublisher>> accessoryStates;
     std::vector<wheelbri::IStatePublisher*> others;
     if (trueForceState) others.push_back(trueForceState.get());
     for (const std::uint16_t port : accessoryStatePorts) {
-        if (auto made = wheelbri::UdpLoopbackPublisher::create(port)) {
+        if (auto made = sessionSystem.fixedPortPublisher(port)) {
             others.push_back(made.get());
             accessoryStates.push_back(std::move(made));
             WE_LOG_INFO(log(), "accessories: the state goes to 127.0.0.1:{} too", port);
@@ -1157,7 +1167,7 @@ int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const 
     pipeline.limitSending(platform::kNsPerSecond / static_cast<std::uint64_t>(config.stateRateHz));
 
     std::string ffbStatus;
-    const auto gameFfb = GameFfb::open(config, source, ffbStatus);
+    const auto gameFfb = GameFfb::open(config, source, sessionSystem, ffbStatus);
     const auto telemetry = openTelemetry(config, configPath, configText, source);
     if (gameFfb != nullptr) {
         gameFfb->setTelemetry(telemetry.get());
@@ -1364,19 +1374,20 @@ int prepareHide() {
                                   : "the saved rig lists no device to hide");
         return static_cast<int>(HideSetup::NothingToDo);
     }
+    SessionSystem& system = wheelbri::service::realSessionSystem();
     wheelbri::service::PrivilegedSteps::Problem problem{};
     std::string problemText;
-    const auto steps = wheelbri::service::PrivilegedSteps::open(problem, problemText);
+    const auto steps = system.openSteps(problem, problemText);
     if (steps == nullptr) {
         std::puts(problemText.c_str());
         return 1;
     }
-    const HideSetup result = ensureHideFilter(targets, *steps);
+    const HideSetup result = ensureHideFilter(system, targets, *steps);
     if (result == HideSetup::Running) {
         // Set up for the first Start; out of the stack until then (it costs CPU while it is in), so that Start
         // only puts it back in.
         std::string message;
-        (void)steps->takeHideFilterOff(hideInterfaces(targets, /*listedOnly=*/false), {}, message);
+        (void)steps->takeHideFilterOff(hideInterfaces(system, targets, /*listedOnly=*/false), {}, message);
     }
     std::puts(result == HideSetup::Running   ? "the rig's devices are hidden from games whenever WheelBri runs"
               : result == HideSetup::Waiting ? "the filter is on; it starts after the restart of Windows"
@@ -1528,6 +1539,39 @@ DeviceSummary virtualWheelSummary(const std::string& wheelName, const bool hide,
     return devices;
 }
 
+// The computer itself, for every session but the UI tests'.
+class RealSessionSystem final : public SessionSystem {
+public:
+    std::unique_ptr<wheelbri::service::PrivilegedSteps> openSteps(wheelbri::service::PrivilegedSteps::Problem& problem,
+                                                                  std::string& message) override {
+        return wheelbri::service::PrivilegedSteps::open(problem, message);
+    }
+    std::vector<wheelbri::service::HideFilter::Check> checkHide(
+        const std::vector<wheelbri::service::HideFilter::Target>& targets, const bool quiet) override {
+        return wheelbri::service::HideFilter::check(targets, quiet);
+    }
+    void clearStaleHide() override { wheelbri::service::HideFilter::clearStale(); }
+    bool classicFfbDriverInstalled(const wheelbri::VirtualWheel& wheel) override {
+        return wheelbri::service::classicFfbDriverInstalled(wheel);
+    }
+    bool makerFfbDriverInstalled(const wheelbri::VirtualWheel& wheel) override {
+        return wheelbri::service::makerFfbDriverInstalled(wheel);
+    }
+    std::string trueForceSdkPath() override { return wheelbri::service::trueForceSdkPath(); }
+    std::unique_ptr<wheelbri::IStatePublisher> fixedPortPublisher(const std::uint16_t port) override {
+        return wheelbri::UdpLoopbackPublisher::create(port);
+    }
+    wheelbri::SenderVerdict ffbSender(const std::uint16_t port) override {
+#if defined(_WIN32) || defined(__linux__)
+        return lookupFfbSender(port);
+#else
+        (void)port;
+        return wheelbri::SenderVerdict::Unknown;
+#endif
+    }
+    std::string instanceName() const override { return "wheelbri-service"; }
+};
+
 }  // namespace
 
 // One session: the wheel opened, the virtual devices created, the loop run until stopped (gStop, the stop
@@ -1558,6 +1602,8 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
         WE_LOG_CRITICAL(log(), "mapping: {}", levers);   // the app greys Start out for this; the CLI stops here
         return 2;
     }
+    // The computer (the UI tests: a stand-in that records what the session asks of it).
+    SessionSystem& system = options.system != nullptr ? *options.system : realSessionSystem();
 
     const auto backend = wheelbri::service::startWheelBackend();
     if (backend == nullptr) {
@@ -1570,7 +1616,7 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
     }
     // One session at a time on this computer: a second would send the game a second, interleaved wheel.
     std::string instanceError;
-    const auto instance = platform::SingleInstance::acquire("wheelbri-service", instanceError);
+    const auto instance = platform::SingleInstance::acquire(system.instanceName(), instanceError);
     if (instance == nullptr) {
         // --unhide too: a session that is running hides the rig on purpose (the game would see it next to the G920).
         WE_LOG_CRITICAL(log(), "{}{}", instanceError, options.unhide ? " (--unhide: stop that session first)" : "");
@@ -1594,7 +1640,7 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
     if (options.virtualDevice) {
         wheelbri::service::PrivilegedSteps::Problem problem{};
         std::string problemText;
-        steps = wheelbri::service::PrivilegedSteps::open(problem, problemText);
+        steps = system.openSteps(problem, problemText);
         if (steps == nullptr) {
             WE_LOG_CRITICAL(log(), "{}: the virtual wheel and hiding the rig need Administrator or the WheelBri "
                                    "Helper: {}",
@@ -1609,7 +1655,7 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
     }
     // A wheel still hidden for a service that crashed would be hidden from this one too (through the helper, the
     // helper clears that itself).
-    if (platform::isElevated()) wheelbri::service::HideFilter::clearStale();
+    if (platform::isElevated()) system.clearStaleHide();
     if (!options.stopFile.empty()) {
         gStopFile = options.stopFile;
         std::error_code ec;
@@ -1651,7 +1697,7 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
             WE_LOG_WARN(log(), "hide: no rig yet{}: nothing is hidden from games (define the devices in the Rig tab)",
                         rigName.empty() ? "" : " ('" + rigName + "' lists no device)");
         } else {
-            const HideSetup hidden = ensureHideFilter(hideTargets, *steps, [host](const std::string& what) {
+            const HideSetup hidden = ensureHideFilter(system, hideTargets, *steps, [host](const std::string& what) {
                 if (host != nullptr) host->step(what);
             });
             // Never Running with the rig in sight of games: a game would take the real wheel next to the target.
@@ -1664,7 +1710,7 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
         }
     }
     // Mode Shim needs no filter: one left in the rig's stack (a crash, an older WheelBri) costs CPU for nothing.
-    if (!options.virtualDevice && !gStop) takeLeftoverHideFilterOff(hideTargets, host);
+    if (!options.virtualDevice && !gStop) takeLeftoverHideFilterOff(system, hideTargets, host);
     if (cancelled()) {
         WE_LOG_INFO(log(), "stopped before the session started");
         return 0;
@@ -1715,7 +1761,7 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
     if (const wheelbri::VirtualWheel* classic = wheelbri::classicVirtualWheel(config.targetProfile);
         classic != nullptr && steps != nullptr) {
         const bool logitechOrder = config.buttonOrder == wheelbri::ButtonOrder::Driver;
-        const bool installed = wheelbri::service::classicFfbDriverInstalled(*classic);
+        const bool installed = system.classicFfbDriverInstalled(*classic);
         if (logitechOrder && installed) {
             virtualWheel = classic;
             WE_LOG_INFO(log(), "the virtual {}: Logitech's force feedback driver (Logitech order, G HUB's older-wheel "
@@ -1731,7 +1777,7 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
     // logs what it sends ("rgt-tm" lines in wheelbri-driver-*.log). Else Windows' HID PID driver, which WheelBri reads.
     // One line, at Start.
     if (virtualWheel != nullptr && virtualWheel->makerDriver && steps != nullptr) {
-        if (wheelbri::service::makerFfbDriverInstalled(*virtualWheel)) {
+        if (system.makerFfbDriverInstalled(*virtualWheel)) {
             if (const wheelbri::VirtualWheel* maker = wheelbri::makerVirtualWheel(config.targetProfile)) {
                 virtualWheel = maker;
             }
@@ -1749,7 +1795,7 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
     // which WheelBri reads. Its kernel part (tmhidusb.sys) never binds the virtual device. Not yet tested with a game:
     // which driver it is, one line at Start.
     if (virtualWheel != nullptr && virtualWheel->makerPidDriver && steps != nullptr) {
-        if (wheelbri::service::makerFfbDriverInstalled(*virtualWheel)) {
+        if (system.makerFfbDriverInstalled(*virtualWheel)) {
             WE_LOG_WARN(log(), "the virtual {}: Thrustmaster's force feedback driver is installed: it drives the "
                                "virtual {} (its HID PID reports, read by WheelBri as Windows' driver's; not yet tested "
                                "with a game)",
@@ -1787,7 +1833,7 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
         }
         // TrueForce needs Logitech's SDK, which games load from G HUB's folder: without it they cannot use it.
         if (config.trueForce && virtualWheel->trueForce) {
-            if (const std::string sdk = wheelbri::service::trueForceSdkPath(); !sdk.empty()) {
+            if (const std::string sdk = system.trueForceSdkPath(); !sdk.empty()) {
                 WE_LOG_INFO(log(), "trueforce: Logitech's TrueForce SDK is installed ({}): a game that uses TrueForce "
                                    "streams its force to the virtual {}'s TrueForce interface; a game that uses "
                                    "DirectInput alone gets its effects one by one, as on a G920", sdk, wheelName);
@@ -1829,7 +1875,7 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
     // hidden already, before the filter was put on (above); then not again (that would show it for a moment).
     std::vector<wheelbri::service::HideFilter::Check> hideChecks;
     if (g920 && options.hide && !hideTargets.empty()) {
-        hideChecks = wheelbri::service::HideFilter::check(hideTargets);
+        hideChecks = system.checkHide(hideTargets, /*quiet=*/false);
         bool any = false;
         for (const auto& c : hideChecks) any = any || c.state == wheelbri::service::HideFilter::State::Ready;
         if (any && !rigHidden) {
@@ -1885,7 +1931,7 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
         result = runLoop(config, reload, options.configPath, options.followPath, loaded.text, logFolder, logFileOk,
                          *source, accessories, options.print, host, devices, lastFrame,
                          /*routePedals=*/options.virtualDevice || options.uhid || options.virtualWheelOutside,
-                         accessoryStatePorts);
+                         accessoryStatePorts, system);
         if (result != kWheelLost || gStop) {
             break;
         }
@@ -1918,7 +1964,7 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
         if (options.hide && !hideTargets.empty()) {
             if (host != nullptr) host->step("taking the hide filter off the wheel");
             std::string message;
-            if (steps->takeHideFilterOff(hideInterfaces(hideTargets, /*listedOnly=*/false), {}, message) ==
+            if (steps->takeHideFilterOff(hideInterfaces(system, hideTargets, /*listedOnly=*/false), {}, message) ==
                 HideSetup::Waiting) {
                 WE_LOG_WARN(log(), "hide: {}", message);
             }
@@ -2003,5 +2049,10 @@ void requestStop() { ::requestStop(); }
 void clearStop() { gStop = false; }
 
 bool sessionActive() { return ::sessionActive(); }
+
+SessionSystem& realSessionSystem() {
+    static RealSessionSystem system;
+    return system;
+}
 
 }  // namespace wheelbri::service

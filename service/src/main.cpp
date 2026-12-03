@@ -29,10 +29,6 @@
 #include <system_error>
 #include <vector>
 
-#ifndef WHEELBRI_VERSION
-#define WHEELBRI_VERSION "dev"
-#endif
-
 namespace {
 
 using wheelbri::logging::Logger;
