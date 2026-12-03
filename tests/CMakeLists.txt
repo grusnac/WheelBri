@@ -193,7 +193,7 @@ if(TARGET wheelbri_privileged)
     target_sources(wheelbri_tests PRIVATE PushLoopTest.cpp EmulatorFoundationTest.cpp RigWheelBaseTest.cpp
         RigPedalsTest.cpp RigHShifterTest.cpp RigSequentialShifterTest.cpp RigHandbrakeTest.cpp
         RigButtonBoxTest.cpp TargetTest.cpp TargetG923Test.cpp TargetG25Test.cpp TargetG27Test.cpp TargetRgtTest.cpp
-        TargetTmxTest.cpp)
+        TargetTmxTest.cpp TargetTh8aTest.cpp)
     target_link_libraries(wheelbri_tests PRIVATE wheelbri_emulators)
 endif()
 

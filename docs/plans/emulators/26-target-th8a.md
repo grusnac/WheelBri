@@ -1,6 +1,7 @@
 # Plan: emulators 26, target TH8A (the TMX's shifter)
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-03): the TH8A's 10 buttons in `targets/Tmx.cpp` (the walk reads its report),
+`TargetTh8aTest.cpp`. Index: `docs/plans/emulators/README.md`.
 Depends on: 01, 25.
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md`, `25-target-tmx.md`, `docs/target-tmx.md` ("Buttons"),
 `captures/tmx/README.md` ("Accessories").
