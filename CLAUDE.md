@@ -133,7 +133,8 @@ Warnings: `-Wall -Wextra -Wpedantic` (MSVC `/W4 /permissive-`).
   - Pipeline: `RawInputState` → `Mapper` → `WheelState` (target-agnostic) → `IDeviceProfile::encode` →
     `TargetReport` → `StatePacket` → `IStatePublisher`. `Pipeline::tick()` = one pass. Test seams: `IInputSource`,
     `IFfbSink`, `IStatePublisher`, `IStateReceiver`.
-  - New target = `DeviceProfileSpec` registered in `makeProfile()` + `VirtualWheel` entry (`HidWheelDevice`).
+  - New target = `DeviceProfileSpec` registered in `makeProfile()` + `VirtualWheel` entry (`HidWheelDevice`) + its
+    catalogue entry (`tests/emulators/targets/`, plan 40's matrix takes it from there).
   - FFB: every source → `FfbEffect` (`DiEffect` from DirectInput, `HidPid` from HID PID). `FfbController` holds one
     stateful `FfbSafetyLimiter` per effect + the watchdog; each sender (UDP port) has slots and a watchdog of its own.
     Senders work out envelopes/ramps (`FfbShape.hpp`); the wire carries levels only.

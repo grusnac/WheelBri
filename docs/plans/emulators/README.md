@@ -1,7 +1,7 @@
 # Emulators: plan index
 
-Status: 01, 10, 11, 12, 13 and 14 done (2026-12-01), 15, 20, 21, 22, 23, 24 and 25 done (2026-12-02), 26, 27 and 41
-done (2026-12-03); the rest not started.
+Status: 01, 10, 11, 12, 13 and 14 done (2026-12-01), 15, 20, 21, 22, 23, 24 and 25 done (2026-12-02), 26, 27, 40 and
+41 done (2026-12-03); 30 not started.
 
 Goal: an emulator for every device WheelBri reads (the rig: wheel base and accessories) and every device it presents
 (the Targets and their accessories), so a test can run the app, poke every button, lever and axis, check what the game

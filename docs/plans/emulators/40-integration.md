@@ -1,12 +1,12 @@
 # Plan: emulators 40, plug everything in
 
-Status: in progress (2026-12-03): step 1 done (`runSession` in `service/src/Session.cpp`), the session seam
-(`SessionSystem.hpp`, a step before 2: Mode Shim needs it too), step 2 (`EmuApp.ShimRunsTheRealSession`), step 3
-(`EmuApp.Virtual*`, Windows only; `AppSettings::privilegedAvailable`, `windowsBuild`: the app's own checks), step 4
-(`matrixSetups()`, `EmuSetupTest`; S2 is one device: the base carries the pedals, the HGP and the handbrake), step 5
-(`pokeAll`, `Poke.hpp`, `EmuPokeTest`), step 6 (`EmuLoopTest`: 114 cases, 0.6 s; `EmuAppMatrix`: Linux 14 cases
-in Mode Shim, the app level 5.8 s with `EmuApp`). Index:
-`docs/plans/emulators/README.md`.
+Status: done (2026-12-03; all tests pass on Windows and Linux). Index: `docs/plans/emulators/README.md`. As built:
+`runSession` in `service/src/Session.cpp`; what a session asks of the PC behind `SessionSystem` (`SessionSystem.hpp`, a
+step before 2: Mode Shim needs it too); the app's own checks for Mode Virtual as `AppSettings::privilegedAvailable`
+and `windowsBuild`. Tests: `EmuApp` (Mode Shim; Mode Virtual on Windows only: on Linux the app starts
+`wheelbri-uhid`), `matrixSetups()` (S2 is one device: the base carries the pedals, the HGP and the handbrake),
+`pokeAll`, `EmuLoopTest` (114 cases, 0.6 s), `EmuAppMatrix`. App level, `ctest -R EmuApp`: Windows 24 tests 11.1 s,
+Linux 15 tests 5.8 s.
 Depends on: 01, 10-15, 20-27 (30 optional, its Live scenes need this).
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `.claude/rules/ui.md`, `driver/CLAUDE.md` ("what the driver does"
 only), `01-foundation.md`, the catalogue (`tests/emulators/Catalogue.hpp`).

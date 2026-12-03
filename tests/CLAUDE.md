@@ -17,12 +17,7 @@ build/tests/wheelbri_fuzz -max_total_time=600 <corpus folder>
   `turn`, `turnDeg`, `sweep`; pedals: `Pedals.hpp`, with `pedal`, `pressAll`; H-pattern shifters: `HShifter.hpp`,
   with `shiftTo`, `neutral`; sequential shifters: `SequentialShifter.hpp`, with `up`, `down`; handbrakes:
   `Handbrake.hpp`, with `pull`; button boxes: `ButtonBox.hpp`, with `mapEveryTargetButton`, as main or secondary
-  source; `numberedBox(n)` fills a rig up to and past `Rig::kMaxDevices`), listed in `personas()` (`Catalogue.cpp`). The
-  integration matrix's rigs: `matrixSetups()` (S1 separate USB .. S6 one device too many; `EmuSetupTest`). `pokeAll`
-  (`Poke.hpp`): every control of a setup alone, through the loop, checked against what the Mapping tab reads in the
-  mapping (`usesOf`); one report lists every mismatch (`EmuPokeTest`).
-  A new target option that moves a pedal: its route in `pokeRoute`. The matrix: `EmuLoopTest` (every setup x target x
-  option through the loop, `variants()`), `EmuAppMatrix` in `EmuAppTest` (the real app and session, `appCases()`).
+  source; `numberedBox(n)` fills a rig up to and past `Rig::kMaxDevices`), listed in `personas()` (`Catalogue.cpp`).
   Targets: an entry per target in `emulators/targets/` (from its
   `docs/target-*.md`; an accessory's buttons only when the entry lists them, else they and its report are left out),
   walked by `TargetWalk.hpp`'s checks in `TargetTest.cpp` (parametrized; a new entry goes in
@@ -31,6 +26,16 @@ build/tests/wheelbri_fuzz -max_total_time=600 <corpus folder>
   `TargetOptions::trueForce`). A rig button mapped by hand: `mapRigButton`; an axis (the RGT's levers): `mapRigAxis`
   (`Catalogue.hpp`). UI side: `tests/ui/RigFakes.hpp`; a fake wheel's force feedback: `FakeDevice::forceFeedback`
   (`FakeFfb`). Plans: `docs/plans/emulators/`.
+- The integration matrix (plan 40): `pokeAll` (`Poke.hpp`) pokes every control of a rig setup alone through the loop and
+  checks it against what the Mapping tab reads in the mapping (`usesOf`), one report listing every mismatch
+  (`EmuPokeTest`). Loop level: `EmuLoopTest`, every setup x target x option (`variants()`), on a virtual clock. App
+  level: `EmuAppMatrix` (`EmuAppTest`, `appCases()`), real time, under 60 s in all (`ctest -R EmuApp`).
+  - New persona: as above; it joins the matrix once a setup uses it.
+  - New setup: a function in `Catalogue.hpp` listed in `matrixSetups()` (the wheel first, slot order: pedals,
+    handbrake, gears, the rest); `EmuSetupTest` checks it, `EmuLoopTest` runs it on every target; the app level only if
+    `appCases()` names it.
+  - New target: its profile in `kTargets` and its entry in `emulators/targets/` (both levels take it from there); a
+    new option in `variants()` (`EmuLoopTest`); an option that moves a pedal: its route in `pokeRoute`.
 - The real session in the real app (`EmuApp`, `tests/ui/EmuAppTest.cpp`): `appSession` on `RecordingSessionSystem`
   (`ui/SessionFakes.hpp`: touches nothing of the PC, records what the session asked), ports of the test's own in the
   configs, the game's state read back with `TargetProbe`. The app harness both it and `AppRun` use: `ui/AppHarness.hpp`.
