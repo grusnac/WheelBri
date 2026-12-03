@@ -1,6 +1,6 @@
 # Plan: emulators 41, take the rig's device limit off
 
-Status: done (2026-12-03; tests run on Linux, Windows not yet). Index: `docs/plans/emulators/README.md`. As built:
+Status: done (2026-12-03; all tests pass on Linux and Windows). Index: `docs/plans/emulators/README.md`. As built:
 `kMaxInputDevices` = 16 (the wheel and 15 accessories), the one constant; `Rig::kMaxDevices` and
 `MapperConfig::kMaxAccessories` follow it, every message takes its number from them. The hide filter's request limit
 (`HelperProtocol.hpp` `kMaxDevices`) is 2 x `kMaxInputDevices` (32: a device may list two game-controller
