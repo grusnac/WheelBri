@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 
@@ -218,19 +219,47 @@ TEST(Rig, OlderRolesThatNoLongerFitAndEmptyPartsAreDropped) {
     EXPECT_EQ(result.rig.devices[0].kind, DeviceKind::Other);   // only a Steering *axis* makes it the wheel
 }
 
+// The devices keep the rig's order past nine: device_10 after device_9, not after device_1 (the ini's own order is by
+// text). Written and read back, a full rig is the same rig.
+TEST(Rig, DevicesAreReadInTheirNumbersOrder) {
+    Rig rig;
+    for (std::size_t i = 0; i < Rig::kMaxDevices; ++i) {
+        RigDevice device;
+        device.name = "Device " + std::to_string(i + 1);
+        device.id = {0x1234, static_cast<std::uint16_t>(i + 1)};
+        device.buttons[0] = {"Go", ""};
+        rig.devices.push_back(device);
+    }
+    const RigResult back = load(writeRig(rig, "Full"));
+    EXPECT_TRUE(back.errors.empty()) << back.errors.front();
+    ASSERT_EQ(back.rig.devices.size(), rig.devices.size());
+    for (std::size_t i = 0; i < rig.devices.size(); ++i) EXPECT_EQ(back.rig.devices[i].name, rig.devices[i].name);
+
+    const RigResult other =
+        load("[device_x]\nid = 1234:00aa\n[device_10]\nid = 1234:000a\n[device_2]\nid = 1234:0002\n");
+    ASSERT_EQ(other.rig.devices.size(), 3U);
+    EXPECT_EQ(other.rig.devices[0].id, (DeviceId{0x1234, 0x0002}));
+    EXPECT_EQ(other.rig.devices[1].id, (DeviceId{0x1234, 0x000A}));
+    EXPECT_EQ(other.rig.devices[2].id, (DeviceId{0x1234, 0x00AA}));   // not a number: after the numbered ones
+}
+
 // The same device twice (a copied section), and more devices than a rig holds: left out, each said once.
 TEST(Rig, DuplicateAndExtraDevicesAreLeftOut) {
+    constexpr int kSections = static_cast<int>(Rig::kMaxDevices) + 2;   // one twice, one past the limit
     std::string text;
-    for (int i = 1; i <= 6; ++i) {
+    for (int i = 1; i <= kSections; ++i) {
         const int product = i == 2 ? 1 : i;   // device_2 repeats device_1's id
-        text += "[device_" + std::to_string(i) + "]\nid = 1234:000" + std::to_string(product) + "\n";
+        char id[16];
+        std::snprintf(id, sizeof(id), "1234:%04x", product);
+        text += "[device_" + std::to_string(i) + "]\nid = " + id + "\n";
     }
     const RigResult result = load(text);
     ASSERT_EQ(result.errors.size(), 2U);
     EXPECT_EQ(result.errors[0], "[device_2] 1234:0001 is in the rig twice: left out");
-    EXPECT_EQ(result.errors[1], "[device_6]: at most 4 devices in a rig: left out");
+    EXPECT_EQ(result.errors[1], "[device_" + std::to_string(kSections) + "]: at most " +
+                                    std::to_string(Rig::kMaxDevices) + " devices in a rig: left out");
     ASSERT_EQ(result.rig.devices.size(), Rig::kMaxDevices);
-    EXPECT_EQ(result.rig.devices.back().id, (DeviceId{0x1234, 0x0005}));
+    EXPECT_EQ(result.rig.devices.back().id, (DeviceId{0x1234, static_cast<std::uint16_t>(kSections - 1)}));
 }
 
 // An older rig's "| invert" (before 2026-10-19: the Mapping tab's Invert is the one that counts) is read without an
