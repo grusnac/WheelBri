@@ -58,7 +58,8 @@ After 01, the 1x and 2x plans are independent of each other and can run in any o
 
 - Root `CLAUDE.md` and `tests/CLAUDE.md` first; `.claude/rules/ui.md` when touching the window or UI tests.
 - Show the user a short sketch of the interface (types, function names, one example test) before writing code.
-- Test code only, unless a plan says otherwise (01's runSession move, 30's capture are the exceptions, each named).
+- Test code only, unless a plan says otherwise (40's runSession move and session seam, 30's capture are the
+  exceptions, each named).
 - Build, then test as a separate step, output filtered (root `CLAUDE.md`, "Build and test"). New `*Test.cpp` goes in
   a test program (`tests/CMakeLists.txt`) or the configure fails in CI.
 - No third-party library. Fixed version tags for anything fetched.

@@ -143,7 +143,7 @@ Warnings: `-Wall -Wextra -Wpedantic` (MSVC `/W4 /permissive-`).
     WheelBri's own strength: the game and the wheel's own app set those; the Live tab only shows, per kind of effect,
     what the game asks and what reaches the wheel (`FfbGroups.hpp`).
 - **`service/`**: app (`App.cpp`, `WHEELBRI_APP`) and CLI share sources.
-  - `runSession` (`main.cpp`) runs a session on its own thread.
+  - `runSession` (`Session.cpp`) runs a session on its own thread.
   - **Loop** (`ServiceLoop.cpp`, on its own thread; `runLoop` sets it up and runs the window side next to it) sleeps
     in `platform::WaitSet` until devices, sockets or a timer have news; `EventLoopControl` decides waking vs falling
     back to polling, `WakePlanner` plans wakes. Regular work goes by the clock, never pass counts. Everything it asks

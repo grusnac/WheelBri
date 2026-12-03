@@ -322,7 +322,7 @@ TEST(RigButtonBox, WithAFourthAccessoryEveryDeviceWorks) {
     loop.targetProfile = "tm_tmx";
     loop.mapper = mapper;
     PushLoopRig rig(clock, push.front(), loop);
-    // The loop reads the accessories in the mapping's slot order (main.cpp opens accessories[0..]).
+    // The loop reads the accessories in the mapping's slot order (Session.cpp opens accessories[0..]).
     for (const DeviceId& id : mapper.accessories) {
         for (std::size_t d = 1; d < kFiveDevices.devices.size(); ++d) {
             if (kFiveDevices.devices[d].id() == id) rig.addAccessory(push[d]);

@@ -90,7 +90,7 @@ VOID WINAPI onCreated(HSWDEVICE_, HRESULT result, PVOID context, PCWSTR instance
 
 // --- Has Windows a driver for it? ---
 
-// What Start says when Windows has no wheelbri-wheel driver (the app tries to install it first, see main.cpp).
+// What Start says when Windows has no wheelbri-wheel driver (the app tries to install it first, see Session.cpp).
 constexpr char kDriverMissing[] =
     "the virtual wheel's driver (wheelbri-wheel) is not installed: install it once from an Administrator PowerShell "
     "(driver\\install-driver.ps1, or scripts/make/drivers.sh -Install); WheelBri's installer does it too";

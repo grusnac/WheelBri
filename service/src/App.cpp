@@ -1382,7 +1382,7 @@ private:
                     status = "GAME NOT USING WHEEL";
                     colour = kWarning;
                 } else if (frame && frame->gameFfbIdle) {
-                    status = "GAME FFB OFF: ALT-TAB";   // the Logs tab says more (main.cpp, FfbIdleWatch)
+                    status = "GAME FFB OFF: ALT-TAB";   // the Logs tab says more (Session.cpp, FfbIdleWatch)
                     colour = kWarning;
                 } else if (frame && !frame->gameWarning.empty()) {
                     status = frame->gameWarning;   // e.g. NFS 2015's own wheel controls undo its pedal profile

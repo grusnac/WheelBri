@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// A target's options from the mapping, as runLoop sets them on the pipeline at Start (main.cpp): what PushLoopRig
+// A target's options from the mapping, as runLoop sets them on the pipeline at Start (Session.cpp): what PushLoopRig
 // runs with and what TargetProbe reads the published report by.
 
 #include "wheelbri/DeviceProfile.hpp"

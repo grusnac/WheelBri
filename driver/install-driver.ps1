@@ -8,7 +8,7 @@
 #   install-driver.ps1 -Configuration Debug
 #
 # Exit codes: 0 installed (a yellow line says when Windows wants a restart), 1 failed (the red line says why).
-# The app runs it by itself at Start when Windows has no wheelbri-wheel driver (see ensureWheelDriver in main.cpp).
+# The app runs it by itself at Start when Windows has no wheelbri-wheel driver (see ensureWheelDriver in Session.cpp).
 # It removes the same driver under its older names first (wheelbri-g920 until 2026-10-19; Get-LegacyNames).
 
 # -LogFolder <folder>: its log in that folder (the WheelBri Helper, which runs as SYSTEM, gives a scratch folder only

@@ -1,6 +1,7 @@
 # Plan: emulators 40, plug everything in
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: in progress (2026-12-03): step 1 done (`runSession` in `service/src/Session.cpp`). Index:
+`docs/plans/emulators/README.md`.
 Depends on: 01, 10-15, 20-27 (30 optional, its Live scenes need this).
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `.claude/rules/ui.md`, `driver/CLAUDE.md` ("what the driver does"
 only), `01-foundation.md`, the catalogue (`tests/emulators/Catalogue.hpp`).

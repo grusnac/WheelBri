@@ -187,8 +187,8 @@ public:
         std::string targetProfile = "g920";
         TargetOptions target;
         float centringSpringPercent = 0.0F;
-        // The window side's live changes (main.cpp's WindowSide::followConfig), each at its time: what it sets on the
-        // pipeline and LoopShared from its own thread, here played when the loop's wait or sleep reaches that time.
+        // The window side's live changes (Session.cpp's WindowSide::followConfig), each at its time: what it sets on
+        // the pipeline and LoopShared from its own thread, here played when the loop's wait or sleep reaches that time.
         struct LiveChange {
             std::uint64_t atNs = 0;
             std::function<void(Pipeline&, service::LoopShared&)> apply;

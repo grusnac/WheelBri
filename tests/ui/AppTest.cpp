@@ -43,7 +43,7 @@ using uitest::ScriptedWindow;
 using uitest::UserFolders;
 using uitest::WindowFactory;
 
-// A session as main.cpp's runSession runs one, without devices: it says what it does (`step`), shows itself
+// A session as Session.cpp's runSession runs one, without devices: it says what it does (`step`), shows itself
 // (`sessionStarted`) and hands the window frames until it is asked to stop. How it behaves is set by the test.
 class FakeSession {
 public:

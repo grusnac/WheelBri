@@ -5,7 +5,7 @@
 // (TrueForce.hpp), with the wheel's rotation: the interface reports the wheel's angle over it, and the driver's HID++
 // reports it as the wheel's rotation (ACC divides its steering by that).
 // The rotation follows the session's (setRotation): the mapping's, or a running game's own, changed live too.
-// runLoop (main.cpp) publishes through it; PushLoopRig (tests/emulators) too, so tests see the rotation games get.
+// runLoop (Session.cpp) publishes through it; PushLoopRig (tests/emulators) too, so tests see the rotation games get.
 
 #include "wheelbri/StatePacket.hpp"
 #include "wheelbri/UdpLoopback.hpp"

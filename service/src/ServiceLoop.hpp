@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// The service's loop (runLoop, main.cpp): on its own thread, reads the wheel and its accessories into the Pipeline
+// The service's loop (runLoop, Session.cpp): on its own thread, reads the wheel and its accessories into the Pipeline
 // (state to the game), plays the game's force feedback, writes telemetry and hands the window its copy; between
 // passes it sleeps until a device or the force feedback socket has news, or until what must run on time is due (core
 // EventLoopControl, WakePlanner). Everything it asks of the system goes through LoopSystem and the game's force
@@ -49,7 +49,7 @@ struct LoopShared {
 };
 
 // What the loop asks of the system. The service's: the monotonic clock, platform::WaitSet, the stop signals and the
-// state socket (main.cpp); the tests': a virtual clock and emulated devices (tests/emulators).
+// state socket (Session.cpp); the tests': a virtual clock and emulated devices (tests/emulators).
 class LoopSystem {
 public:
     virtual ~LoopSystem() = default;
@@ -70,7 +70,7 @@ public:
     virtual void passDone(std::uint64_t /*startNs*/, WakeReason /*wokeBy*/) {}
 };
 
-// The game's force feedback as the loop drives it (main.cpp's GameFfb; a fake in the tests).
+// The game's force feedback as the loop drives it (Session.cpp's GameFfb; a fake in the tests).
 class LoopFfb {
 public:
     virtual ~LoopFfb() = default;
