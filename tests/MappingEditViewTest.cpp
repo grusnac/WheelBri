@@ -871,8 +871,8 @@ TEST_F(EditView, AMappingThatCannotBeWritten) {
     EXPECT_TRUE(stateIs(style::kWarning));
 }
 
-// The mapping names a device for the wheel that the rig does not have: every rig device is then an accessory, and
-// a mapping with more than three accessories is not saved (writeMapping says why).
+// The mapping names a device for the wheel that the rig does not have: every rig device is then an accessory. Four
+// accessories are well inside the limit: saved (one past it is refused: MappingEditTest).
 TEST_F(EditView, AWheelTheRigDoesNotHave) {
     useOlderDefault();
     Rig rig = testRig();
@@ -899,7 +899,10 @@ TEST_F(EditView, AWheelTheRigDoesNotHave) {
     ASSERT_TRUE(clickPart("the wheel: button 4"));
     ASSERT_TRUE(click("0 G1"));
     frame();
-    EXPECT_TRUE(window_.hasPart("accessories besides the wheel"));
+    EXPECT_FALSE(window_.hasPart("accessories besides the wheel"));
+    const std::string saved = read(userConfigFolder() / "my-g920.ini");
+    EXPECT_NE(saved.find("346e:0005/0"), std::string::npos) << saved;   // the wheel, now an accessory
+    EXPECT_NE(saved.find("1234:0003/0"), std::string::npos) << saved;   // the shifter's G1
 }
 
 // source_device naming the wheel by name or by id: its controls are the wheel's.

@@ -234,7 +234,9 @@ TEST(AutoMap, AnOlderMappingIsAsItWas) {
     EXPECT_EQ(config.mapper.hatButtons.up, kUnmapped);
 }
 
-TEST(AutoMap, AFourthAccessoryIsLeftOut) {
+// The mapping's own sources hold all accessory slots but three: the pedals and two boxes take them, the third box's
+// D Left gets none.
+TEST(AutoMap, AnAccessoryPastTheLimitIsLeftOut) {
     Rig rig = sampleRig();
     for (std::uint16_t pid = 1; pid <= 3; ++pid) {
         RigDevice box;
@@ -244,10 +246,15 @@ TEST(AutoMap, AFourthAccessoryIsLeftOut) {
         rig.devices[0].buttons[4 + pid] = {};
     }
     EmulatorConfig config = loadConfig("[emulator]\nfrom_rig = true\nsource_device = 346e:0005\n");
+    for (std::size_t i = 0; i + 3 < MapperConfig::kMaxAccessories; ++i) {
+        config.mapper.accessories[i] = {0x4321, static_cast<std::uint16_t>(0x0100 + i)};
+    }
     const std::vector<std::string> notices = applyRig(config, rig);
     ASSERT_EQ(notices.size(), 1U);
-    EXPECT_EQ(notices.front(), "1234:0003/0: at most 3 accessories besides the wheel can be read at once");
+    EXPECT_EQ(notices.front(), "1234:0003/0: at most " + std::to_string(MapperConfig::kMaxAccessories) +
+                                   " accessories besides the wheel can be read at once");
     EXPECT_EQ(config.mapper.hatButtons.left, kUnmapped);
+    EXPECT_NE(config.mapper.hatButtons.down, kUnmapped);
 }
 
 TEST(AutoMap, StartNeedsSeeTheRigsMapping) {

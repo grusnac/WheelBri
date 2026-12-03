@@ -268,8 +268,15 @@ TEST(EmulatorConfig, RejectsBadSourcesAndTooManyAccessories) {
     EXPECT_TRUE(containsError(bad, "[throttle] axis"));
     EXPECT_TRUE(containsError(bad, "[brake] axis"));
     EXPECT_TRUE(containsError(bad, "[buttons] target_0"));
-    const auto many = load("[buttons]\ntarget_0 = 1:1/0\ntarget_1 = 1:2/0\ntarget_2 = 1:3/0\ntarget_3 = 1:4/0\n");
-    EXPECT_TRUE(containsError(many, "at most 3 accessories"));
+    std::string text = "[buttons]\n";
+    for (std::size_t i = 0; i <= MapperConfig::kMaxAccessories; ++i) {
+        text += "target_" + std::to_string(i) + " = 1:" + std::to_string(i + 1) + "/0\n";
+    }
+    const auto many = load(text.c_str());
+    EXPECT_TRUE(containsError(many, "[buttons] target_" + std::to_string(MapperConfig::kMaxAccessories) + " = '1:" +
+                                        std::to_string(MapperConfig::kMaxAccessories + 1) + "/0': at most " +
+                                        std::to_string(MapperConfig::kMaxAccessories) + " accessories"));
+    EXPECT_EQ(many.errors.size(), 1U);
 }
 
 TEST(EmulatorConfig, ButtonSecondSources) {
@@ -419,14 +426,22 @@ TEST(EmulatorConfig, RejectsSourcesPastTheLastControl) {
     EXPECT_EQ(result.config.mapper.throttle.sourceAxis, MapperConfig{}.throttle.sourceAxis);
 }
 
-// A target button's secondary list naming a fourth accessory: refused whole (no half-read list), reported.
+// A target button's secondary list naming one accessory past the limit: refused whole (no half-read list), reported.
 TEST(EmulatorConfig, SecondarySourcesOnTooManyAccessoriesAreRefused) {
-    const auto result = load("[buttons]\ntarget_0 = 1:1/0\ntarget_1 = 1:2/0\ntarget_2 = 1:3/0\n"
-                             "target_3_or = 5, 1:4/0\n");
+    constexpr std::size_t kMax = MapperConfig::kMaxAccessories;
+    std::string text = "[buttons]\n";
+    for (std::size_t i = 0; i < kMax; ++i) {
+        text += "target_" + std::to_string(i) + " = 1:" + std::to_string(i + 1) + "/0\n";
+    }
+    const std::string list = "5, 1:" + std::to_string(kMax + 1) + "/0";
+    text += "target_" + std::to_string(kMax) + "_or = " + list + "\n";
+    const auto result = load(text.c_str());
     ASSERT_EQ(result.errors.size(), 1U);
-    EXPECT_NE(result.errors[0].find("[buttons] target_3_or = '5, 1:4/0': at most 3 accessories"), std::string::npos)
+    EXPECT_NE(result.errors[0].find("[buttons] target_" + std::to_string(kMax) + "_or = '" + list + "': at most " +
+                                    std::to_string(kMax) + " accessories"),
+              std::string::npos)
         << result.errors[0];
-    EXPECT_FALSE(result.config.mapper.buttonSecondary[3][0].mapped());
+    EXPECT_FALSE(result.config.mapper.buttonSecondary[kMax][0].mapped());
 }
 
 // An axis name typed too long: cut to what the window shows, and reported.

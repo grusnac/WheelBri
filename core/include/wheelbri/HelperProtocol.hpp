@@ -2,6 +2,7 @@
 #pragma once
 
 #include "wheelbri/LogLevel.hpp"
+#include "wheelbri/WheelState.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -33,8 +34,12 @@ inline constexpr std::uint16_t kVersion = 1;
 
 inline constexpr std::size_t kHeaderSize = 12;
 inline constexpr std::size_t kMaxMessage = 8192;   // either way; anything longer is refused unread
-inline constexpr std::size_t kMaxDevices = 16;     // interfaces in one PutHideFilter or TakeHideFilterOff
+// Interfaces in one PutHideFilter or TakeHideFilterOff: every rig device's (kMaxInputDevices) at once, two each, as a
+// device may list more than one game-controller interface (HideFilter::Check::interfaces).
+inline constexpr std::size_t kMaxDevices = 2 * kMaxInputDevices;
 inline constexpr std::size_t kMaxIdLength = 200;   // one instance id
+// The longest such request (the header, the count, each id with its length) still fits in one message.
+static_assert(kHeaderSize + 1 + kMaxDevices * (2 + kMaxIdLength) <= kMaxMessage);
 inline constexpr std::size_t kMaxText = 2000;      // a reply's text (cut at a UTF-8 boundary when longer)
 
 enum class RequestType : std::uint8_t {

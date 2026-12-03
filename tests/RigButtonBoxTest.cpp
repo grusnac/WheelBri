@@ -6,7 +6,7 @@
 // wheel's. The RGT's Force button stays in the TargetReport (the Live tab shows it) but never reaches the game: the
 // RGT's HID report has 12 buttons. That it switches the centring spring is PushLoopTest's
 // (TheRgtsForceButtonSwitchesTheCentringSpringOffAndOn): not repeated here. The box as a fourth accessory (the rig's
-// fifth device) is refused; raising that limit: docs/plans/emulators/41-rig-device-limit.md.
+// fifth device) is taken in (docs/plans/emulators/41-rig-device-limit.md); one past the limit: RigLimitTest.
 #include "emulators/Catalogue.hpp"
 #include "emulators/HidFields.hpp"
 #include "emulators/PushEmulators.hpp"
@@ -23,6 +23,7 @@
 #include "wheelbri/DeviceProfile.hpp"
 #include "wheelbri/EmulatorConfig.hpp"
 #include "wheelbri/IniDocument.hpp"
+#include "wheelbri/MappingEdit.hpp"
 
 #include <gtest/gtest.h>
 
@@ -222,12 +223,12 @@ TEST(RigButtonBox, TheHelpersMappingIsTheConfigsMapping) {
 }
 
 // --- the box as a fourth accessory (the rig's fifth device) ---
-// A rig is the wheel and at most three accessories (Rig::kMaxDevices, kMaxInputDevices). The fifth device is refused
-// where it would come in: the Rig file leaves it out, a mapping cannot give it a device number; the other four work
-// as before. applyRig says nothing of it: its notice is for an input the Rig maps by itself, and a box has none.
+// A rig is the wheel and up to MapperConfig::kMaxAccessories accessories (Rig::kMaxDevices, kMaxInputDevices). A
+// fifth device is well inside that: the Rig file keeps it, a mapping gives it a device number (the helper's and a
+// config line's), and all five work at once. One past the limit is refused: RigLimitTest.
 
 const RigSetup kFiveDevices{
-    "R3 + pedals + HGP + HBP + box", {r3Alone(), usbPedals(), hgpOverUsb(), hbpOverUsb(), buttonBox()}, true};
+    "R3 + pedals + HGP + HBP + box", {r3Alone(), usbPedals(), hgpOverUsb(), hbpOverUsb(), buttonBox()}};
 
 class TempFolder {
 public:
@@ -249,21 +250,21 @@ private:
     std::filesystem::path path_;
 };
 
-TEST(RigButtonBox, AFourthAccessoryIsLeftOutOfTheRigFile) {
+TEST(RigButtonBox, AFourthAccessoryIsInTheRigFile) {
     const TempFolder folder;
     ASSERT_TRUE(kFiveDevices.writeRigFile(folder.path()));
     std::vector<std::string> errors;
     const std::optional<Rig> rig = readRig(folder.path(), kFiveDevices.name, errors);
     ASSERT_TRUE(rig.has_value());
-    ASSERT_EQ(rig->devices.size(), Rig::kMaxDevices);
-    for (std::size_t d = 0; d < Rig::kMaxDevices; ++d) EXPECT_EQ(rig->devices[d].id, kFiveDevices.devices[d].id());
-    EXPECT_EQ(rig->find(buttonBox().id()), nullptr);
-    EXPECT_EQ(errors, std::vector<std::string>{"[device_5]: at most 4 devices in a rig: left out"});
+    EXPECT_TRUE(errors.empty()) << errors.front();
+    ASSERT_EQ(rig->devices.size(), kFiveDevices.devices.size());
+    for (std::size_t d = 0; d < rig->devices.size(); ++d) EXPECT_EQ(rig->devices[d].id, kFiveDevices.devices[d].id());
+    EXPECT_NE(rig->find(buttonBox().id()), nullptr);
 }
 
-// The TMX: the pedals, the HGP's gears and the HBP's handbrake all map by themselves, so the three accessory slots are
-// theirs and the box gets none, neither from the helper nor from a config line.
-TEST(RigButtonBox, AFourthAccessoryGetsNoPlaceInTheMapping) {
+// The TMX: the pedals, the HGP's gears and the HBP's handbrake map by themselves (three accessory slots); the box gets
+// the fourth, from the helper and from a config line.
+TEST(RigButtonBox, AFourthAccessoryGetsAPlaceInTheMapping) {
     EmulatorConfig config;
     config.targetProfile = "tm_tmx";
     config.fromRig = true;
@@ -272,10 +273,11 @@ TEST(RigButtonBox, AFourthAccessoryGetsNoPlaceInTheMapping) {
     config.autoInputs.buttons.fill(true);
     EXPECT_TRUE(applyRig(config, kFiveDevices.rig()).empty());
     MapperConfig mapper = config.mapper;
-    ASSERT_EQ(mapper.accessoryCount(), MapperConfig::kMaxAccessories);
-    for (const DeviceId& id : mapper.accessories) EXPECT_FALSE(id == buttonBox().id());
+    ASSERT_EQ(mapper.accessoryCount(), 3U);
     TargetProbe probe("tm_tmx");
-    EXPECT_THROW((void)mapEveryTargetButton(mapper, probe.profile(), buttonBox()), std::invalid_argument);
+    EXPECT_FALSE(mapEveryTargetButton(mapper, probe.profile(), buttonBox(), BoxSource::Secondary).empty());
+    EXPECT_EQ(mapper.accessoryCount(), 4U);
+    EXPECT_EQ(mapper.accessories[3], buttonBox().id());
 
     const auto parsed = IniDocument::parse(
         "[emulator]\ntarget_profile = tm_tmx\n"
@@ -283,48 +285,57 @@ TEST(RigButtonBox, AFourthAccessoryGetsNoPlaceInTheMapping) {
         "[handbrake]\naxis = 346e:001f/2\n"
         "[buttons]\ntarget_13 = 346e:001e/5\ntarget_24 = 1234:0050/0\n");   // read in target order: the box last
     const EmulatorConfigResult loaded = loadEmulatorConfig(parsed.document);
-    const bool refused = std::any_of(loaded.errors.begin(), loaded.errors.end(), [](const std::string& e) {
-        return e.find("1234:0050/0") != std::string::npos &&
-               e.find("at most 3 accessories besides the wheel can be read at once") != std::string::npos;
-    });
-    EXPECT_TRUE(refused) << (loaded.errors.empty() ? std::string("no error") : loaded.errors.front());
-    EXPECT_EQ(loaded.config.mapper.buttonDevice[24], 0);   // the line is refused: its default stays
-    for (const DeviceId& id : loaded.config.mapper.accessories) EXPECT_FALSE(id == buttonBox().id());
+    EXPECT_TRUE(loaded.errors.empty()) << loaded.errors.front();
+    EXPECT_EQ(loaded.config.mapper.accessoryCount(), 4U);
+    EXPECT_EQ(loaded.config.mapper.buttonDevice[24], 4);   // the box: the fourth accessory
+    EXPECT_EQ(loaded.config.mapper.buttonMap[24], 0);
 }
 
-// The four devices the loop reads still work with the box left out: throttle, a gear, the handbrake on the TMX.
-TEST(RigButtonBox, WithAFourthAccessoryTheOtherDevicesStillWork) {
-    const MapperConfig mapper = autoMapped(kFiveDevices, "tm_tmx");
+// All five devices the loop reads work at once on the TMX: throttle, a gear, the handbrake and a box button (Menu,
+// mapped by hand as the Mapping tab does: the box gets the fourth slot).
+TEST(RigButtonBox, WithAFourthAccessoryEveryDeviceWorks) {
+    MapperConfig mapper = autoMapped(kFiveDevices, "tm_tmx");
+    TargetProbe probe("tm_tmx");
+    constexpr std::size_t kMenu = 7;   // the TMX's Menu: never auto-mapped
+    ASSERT_EQ(probe.profile().buttonName(kMenu), "Menu");
+    constexpr int kBoxButton = 9;
+    const std::optional<int> slot = deviceNumber(mapper, buttonBox().id());
+    ASSERT_EQ(slot, 4);
+    mapper.buttonMap[kMenu] = kBoxButton;
+    mapper.buttonDevice[kMenu] = *slot;
     VirtualClock clock;
     std::deque<EmulatedPushDevice> push;
-    for (std::size_t d = 0; d < Rig::kMaxDevices; ++d) push.emplace_back(kFiveDevices.devices[d].name, clock);
+    for (const RigDeviceSpec& spec : kFiveDevices.devices) push.emplace_back(spec.name, clock);
     EmulatedRigDevice pedals(usbPedals());
     EmulatedRigDevice hgp(hgpOverUsb());
     EmulatedRigDevice hbp(hbpOverUsb());
+    EmulatedRigDevice box(buttonBox());
     pedal(pedals, "Throttle", 1.0F);
     shiftTo(hgp, "Gear 3");
     pull(hbp, 1.0F);
+    box.pressIndex(kBoxButton);
     pedals.toPushDevice(push[1], 10 * kMs);
     hgp.toPushDevice(push[2], 10 * kMs);
     hbp.toPushDevice(push[3], 10 * kMs);
+    box.toPushDevice(push[4], 10 * kMs);
     PushLoopRig::Options loop;
     loop.targetProfile = "tm_tmx";
     loop.mapper = mapper;
     PushLoopRig rig(clock, push.front(), loop);
-    // The loop reads the accessories in the mapping's slot order (main.cpp opens accessories[0..2]).
+    // The loop reads the accessories in the mapping's slot order (main.cpp opens accessories[0..]).
     for (const DeviceId& id : mapper.accessories) {
-        for (std::size_t d = 1; d < Rig::kMaxDevices; ++d) {
+        for (std::size_t d = 1; d < kFiveDevices.devices.size(); ++d) {
             if (kFiveDevices.devices[d].id() == id) rig.addAccessory(push[d]);
         }
     }
     rig.run(20 * kMs);
     const PushLoopRig::Published* const p = rig.publishedAt(15 * kMs);
     ASSERT_NE(p, nullptr);
-    TargetProbe probe("tm_tmx");
     probe.take(p->report);
     EXPECT_NEAR(probe.axis(ProbeAxis::Throttle), 1.0F, 0.01F);
     EXPECT_TRUE(probe.pressed("Gear 3"));
     EXPECT_NEAR(probe.axis(ProbeAxis::Handbrake), 1.0F, 0.01F);
+    EXPECT_TRUE(probe.pressed("Menu"));
 }
 
 TEST(RigButtonBox, TheHelperRefusesWhatItCannotMap) {
@@ -334,7 +345,9 @@ TEST(RigButtonBox, TheHelperRefusesWhatItCannotMap) {
     MapperConfig mapper;
     EXPECT_THROW((void)mapEveryTargetButton(mapper, probe.profile(), small), std::invalid_argument);
     MapperConfig full;
-    full.accessories = {DeviceId{1, 1}, DeviceId{1, 2}, DeviceId{1, 3}};
+    for (std::size_t i = 0; i < full.accessories.size(); ++i) {
+        full.accessories[i] = DeviceId{1, static_cast<std::uint16_t>(i + 1)};   // every slot another device's
+    }
     EXPECT_THROW((void)mapEveryTargetButton(full, probe.profile(), buttonBox()), std::invalid_argument);
 }
 

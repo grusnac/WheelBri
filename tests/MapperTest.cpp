@@ -468,12 +468,15 @@ TEST(MapperDevices, MissingAxesSkipsUnknownDevicesAndSpellsCounts) {
     MapperConfig config;
     config.steering.sourceAxis = 1;              // the wheel has 1 axis
     config.throttle.sourceAxis = 0;
-    config.throttle.sourceDevice = 7;            // not a device the session reads
+    config.throttle.sourceDevice = static_cast<int>(kMaxInputDevices);   // past the devices a session reads
     config.brake.sourceAxis = 0;
     config.brake.sourceDevice = -1;
     config.clutch.sourceAxis = 4;
     config.clutch.sourceDevice = 3;              // accessory 3 has 4 axes
-    std::array<int, kMaxInputDevices> counts{1, -1, -1, 4};
+    std::array<int, kMaxInputDevices> counts{};
+    counts.fill(-1);   // not known
+    counts[0] = 1;
+    counts[3] = 4;
     const auto problems = missingMappedAxes(config, counts);
     ASSERT_EQ(problems.size(), 2U);
     EXPECT_EQ(problems[0], "steering: axis 1 of the wheel, which has 1 axis");
@@ -487,7 +490,7 @@ TEST(MapperConfig, AccessoriesEndAtTheFirstEmptySlotAndIdsAreCompared) {
     EXPECT_FALSE(config.accessories[0].empty());
     config.accessories[1] = {0x044F, 0x0000};
     config.accessories[2] = {0x1234, 0x5678};
-    EXPECT_EQ(config.accessoryCount(), 3U);       // all three used
+    EXPECT_EQ(config.accessoryCount(), 3U);       // the first three used
     config.accessories[1] = {};
     EXPECT_EQ(config.accessoryCount(), 1U);
     EXPECT_EQ(config.accessories[1], DeviceId{});

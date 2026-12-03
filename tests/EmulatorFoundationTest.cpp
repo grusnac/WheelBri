@@ -160,12 +160,12 @@ TEST(EmulatorFoundation, RigDeviceByKind) {
     EXPECT_EQ(saved.buttons[4].kind, "L Paddle");
 }
 
-// A fifth device fails the test unless the test asks for it.
-TEST(EmulatorFoundation, RigSetupHoldsFourDevices) {
-    RigSetup setup{"Five", {genericWheel(), genericWheel(), genericWheel(), genericWheel(), genericWheel()}};
-    EXPECT_NONFATAL_FAILURE((void)setup.rig(), "at most 4");
+// One device past Rig::kMaxDevices fails the test unless the test asks for it.
+TEST(EmulatorFoundation, RigSetupHoldsUpToTheLimit) {
+    RigSetup setup{"Too many", std::vector<RigDeviceSpec>(Rig::kMaxDevices + 1, genericWheel())};
+    EXPECT_NONFATAL_FAILURE((void)setup.rig(), "at most " + std::to_string(Rig::kMaxDevices));
     setup.allowOverLimit = true;
-    EXPECT_EQ(setup.rig().devices.size(), 5U);
+    EXPECT_EQ(setup.rig().devices.size(), Rig::kMaxDevices + 1);
     EXPECT_EQ(setup.device(DeviceKind::Wheel), &setup.devices[0]);
     EXPECT_EQ(setup.device(DeviceKind::Pedals), nullptr);
 }
