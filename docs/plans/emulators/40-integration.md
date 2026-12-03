@@ -3,7 +3,8 @@
 Status: in progress (2026-12-03): step 1 done (`runSession` in `service/src/Session.cpp`), the session seam
 (`SessionSystem.hpp`, a step before 2: Mode Shim needs it too), step 2 (`EmuApp.ShimRunsTheRealSession`), step 3
 (`EmuApp.Virtual*`, Windows only; `AppSettings::privilegedAvailable`, `windowsBuild`: the app's own checks), step 4
-(`matrixSetups()`, `EmuSetupTest`; S2 is one device: the base carries the pedals, the HGP and the handbrake). Index:
+(`matrixSetups()`, `EmuSetupTest`; S2 is one device: the base carries the pedals, the HGP and the handbrake), step 5
+(`pokeAll`, `Poke.hpp`, `EmuPokeTest`). Index:
 `docs/plans/emulators/README.md`.
 Depends on: 01, 10-15, 20-27 (30 optional, its Live scenes need this).
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `.claude/rules/ui.md`, `driver/CLAUDE.md` ("what the driver does"

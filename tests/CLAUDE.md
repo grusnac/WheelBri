@@ -18,7 +18,10 @@ build/tests/wheelbri_fuzz -max_total_time=600 <corpus folder>
   with `shiftTo`, `neutral`; sequential shifters: `SequentialShifter.hpp`, with `up`, `down`; handbrakes:
   `Handbrake.hpp`, with `pull`; button boxes: `ButtonBox.hpp`, with `mapEveryTargetButton`, as main or secondary
   source; `numberedBox(n)` fills a rig up to and past `Rig::kMaxDevices`), listed in `personas()` (`Catalogue.cpp`). The
-  integration matrix's rigs: `matrixSetups()` (S1 separate USB .. S6 one device too many; `EmuSetupTest`).
+  integration matrix's rigs: `matrixSetups()` (S1 separate USB .. S6 one device too many; `EmuSetupTest`). `pokeAll`
+  (`Poke.hpp`): every control of a setup alone, through the loop, checked against what the Mapping tab reads in the
+  mapping (`usesOf`); one report lists every mismatch (`EmuPokeTest`).
+  A new target option that moves a pedal: its route in `pokeRoute`.
   Targets: an entry per target in `emulators/targets/` (from its
   `docs/target-*.md`; an accessory's buttons only when the entry lists them, else they and its report are left out),
   walked by `TargetWalk.hpp`'s checks in `TargetTest.cpp` (parametrized; a new entry goes in
