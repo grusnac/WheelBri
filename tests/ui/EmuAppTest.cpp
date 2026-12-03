@@ -8,6 +8,7 @@
 #include "SessionFakes.hpp"
 
 #include "Session.hpp"
+#include "UiStyle.hpp"
 #include "emulators/Catalogue.hpp"
 #include "emulators/TargetProbe.hpp"
 #include "emulators/rig/HShifter.hpp"
@@ -26,6 +27,7 @@
 #include <fstream>
 #include <functional>
 #include <memory>
+#include <ostream>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -52,7 +54,9 @@ class EmuApp : public AppHarness {
 protected:
     void SetUp() override {
         AppHarness::SetUp();
-        const std::string name = ::testing::UnitTest::GetInstance()->current_test_info()->name();
+        // A parametrized test's name holds a "/": not in a folder's or a lock's name.
+        std::string name = ::testing::UnitTest::GetInstance()->current_test_info()->name();
+        std::replace(name.begin(), name.end(), '/', '_');
         for (const char* file : {"tm_rgt.ini", "tm_tmx.ini"}) {
             std::filesystem::copy_file(std::filesystem::path(WHEELBRI_CONFIG_DIR) / file, root_ / "builtin" / file);
         }
@@ -294,6 +298,129 @@ TEST_F(EmuApp, VirtualTmxAccessoriesGetTheirOwnState) {
     EXPECT_TRUE(system_->asked("makerFfbDriverInstalled"));   // which force feedback driver drives the virtual TMX
 }
 #endif
+
+// --- the matrix, app level (docs/plans/emulators/40-integration.md, step 6) ---
+// Every target on the user's rig (S2) in Mode Shim, and in Mode Virtual on Windows; the other rigs (S1, S3, S5, S6) on
+// the G920 and the TMX in Mode Virtual on Windows, Mode Shim elsewhere (on Linux Mode Virtual starts wheelbri-uhid).
+// The full coverage of every control is the loop level's (EmuLoopTest); here the real app and session around it.
+
+struct AppCase {
+    RigSetup setup;
+    std::string target;
+    bool virtualMode = false;
+};
+
+std::string appCaseName(const AppCase& c) {
+    return c.setup.name.substr(0, c.setup.name.find(' ')) + "_" + c.target + (c.virtualMode ? "_virtual" : "_shim");
+}
+
+void PrintTo(const AppCase& c, std::ostream* const out) { *out << appCaseName(c); }
+
+std::vector<AppCase> appCases() {
+#ifdef _WIN32
+    constexpr bool kVirtual = true;
+#else
+    constexpr bool kVirtual = false;
+#endif
+    std::vector<AppCase> all;
+    for (const std::string_view target : emulators::kTargets) {
+        all.push_back({emulators::throughTheBase(), std::string(target), false});
+        if (kVirtual) all.push_back({emulators::throughTheBase(), std::string(target), true});
+    }
+    for (const RigSetup& setup : {emulators::separateUsb(), emulators::sequentialAndBox(), emulators::fullRig(),
+                                  emulators::tooMany()}) {
+        for (const char* target : {"g920", "tm_tmx"}) all.push_back({setup, target, kVirtual});
+    }
+    return all;
+}
+
+// The Live tab's List view: the row of the target's button `name` (number `number`, as games show it) green, as a
+// pressed one is ("G920  1 A        <- Rig  0 A"); `pressed` false: not green.
+bool listRowIs(const uitest::ScriptedWindow& w, const std::string& target, const int number, std::string name,
+               const bool pressed) {
+    // The row cuts a name to 8 characters, a longer one losing its spaces first (MappingView: "Blk bottom" Blkbotto).
+    if (name.size() > 8) std::erase(name, ' ');
+    name.resize(std::min<std::size_t>(name.size(), 8));
+    for (const auto& t : w.last.texts) {
+        if (t.value.rfind(target + " ", 0) != 0) continue;
+        const std::size_t arrow = t.value.find("<- Rig");
+        if (arrow == std::string::npos) continue;
+        std::istringstream row(t.value.substr(target.size(), arrow - target.size()));
+        int n = -1;
+        std::string rest;
+        row >> n;
+        std::getline(row >> std::ws, rest);
+        while (!rest.empty() && rest.back() == ' ') rest.pop_back();
+        if (n != number || rest != name) continue;
+        // A pressed one: dark text on a green cell (MappingView).
+        const bool green = t.colour.r == style::kDark.r && t.colour.g == style::kDark.g && t.colour.b == style::kDark.b;
+        return green == pressed;
+    }
+    return false;
+}
+
+class EmuAppMatrix : public EmuApp, public ::testing::WithParamInterface<AppCase> {};
+
+// Start reaches Running; A on the wheel reaches the game and shows in the Live tab's Shadow and List views; the
+// Mapping tab, while running, moves the target's A to the rim's CAM button, and the next state follows it; Stop ends
+// clean.
+TEST_P(EmuAppMatrix, StartLiveRemapStop) {
+    const AppCase& c = GetParam();
+    if (c.virtualMode) {
+        system_->helper = true;
+        system_->hideState = HideFilter::State::Ready;
+    }
+    useRig(c.setup, c.target, c.virtualMode ? "virtual" : "shim");
+    if (!c.virtualMode) listGame();
+    const std::string a(probe_->coreName(CoreButton::A));
+    const std::string b(probe_->coreName(CoreButton::B));
+    // The Live tab's Shadow view lists it under PRESSED NOW by the number the game shows; the List view greens its row.
+    const int number = probe_->gameNumber(a);
+    const std::string pressedRow = std::to_string(number) + " " + a;
+    const std::string shortName(probe_->profile().identity().shortName);
+    waitFor("Ready", false, 1000);
+    once([this](ScriptedWindow&) { return clickStart(); });
+    waitFor("Running ", true, 1000);
+
+    clickWhenShown("Shadow");
+    onDevice(0, [](EmulatedRigDevice& r3) { r3.press("A"); });
+    waitForState(a, [a](const TargetProbe& p) { return p.pressed(a); });
+    waitFor(pressedRow, false);
+    clickWhenShown("List");
+    then("the List view: " + a + " green", [&shortName, number, a](ScriptedWindow& w) {
+        return listRowIs(w, shortName, number, a, true);
+    });
+    onDevice(0, [](EmulatedRigDevice& r3) { r3.rest(); });
+    waitForState("the rig at rest", [a](const TargetProbe& p) { return !p.pressed(a); });
+    then("the List view: " + a + " not green", [&shortName, number, a](ScriptedWindow& w) {
+        return listRowIs(w, shortName, number, a, false);
+    });
+
+    // Rim button 21 is CAM on the R3 (r3Alone): nothing uses it.
+    press("m");
+    clickWhenShown("Moza R3: A");
+    clickWhenShown("21 CAM");
+    waitFor("Moza R3: CAM", false);
+    onDevice(0, [](EmulatedRigDevice& r3) { r3.pressIndex(21); });
+    waitForState(a + " from CAM", [a](const TargetProbe& p) { return p.pressed(a); });
+    // The rim's A drives nothing now (B, pressed with it, says the state is new).
+    onDevice(0, [](EmulatedRigDevice& r3) {
+        r3.rest();
+        r3.press("A");
+        r3.press("B");
+    });
+    waitForState(b + " and not " + a, [a, b](const TargetProbe& p) { return p.pressed(b) && !p.pressed(a); });
+
+    once([this](ScriptedWindow&) { return clickStop(); });
+    waitFor("Ready", false, 1000);
+    EXPECT_EQ(run(), 0);
+    if (c.virtualMode) {
+        EXPECT_EQ(asked().back(), "steps.removeVirtualWheel");
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(Matrix, EmuAppMatrix, ::testing::ValuesIn(appCases()),
+                         [](const ::testing::TestParamInfo<AppCase>& info) { return appCaseName(info.param); });
 
 }  // namespace
 }  // namespace wheelbri::service

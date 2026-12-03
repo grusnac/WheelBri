@@ -16,6 +16,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -38,7 +39,9 @@ protected:
     using UserFolders = uitest::UserFolders;
 
     void SetUp() override {
-        const std::string name = ::testing::UnitTest::GetInstance()->current_test_info()->name();
+        // A parametrized test's name holds a "/": not in a folder's or a lock's name.
+        std::string name = ::testing::UnitTest::GetInstance()->current_test_info()->name();
+        std::replace(name.begin(), name.end(), '/', '_');
         folders_ = std::make_unique<UserFolders>("app-" + name);
         root_ = folders_->root();
         FakeDevices::shared().clear();
