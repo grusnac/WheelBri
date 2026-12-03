@@ -26,6 +26,9 @@ build/tests/wheelbri_fuzz -max_total_time=600 <corpus folder>
   `TargetOptions::trueForce`). A rig button mapped by hand: `mapRigButton`; an axis (the RGT's levers): `mapRigAxis`
   (`Catalogue.hpp`). UI side: `tests/ui/RigFakes.hpp`; a fake wheel's force feedback: `FakeDevice::forceFeedback`
   (`FakeFfb`). Plans: `docs/plans/emulators/`.
+- The real session in the real app (`EmuApp`, `tests/ui/EmuAppTest.cpp`): `appSession` on `RecordingSessionSystem`
+  (`ui/SessionFakes.hpp`: touches nothing of the PC, records what the session asked), ports of the test's own in the
+  configs, the game's state read back with `TargetProbe`. The app harness both it and `AppRun` use: `ui/AppHarness.hpp`.
 - Tests running a `wheelbri-uhid` take `UhidTestLock` (`ctest -j` must not run two at once).
 - Every `*Test.cpp` must be in a test program; one only Windows or only the other systems build goes in
   `WE_WINDOWS_ONLY_TESTS` / `WE_NOT_WINDOWS_TESTS` (`tests/CMakeLists.txt`), or the configure warns (fails in CI).

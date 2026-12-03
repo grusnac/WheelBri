@@ -243,14 +243,18 @@ if(TARGET wheelbri_privileged)
         ui/WheelSetupViewTest.cpp
         ui/MappingViewTest.cpp
         ui/AppTest.cpp
+        ui/EmuAppTest.cpp
+        ui/SessionFakes.cpp
         ${PROJECT_SOURCE_DIR}/service/src/App.cpp
         ${PROJECT_SOURCE_DIR}/service/src/AppLogLevel.cpp
         ${PROJECT_SOURCE_DIR}/service/src/ConfigPicker.cpp
         ${PROJECT_SOURCE_DIR}/service/src/DeviceChanges.cpp
         ${PROJECT_SOURCE_DIR}/service/src/DeviceWatch.cpp
+        ${PROJECT_SOURCE_DIR}/service/src/FfbSelfTest.cpp
         ${PROJECT_SOURCE_DIR}/service/src/GameWatch.cpp
         ${PROJECT_SOURCE_DIR}/service/src/HelperProbe.cpp
         ${PROJECT_SOURCE_DIR}/service/src/HoverText.cpp
+        ${PROJECT_SOURCE_DIR}/service/src/Housekeeping.cpp
         ${PROJECT_SOURCE_DIR}/service/src/MappingEditView.cpp
         ${PROJECT_SOURCE_DIR}/service/src/MappingEditGames.cpp
         ${PROJECT_SOURCE_DIR}/service/src/MappingEditPickers.cpp
@@ -258,6 +262,7 @@ if(TARGET wheelbri_privileged)
         ${PROJECT_SOURCE_DIR}/service/src/ShadowView.cpp
         ${PROJECT_SOURCE_DIR}/service/src/PrivilegedSteps.cpp
         ${PROJECT_SOURCE_DIR}/service/src/ServiceLogging.cpp
+        ${PROJECT_SOURCE_DIR}/service/src/Session.cpp
         ${PROJECT_SOURCE_DIR}/service/src/ShimGamesView.cpp
         ${PROJECT_SOURCE_DIR}/service/src/Wheel.cpp
         ${PROJECT_SOURCE_DIR}/service/src/WheelSetupView.cpp)
@@ -266,6 +271,8 @@ if(TARGET wheelbri_privileged)
         target_include_directories(wheelbri_ui_tests PRIVATE ${PROJECT_SOURCE_DIR}/service/helper)
         target_link_libraries(wheelbri_ui_tests PRIVATE dinput8 dxguid cfgmgr32 advapi32 iphlpapi winmm user32
             gdi32 shell32 ole32 uuid)
+    else()
+        target_sources(wheelbri_ui_tests PRIVATE ${PROJECT_SOURCE_DIR}/service/src/UhidProcess.cpp)
     endif()
     target_include_directories(wheelbri_ui_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
         ${PROJECT_SOURCE_DIR}/service/src ${PROJECT_SOURCE_DIR}/service/helper "${PROJECT_BINARY_DIR}/service/generated")
