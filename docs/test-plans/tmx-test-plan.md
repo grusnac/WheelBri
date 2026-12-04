@@ -181,6 +181,13 @@ compiles with MinGW GCC 13 in the cloud workspace, no warnings.
 B1, B2 (2026-11-30, Windows 11, Mode Virtual, the user in joy.cpl): "T500 RS Gear Shift" and "TSS Handbrake" listed
 next to the TMX while running, and both work there (pass). B4: joy.cpl part pass; DiRT Rally 2.0 still to do.
 
+S2.1-S2.3 (2026-12-04, Windows 11, Mode Virtual, DiRT Rally 2.0, app at `8d9e5ea`, 2342 tests pass; the user in the
+game's Controls): the wheel is detected and its TMX preset picked; the TSS listed as its own device with its
+preset (B4, TSS part; the HGP Shifter was not connected, so no TH8A: `wheelbri-service-2026-12-04-07.log`,
+only "virtual TSS ... created", 15:09:18). Rotation 900, direction right, full lock both ways. Throttle, brake and
+clutch full range, not inverted (pass). S2.4 so far: the game names buttons 3 X, 4 LB, 5 A, 6 LSB, 7/8 S1/S2,
+10 Y, 11 RSB, 12 RB, hat as D-pad: the same numbers and LB/LSB/RSB/RB places as `target-tmx.md`.
+
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | | | | | | | | | | |
