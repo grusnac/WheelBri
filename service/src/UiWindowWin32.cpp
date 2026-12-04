@@ -22,6 +22,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <shobjidl.h>
+#include <wincodec.h>
 
 #include <algorithm>
 #include <chrono>
@@ -64,6 +65,76 @@ void copyCut(WCHAR (&out)[N], const std::wstring_view text) {
         n = N - 1;
     }
     out[n] = L'\0';
+}
+
+// Writes 24-bit BGR rows (top first, `stride` bytes apart) as a PNG with WIC, Windows' own imaging (Windows 7's
+// factory, made at run time: no import the program would need to start).
+bool writePng(const std::filesystem::path& png, const UINT width, const UINT height, const UINT stride,
+              std::vector<BYTE>& pixels, std::string& error) {
+    const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    const bool uninit = SUCCEEDED(init);   // S_FALSE too: already initialised on this thread, still balanced
+    IWICImagingFactory* factory = nullptr;
+    IWICStream* stream = nullptr;
+    IWICBitmapEncoder* encoder = nullptr;
+    IWICBitmapFrameEncode* frame = nullptr;
+    const char* step = "CoCreateInstance(WICImagingFactory)";
+    HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory1, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
+    if (SUCCEEDED(hr)) {
+        step = "CreateStream";
+        hr = factory->CreateStream(&stream);
+    }
+    if (SUCCEEDED(hr)) {
+        step = "InitializeFromFilename";
+        hr = stream->InitializeFromFilename(png.wstring().c_str(), GENERIC_WRITE);
+    }
+    if (SUCCEEDED(hr)) {
+        step = "CreateEncoder(PNG)";
+        hr = factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder);
+    }
+    if (SUCCEEDED(hr)) {
+        step = "Encoder Initialize";
+        hr = encoder->Initialize(stream, WICBitmapEncoderNoCache);
+    }
+    if (SUCCEEDED(hr)) {
+        step = "CreateNewFrame";
+        hr = encoder->CreateNewFrame(&frame, nullptr);
+    }
+    if (SUCCEEDED(hr)) {
+        step = "Frame Initialize";
+        hr = frame->Initialize(nullptr);
+    }
+    if (SUCCEEDED(hr)) {
+        step = "SetSize";
+        hr = frame->SetSize(width, height);
+    }
+    WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;
+    if (SUCCEEDED(hr)) {
+        step = "SetPixelFormat";
+        hr = frame->SetPixelFormat(&format);
+        if (SUCCEEDED(hr) && format != GUID_WICPixelFormat24bppBGR) hr = E_FAIL;   // the PNG encoder takes it as is
+    }
+    if (SUCCEEDED(hr)) {
+        step = "WritePixels";
+        hr = frame->WritePixels(height, stride, static_cast<UINT>(pixels.size()), pixels.data());
+    }
+    if (SUCCEEDED(hr)) {
+        step = "Frame Commit";
+        hr = frame->Commit();
+    }
+    if (SUCCEEDED(hr)) {
+        step = "Encoder Commit";
+        hr = encoder->Commit();
+    }
+    if (frame != nullptr) frame->Release();
+    if (encoder != nullptr) encoder->Release();
+    if (stream != nullptr) stream->Release();
+    if (factory != nullptr) factory->Release();
+    if (uninit) CoUninitialize();
+    if (FAILED(hr)) {
+        error = std::string("capture: ") + step + " failed, HRESULT 0x" + hex(hr);
+        return false;
+    }
+    return true;
 }
 
 constexpr UINT kTrayId = 1;   // WheelBri's one icon in the notification area (notify)
@@ -276,6 +347,35 @@ public:
             ReleaseDC(window_, screen);
         }
         frame_.swap(shown_);
+    }
+
+    // The buffer as it is on screen (present() drew into it last), at the window's pixels.
+    bool capture(const std::filesystem::path& png, std::string& error) override {
+        if (buffer_ == nullptr || bitmap_ == nullptr) {
+            error = "capture: nothing drawn yet";
+            return false;
+        }
+        const auto width = static_cast<UINT>(bufferWidth_);
+        const auto height = static_cast<UINT>(bufferHeight_);
+        const UINT stride = (width * 3 + 3) & ~3U;   // DIB rows are DWORD aligned
+        std::vector<BYTE> pixels(static_cast<std::size_t>(stride) * height);
+        BITMAPINFO info{};
+        info.bmiHeader.biSize = sizeof(info.bmiHeader);
+        info.bmiHeader.biWidth = bufferWidth_;
+        info.bmiHeader.biHeight = -bufferHeight_;   // top-down, as the PNG's rows
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 24;
+        info.bmiHeader.biCompression = BI_RGB;
+        // GetDIBits wants the bitmap out of every DC while it reads it.
+        SelectObject(buffer_, previousBitmap_);
+        const int rows = GetDIBits(buffer_, bitmap_, 0, height, pixels.data(), &info, DIB_RGB_COLORS);
+        SelectObject(buffer_, bitmap_);
+        if (rows != bufferHeight_) {
+            error = "capture: GetDIBits read " + std::to_string(rows) + " of " + std::to_string(bufferHeight_) +
+                    " rows";
+            return false;
+        }
+        return writePng(png, width, height, stride, pixels, error);
     }
 
     bool openFolder(const std::filesystem::path& folder, std::string& error) override {
