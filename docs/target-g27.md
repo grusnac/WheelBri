@@ -87,6 +87,8 @@ classic driver (checked in ACC); otherwise Windows' or Linux's HID PID driver.
 
 The real G27 with its shifter and button panel; the knob sits in the gear the game sees.
 
+![The Shadow view with Target G27, running](images/live-shadow-g27.png)
+
 ## Known
 
 - The G27's rev lights are not emulated (games drive them through Logitech's SDK).

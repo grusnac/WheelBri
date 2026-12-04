@@ -76,6 +76,8 @@ rotation G HUB sets is logged, **not applied**: set rotation on the Mapping tab 
 The real G923 (Xbox and PC), with the Driving Force Shifter's gate; printed labels as the G920's plus + and -; the dial
 lights its left or right teeth as it turns.
 
+![The Shadow view with Target G923, running](images/live-shadow-g923.png)
+
 ## Known
 
 - TrueForce needs Windows and Mode Virtual. On Linux the G923 works without it.

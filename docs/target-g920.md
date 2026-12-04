@@ -64,6 +64,8 @@ The order is the G920's in PC mode (`joy.cpl` 1-11), then Logitech's Driving For
 The G920 as it looks, with the Driving Force Shifter's gate. Buttons carry their printed labels
 (A B X Y, LSB / RSB, View, Menu, Xbox); the paddles carry none.
 
+![The Shadow view with Target G920, running](images/live-shadow-g920.png)
+
 ## Known
 
 - G HUB sees the virtual G920 but does not configure it (rotation, sensitivity): set those in your wheel's software.

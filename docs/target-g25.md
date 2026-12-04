@@ -100,6 +100,8 @@ uninstaller removes one a crash left).
 The real G25 with its shifter and button panel; the knob sits in the gear the game sees. Button numbers follow the
 Order.
 
+![The Shadow view with Target G25, running](images/live-shadow-g25.png)
+
 ## Known
 
 - GRID above about 144 frames a second sends a broken force: WheelBri plays it as none
