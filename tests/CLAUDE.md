@@ -41,6 +41,9 @@ build/tests/wheelbri_fuzz -max_total_time=600 <corpus folder>
   configs, the game's state read back with `TargetProbe`. The app harness both it and `AppRun` use: `ui/AppHarness.hpp`.
   Mode Virtual: Windows only (on Linux the app starts `wheelbri-uhid`); the stand-in's `helper` and `hideState` set the
   privileged steps and the hide filter, `AppSettings::privilegedAvailable` and `windowsBuild` the app's own checks.
+- Docs screenshots (plan 30): `tests/shots/Scenes.cpp`, one scene per image, on `ShotHarness` (`EmuApp`'s fixture,
+  `ui/EmuHarness.hpp`); `ShotScenesTest` runs each on the scripted window (CI), `wheelbri_doc_shots` (Windows, not in
+  ctest, `scripts/make/shots.sh`) on the real window (`TeeWindow`, `UiWindow::capture`) into PNGs.
 - Tests running a `wheelbri-uhid` take `UhidTestLock` (`ctest -j` must not run two at once).
 - Every `*Test.cpp` must be in a test program; one only Windows or only the other systems build goes in
   `WE_WINDOWS_ONLY_TESTS` / `WE_NOT_WINDOWS_TESTS` (`tests/CMakeLists.txt`), or the configure warns (fails in CI).

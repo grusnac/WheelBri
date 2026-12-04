@@ -46,7 +46,8 @@ A new area file gets a row here.
   scripted options in `docs/install.md`; features in `docs/capabilities.md`; usage in `docs/user-guide.md`; per game
   in `docs/games.md`; choosing a Target in `docs/targets.md`, each Target's layout in `docs/target-<target>.md`;
   build in `docs/building.md`. `docs/` stays flat (the packages copy `docs/*.md` only). Short, current facts only, no
-  dated history. A new screen needs a screenshot in `docs/images/` (ask the user to take it).
+  dated history. A new screen needs a screenshot in `docs/images/`: a scene in `tests/shots/Scenes.cpp`, then
+  `shots.sh` (the installer's by hand: ask the user to take them).
 - Logs: `%LOCALAPPDATA%\wheelbri\logs` (`wheelbri-service-*`, `telemetry-*`, `ffb-*`, one file per run);
   `scripts/telemetry_summary.sh` sums them up. `raw_a0`..`raw_a7` = which axis a control moves. A folder of logs
   (a test round): decide what would answer the question, then find only that: `scripts/run_summary.sh <folder>`
@@ -110,7 +111,8 @@ Drivers (VS + WDK, PowerShell): `driver/CLAUDE.md`.
 msvcrt), `logi.sh` (Logitech SDK stand-in DLL), `drivers.sh`, `all.sh`, `package.sh` (installer), `clean-pc.sh`
 (removes all WheelBri put on the PC),
 `measure.sh` (CPU, memory, handles from outside), `g923-capture.sh` (guided USB capture and decode of a real
-G923: `tools/g923-capture/README.md`).
+G923: `tools/g923-capture/README.md`), `shots.sh` (the docs' app screenshots from the real window: `--scene`, `--list`,
+`--to-docs`).
 
 - New things left on the PC by app, installer or drivers → add to `clean-pc.ps1`.
 - Performance: measure with `measure.sh`, don't add counters to the app.
