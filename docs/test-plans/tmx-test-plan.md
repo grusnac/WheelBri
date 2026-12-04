@@ -198,9 +198,19 @@ the same reaches the wheel; 30320 packets, 0 failed, 0 watchdog stops (S2.6 pass
 Live tab). The strength is the game's and Pit House's. Paddles: work (user, an earlier run). B (button 9, the
 preset's handbrake) not pressed yet. Stop: the game says the device disconnected, as expected.
 
+S2.4 end, S2.7, S2.8 (2026-12-04, DiRT Rally 2.0, Mode Virtual): B (button 9) is the handbrake, before the start and
+in a corner (user; S2.4 pass). Swapped (`telemetry-2026-12-04-11.log`, "throttle and clutch swapped at Start"): the
+throttle moves Slider 0 (to 6268), the clutch Rz (to 2781); in the game the throttle is the clutch and the clutch
+the throttle (user; S2.7 pass). Combined (`telemetry-2026-12-04-13.log`): Rz and Y rest at 32767; the throttle takes
+Rz to 2804, the brake to 64229, Y stays in the middle, the clutch on Slider 0 as normal. DiRT Rally 2.0's TMX preset
+reads Rz and Y as two pedals, so both show 50% at rest and one axis moves either way from the middle (user): the
+game reads it as WheelBri sends it, but the preset is not made for it (S2.8 recorded).
+
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | no | pass | 3-8, 10-12, hat as `target-tmx.md`; B open | pass (constant, friction 1:1) | TH8A + TSS presets taken |
+| 1 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | no | pass | 3-8, 10-12, hat as `target-tmx.md`, 9 B handbrake | pass (constant, friction 1:1) | TH8A + TSS presets taken |
+| 2 | Win 11 | DiRT Rally 2.0 | Virtual | Swapped | no | pass: throttle and clutch swap | | | |
+| 3 | Win 11 | DiRT Rally 2.0 | Virtual | Normal, combined | no | one axis from the middle; brake axis at 50% | | | the preset reads two pedals |
 
 Buttons seen in the game's TMX preset:
 
