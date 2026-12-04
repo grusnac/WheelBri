@@ -70,9 +70,10 @@ std::vector<TargetReport> runPresses(const RigSetup& setup, const std::string_vi
     return runPresses(setup, target, autoMapped(setup, target), options, presses);
 }
 
-// The user's pedals through the R3, and a USB pedal set next to the R3.
+// The pedal sets with three pedals beyond the user's through the R3 (that one is TargetTest's walk rig: checkAxes,
+// checkCombinedPedals): a USB pedal set next to the R3.
 std::vector<RigSetup> threePedalSetups() {
-    return {RigSetup{"R3 + pedals", {mozaPedalsThroughBase()}}, RigSetup{"R3 + USB pedals", {r3Alone(), usbPedals()}}};
+    return {RigSetup{"R3 + USB pedals", {r3Alone(), usbPedals()}}};
 }
 
 TEST(RigPedals, PersonasInTheCatalogue) {

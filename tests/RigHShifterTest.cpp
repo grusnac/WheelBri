@@ -157,7 +157,7 @@ TEST(RigHShifter, ShiftToIsOneGearAtATime) {
 // Each gear lights exactly that gear on the target (by the target's names: "Gear R" on the Logitech ones, the TH8A's
 // on the TMX); Gear 7 only on the TMX (logitechGears has none); neutral lights none.
 TEST(RigHShifter, EachGearLightsOnlyThatGear) {
-    for (const RigSetup& setup : {kHgpSetup, kSixSetup}) {
+    for (const RigSetup& setup : {kSixSetup}) {   // the HGP over USB: TargetTest.EveryGearOnBothLevels
         for (const std::string_view target : kTargets) {
             SCOPED_TRACE(setup.name + " on " + std::string(target));
             TargetProbe probe(target);

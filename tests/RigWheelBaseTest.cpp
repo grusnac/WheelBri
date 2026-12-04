@@ -142,7 +142,7 @@ TEST(RigWheelBase, SweepReachesTheGameInOrder) {
 TEST(RigWheelBase, CoreButtonsOnEveryTarget) {
     for (const std::string_view target : kTargets) {
         SCOPED_TRACE(std::string(target));
-        for (const RigDeviceSpec& spec : {r3Alone(), fullRim128()}) {
+        for (const RigDeviceSpec& spec : {fullRim128()}) {   // the R3: TargetTest.EveryCoreButtonOnBothLevels
             SCOPED_TRACE(spec.name);
             std::vector<Step> steps;
             for (const std::string_view kind : kCoreButtonKinds) steps.push_back(press(kind));
@@ -176,7 +176,7 @@ TEST(RigWheelBase, DpadIsAHatOnEveryTarget) {
     };
     for (const std::string_view target : kTargets) {
         SCOPED_TRACE(std::string(target));
-        for (const RigDeviceSpec& spec : {r3Alone(), dpadAsButtons()}) {
+        for (const RigDeviceSpec& spec : {dpadAsButtons()}) {   // the R3: TargetTest.HatOnBothLevels
             SCOPED_TRACE(spec.name);
             const std::vector<TargetReport> reports =
                 runSteps(spec, target,
