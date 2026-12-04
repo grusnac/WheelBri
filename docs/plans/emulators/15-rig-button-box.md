@@ -1,6 +1,6 @@
 # Plan: emulators 15, rig button box
 
-Status: done (2026-12-02; tests run on Linux, Windows not yet). As built: `buttonBox` (1234:0050) and
+Status: done (2026-12-02; tests pass on Windows and Linux). As built: `buttonBox` (1234:0050) and
 `buttonBoxWithHat` (1234:0051), not real devices, 128 buttons each (DirectInput 8's `DIJOYSTATE2`,
 `kMaxSourceButtons`), not the 32 and 16 below; `mapEveryTargetButton(mapper, profile, box, Main | Secondary)` in
 `rig/ButtonBox.hpp` (box button n -> target button n, the device number by `deviceNumber`). The RGT's Force button
