@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// pokeAll (emulators/Poke.hpp) itself: every control of the user's rig reaches exactly what the mapping says on every
-// target, and a loop that strays from the mapping is caught, every mismatch at once. The full matrix: EmuLoopTest.
+// pokeAll (emulators/Poke.hpp) itself: a loop that strays from the mapping is caught, every mismatch at once. The
+// user's rig on every target is the matrix's S2 (EmuLoopTest).
 
 #include "emulators/Catalogue.hpp"
 #include "emulators/Poke.hpp"
@@ -13,16 +13,6 @@
 
 namespace wheelbri::emulators {
 namespace {
-
-TEST(EmuPoke, TheUsersRigOnEveryTarget) {
-    const RigSetup setup = throughTheBase();
-    for (const std::string_view target : kTargets) {
-        const PokeReport report = pokeAll(setup, target, {}, autoMapped(setup, target));
-        EXPECT_TRUE(report.ok()) << report.text();
-        // The R3 with the base's accessories: 8 axes, 128 buttons, a hat (4 directions).
-        EXPECT_EQ(report.poked, 8U + 128U + 4U) << report.title;
-    }
-}
 
 // The loop runs with A and B swapped while the mapping says otherwise: both pokes are reported, each with what was
 // wanted and what came, in one report.

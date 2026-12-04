@@ -225,7 +225,8 @@ TEST(RigButtonBox, TheHelpersMappingIsTheConfigsMapping) {
 // --- the box as a fourth accessory (the rig's fifth device) ---
 // A rig is the wheel and up to MapperConfig::kMaxAccessories accessories (Rig::kMaxDevices, kMaxInputDevices). A
 // fifth device is well inside that: the Rig file keeps it, a mapping gives it a device number (the helper's and a
-// config line's), and all five work at once. One past the limit is refused: RigLimitTest.
+// config line's). Every device of a rig working at once: RigLimit.EveryPersonaAtOnceReachesTheTarget (the S5 rig, a
+// superset of these five). One past the limit is refused: RigLimitTest.
 
 const RigSetup kFiveDevices{
     "R3 + pedals + HGP + HBP + box", {r3Alone(), usbPedals(), hgpOverUsb(), hbpOverUsb(), buttonBox()}};
@@ -289,53 +290,6 @@ TEST(RigButtonBox, AFourthAccessoryGetsAPlaceInTheMapping) {
     EXPECT_EQ(loaded.config.mapper.accessoryCount(), 4U);
     EXPECT_EQ(loaded.config.mapper.buttonDevice[24], 4);   // the box: the fourth accessory
     EXPECT_EQ(loaded.config.mapper.buttonMap[24], 0);
-}
-
-// All five devices the loop reads work at once on the TMX: throttle, a gear, the handbrake and a box button (Menu,
-// mapped by hand as the Mapping tab does: the box gets the fourth slot).
-TEST(RigButtonBox, WithAFourthAccessoryEveryDeviceWorks) {
-    MapperConfig mapper = autoMapped(kFiveDevices, "tm_tmx");
-    TargetProbe probe("tm_tmx");
-    constexpr std::size_t kMenu = 7;   // the TMX's Menu: never auto-mapped
-    ASSERT_EQ(probe.profile().buttonName(kMenu), "Menu");
-    constexpr int kBoxButton = 9;
-    const std::optional<int> slot = deviceNumber(mapper, buttonBox().id());
-    ASSERT_EQ(slot, 4);
-    mapper.buttonMap[kMenu] = kBoxButton;
-    mapper.buttonDevice[kMenu] = *slot;
-    VirtualClock clock;
-    std::deque<EmulatedPushDevice> push;
-    for (const RigDeviceSpec& spec : kFiveDevices.devices) push.emplace_back(spec.name, clock);
-    EmulatedRigDevice pedals(usbPedals());
-    EmulatedRigDevice hgp(hgpOverUsb());
-    EmulatedRigDevice hbp(hbpOverUsb());
-    EmulatedRigDevice box(buttonBox());
-    pedal(pedals, "Throttle", 1.0F);
-    shiftTo(hgp, "Gear 3");
-    pull(hbp, 1.0F);
-    box.pressIndex(kBoxButton);
-    pedals.toPushDevice(push[1], 10 * kMs);
-    hgp.toPushDevice(push[2], 10 * kMs);
-    hbp.toPushDevice(push[3], 10 * kMs);
-    box.toPushDevice(push[4], 10 * kMs);
-    PushLoopRig::Options loop;
-    loop.targetProfile = "tm_tmx";
-    loop.mapper = mapper;
-    PushLoopRig rig(clock, push.front(), loop);
-    // The loop reads the accessories in the mapping's slot order (Session.cpp opens accessories[0..]).
-    for (const DeviceId& id : mapper.accessories) {
-        for (std::size_t d = 1; d < kFiveDevices.devices.size(); ++d) {
-            if (kFiveDevices.devices[d].id() == id) rig.addAccessory(push[d]);
-        }
-    }
-    rig.run(20 * kMs);
-    const PushLoopRig::Published* const p = rig.publishedAt(15 * kMs);
-    ASSERT_NE(p, nullptr);
-    probe.take(p->report);
-    EXPECT_NEAR(probe.axis(ProbeAxis::Throttle), 1.0F, 0.01F);
-    EXPECT_TRUE(probe.pressed("Gear 3"));
-    EXPECT_NEAR(probe.axis(ProbeAxis::Handbrake), 1.0F, 0.01F);
-    EXPECT_TRUE(probe.pressed("Menu"));
 }
 
 TEST(RigButtonBox, TheHelperRefusesWhatItCannotMap) {
