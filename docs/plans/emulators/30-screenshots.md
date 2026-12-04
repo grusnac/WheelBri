@@ -1,6 +1,6 @@
 # Plan: emulators 30, docs screenshots
 
-Status: not started (2026-12-01). Index: `docs/plans/emulators/README.md`.
+Status: done (2026-12-04). Index: `docs/plans/emulators/README.md`.
 Depends on: 01. Full scenes need the rig personas (10-15) and targets (20-27); the first shots don't.
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `.claude/rules/ui.md`, `01-foundation.md`.
 
