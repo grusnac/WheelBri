@@ -188,9 +188,19 @@ only "virtual TSS ... created", 15:09:18). Rotation 900, direction right, full l
 clutch full range, not inverted (pass). S2.4 so far: the game names buttons 3 X, 4 LB, 5 A, 6 LSB, 7/8 S1/S2,
 10 Y, 11 RSB, 12 RB, hat as D-pad: the same numbers and LB/LSB/RSB/RB places as `target-tmx.md`.
 
+B4, S2.5, S2.6 (2026-12-04, DiRT Rally 2.0, Mode Virtual, Normal; `wheelbri-service-2026-12-04-09.log`,
+`telemetry-2026-12-04-09.log`): the virtual TH8A and TSS created next to the TMX (16:19:54); the HGP and HBP come in
+through the R3 (one source, 346e:0005: gears on its buttons 112-119, the handbrake on axis 7). The game took its
+`tm_shifter` and `tm_tss_hb` presets with nothing set by hand; a stage with the manual-with-clutch gearbox: every gear
+and R, the car stalls on a bad start; the handbrake on the TSS works (user; B4, S2.5 pass). FFB felt and true to
+the road, a little weak (user): the game plays constant (p95 0.76, max 0.85) and friction (p95 0.40, max 0.50), and
+the same reaches the wheel; 30320 packets, 0 failed, 0 watchdog stops (S2.6 pass; the telemetry stands in for the
+Live tab). The strength is the game's and Pit House's. Paddles: work (user, an earlier run). B (button 9, the
+preset's handbrake) not pressed yet. Stop: the game says the device disconnected, as expected.
+
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| | | | | | | | | | |
+| 1 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | no | pass | 3-8, 10-12, hat as `target-tmx.md`; B open | pass (constant, friction 1:1) | TH8A + TSS presets taken |
 
 Buttons seen in the game's TMX preset:
 
