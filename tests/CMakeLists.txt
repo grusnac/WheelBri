@@ -237,14 +237,11 @@ endif()
 # DeviceWatch::systemLister), so UiWindowX11.cpp / UiWindowWin32.cpp, WheelEvdev.cpp / WheelDinput.cpp and
 # DeviceWatchSystem.cpp are not linked here.
 if(TARGET wheelbri_privileged)
-    add_executable(wheelbri_ui_tests
+    # The app on the fakes: the window's tests and the docs' screenshot runner (wheelbri_doc_shots, below).
+    set(WE_UI_APP_SOURCES
         ui/UiFakes.cpp
-        ui/FakeWheelFfbTest.cpp
-        ui/WheelSetupViewTest.cpp
-        ui/MappingViewTest.cpp
-        ui/AppTest.cpp
-        ui/EmuAppTest.cpp
         ui/SessionFakes.cpp
+        shots/Scenes.cpp
         ${PROJECT_SOURCE_DIR}/service/src/App.cpp
         ${PROJECT_SOURCE_DIR}/service/src/AppLogLevel.cpp
         ${PROJECT_SOURCE_DIR}/service/src/ConfigPicker.cpp
@@ -267,20 +264,44 @@ if(TARGET wheelbri_privileged)
         ${PROJECT_SOURCE_DIR}/service/src/Wheel.cpp
         ${PROJECT_SOURCE_DIR}/service/src/WheelSetupView.cpp)
     if(WIN32)
-        target_sources(wheelbri_ui_tests PRIVATE ${PROJECT_SOURCE_DIR}/service/helper/HelperClient.cpp)
-        target_include_directories(wheelbri_ui_tests PRIVATE ${PROJECT_SOURCE_DIR}/service/helper)
-        target_link_libraries(wheelbri_ui_tests PRIVATE dinput8 dxguid cfgmgr32 advapi32 iphlpapi winmm user32
-            gdi32 shell32 ole32 uuid)
+        list(APPEND WE_UI_APP_SOURCES ${PROJECT_SOURCE_DIR}/service/helper/HelperClient.cpp)
     else()
-        target_sources(wheelbri_ui_tests PRIVATE ${PROJECT_SOURCE_DIR}/service/src/UhidProcess.cpp)
+        list(APPEND WE_UI_APP_SOURCES ${PROJECT_SOURCE_DIR}/service/src/UhidProcess.cpp)
     endif()
-    target_include_directories(wheelbri_ui_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
-        ${PROJECT_SOURCE_DIR}/service/src ${PROJECT_SOURCE_DIR}/service/helper "${PROJECT_BINARY_DIR}/service/generated")
-    target_compile_definitions(wheelbri_ui_tests PRIVATE WHEELBRI_VERSION="${PROJECT_VERSION}"
-        WHEELBRI_CONFIG_DIR="${PROJECT_SOURCE_DIR}/config")
-    add_dependencies(wheelbri_ui_tests wheelbri_build_info)
-    target_link_libraries(wheelbri_ui_tests PRIVATE wheelbri_emulators wheelbri_privileged GTest::gtest_main)
+    function(we_ui_app_program target)
+        target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
+            ${PROJECT_SOURCE_DIR}/service/src ${PROJECT_SOURCE_DIR}/service/helper
+            "${PROJECT_BINARY_DIR}/service/generated")
+        target_compile_definitions(${target} PRIVATE WHEELBRI_VERSION="${PROJECT_VERSION}"
+            WHEELBRI_CONFIG_DIR="${PROJECT_SOURCE_DIR}/config")
+        add_dependencies(${target} wheelbri_build_info)
+        target_link_libraries(${target} PRIVATE wheelbri_emulators wheelbri_privileged GTest::gtest_main)
+        if(WIN32)
+            target_link_libraries(${target} PRIVATE dinput8 dxguid cfgmgr32 advapi32 iphlpapi winmm user32 gdi32
+                shell32 ole32 uuid)
+        endif()
+    endfunction()
+
+    add_executable(wheelbri_ui_tests ${WE_UI_APP_SOURCES}
+        ui/FakeWheelFfbTest.cpp
+        ui/WheelSetupViewTest.cpp
+        ui/MappingViewTest.cpp
+        ui/AppTest.cpp
+        ui/EmuAppTest.cpp
+        ui/ShotScenesTest.cpp)
+    we_ui_app_program(wheelbri_ui_tests)
     gtest_discover_tests(wheelbri_ui_tests)
+
+    # The docs' screenshots (docs/plans/emulators/30-screenshots.md, scripts/make/shots.sh): the scenes on a real
+    # Win32 window. Not in ctest (it opens a window and writes PNGs). The real window comes in renamed
+    # (shots/RealWindow.cpp), so UiFakes.cpp's stand-in opens it.
+    if(WIN32)
+        add_executable(wheelbri_doc_shots ${WE_UI_APP_SOURCES}
+            shots/ShotWindow.cpp
+            shots/ShotRunner.cpp
+            shots/RealWindow.cpp)
+        we_ui_app_program(wheelbri_doc_shots)
+    endif()
 
     # The Linux window itself (UiWindowX11.cpp) on whatever X server DISPLAY names (Xvfb in CI); skipped without one.
     if(WE_LINUX)
