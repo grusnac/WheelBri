@@ -95,7 +95,12 @@ constexpr float kTmxFaceR = 140.0F;
 constexpr float kDesignTop = 54.0F;
 
 // Wheel.
-constexpr float kWheelX = 260.0F;
+// Its centre: the labels beside it get 12 characters on the left (cx - R - 24 = 100) and from cx + R + 30 on the
+// right, short of the list column (kListX).
+constexpr float kWheelX = 276.0F;
+// A label in a row of names beside the wheel (A B X Y, Y X, LB LSB): its first characters, so a row of four ends
+// short of the list column.
+constexpr std::size_t kRowChars = 3;
 constexpr float kWheelY = 250.0F;   // the TMX's size and place, as every wheel's
 constexpr float kWheelR = 152.0F;
 // Pedals.
@@ -846,7 +851,7 @@ void ShadowView::drawRgtWheel(const WheelState& state, const std::uint32_t press
     }
     float x = rightX;
     for (std::size_t t = 2; t < 6; ++t) {
-        const std::string name = cut(label(t), 5);
+        const std::string name = cut(label(t), kRowChars);
         window_.text(x, f.y - 4, name, labelColour(t, pressed));
         x += static_cast<float>(name.size() + 1) * ui::kCharWidth;
     }
@@ -956,10 +961,10 @@ void ShadowView::drawTmxWheel(const WheelState& state, const std::uint32_t press
     // right.
     const auto row = [&](const float y, const std::initializer_list<std::size_t> targets, const bool left) {
         std::string all;
-        for (const std::size_t t : targets) all += (all.empty() ? "" : " ") + cut(label(t), 5);
+        for (const std::size_t t : targets) all += (all.empty() ? "" : " ") + cut(label(t), kRowChars);
         float x = left ? leftX - static_cast<float>(all.size()) * ui::kCharWidth : rightX;
         for (const std::size_t t : targets) {
-            const std::string name = cut(label(t), 5);
+            const std::string name = cut(label(t), kRowChars);
             window_.text(x, y, name, labelColour(t, pressed));
             x += static_cast<float>(name.size() + 1) * ui::kCharWidth;
         }
@@ -1358,7 +1363,7 @@ void ShadowView::drawG920Buttons(const float cx, const float cy, const float r, 
     }
     float x = rightX;
     for (std::size_t t = 0; t < 4; ++t) {   // A B X Y
-        const std::string name = cut(label(t), 5);
+        const std::string name = cut(label(t), kRowChars);
         window_.text(x, f.y - 4, name, labelColour(t, pressed));
         x += static_cast<float>(name.size() + 1) * ui::kCharWidth;
     }

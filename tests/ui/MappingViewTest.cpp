@@ -361,6 +361,53 @@ TEST_F(LiveView, ShadowViewHasEveryRgtButton) {
     EXPECT_EQ(onPicture("?"), 0);
 }
 
+// Every Target's picture keeps its labels inside its half of the window, the longest ones too: every control named
+// with more than the 12 characters a label may have (DeviceLabels::kMaxLabel), every button mapped, the RGT's levers
+// also "off: Clutch" (PEDAL SET Clutch). No text starts left of the window or runs into the list
+// column (columnX: 600 at the design's 960).
+TEST_F(LiveView, ShadowViewLabelsStayInsideThePicture) {
+    constexpr float kListColumnX = 600;
+    constexpr float kWindowWidth = 960;
+    constexpr float kWheelZoneBottom = 400;   // the wheel and its labels; the pedals and units below
+    for (const char* target : {"g920", "g923", "g25", "g27", "tm_rgt", "tm_tmx"}) {
+        for (const bool leversOff : {false, true}) {
+            if (leversOff && std::string(target) != "tm_rgt") continue;
+            std::ifstream in(std::filesystem::path(WHEELBRI_CONFIG_DIR) / (std::string(target) + ".ini"),
+                             std::ios::binary);
+            std::stringstream text;
+            text << in.rdbuf();
+            text << "\n[emulator]\nfrom_rig = false\n[steering]\naxis = 0\n[throttle]\naxis = 2\n[brake]\naxis = 5\n"
+                    "[clutch]\naxis = 6\n[left_lever]\naxis = 3\n[right_lever]\naxis = 4\n[hat]\nup = 36\nright = 37\n"
+                    "down = 38\nleft = 39\n[button_labels]\n";
+            for (int b = 0; b < 40; ++b) {
+                text << "button_" << b << " = Long label button " << (b < 10 ? "0" : "") << b << "\n";
+            }
+            text << "[axis_labels]\n";
+            for (int a = 0; a < 8; ++a) text << "axis_" << a << " = Long label of axis " << a << "\n";
+            text << "[buttons]\n";
+            for (int t = 0; t < 32; ++t) text << "target_" << t << " = " << t << "\n";
+            profile_ = makeProfile(target);
+            auto view = makeView(8, 40, loadEmulatorConfig(IniDocument::parse(text.str()).document).config.mapper);
+            if (std::string(target) == "tm_rgt") {
+                view->setRgtMode(RgtMode{RgtAxes::Five, leversOff ? RgtPedalSet::Clutch : RgtPedalSet::Levers});
+            }
+            view->showShadow(true);
+            draw(*view);
+            ASSERT_TRUE(view->showingShadow()) << target;
+            for (const auto& t : window_.last.texts) {
+                if (t.y <= 60 || t.x >= kListColumnX) continue;   // the header; the list column's own texts
+                const float end = t.x + static_cast<float>(t.value.size()) * ui::kCharWidth;
+                // Beside the list column: the wheel's part; below it the units may use the whole width.
+                const float right = t.y < kWheelZoneBottom ? kListColumnX : kWindowWidth - 4;
+                const std::string where = std::string(target) + (leversOff ? " (levers off)" : "") + ": \"" + t.value +
+                                          "\" at x " + std::to_string(t.x) + ", y " + std::to_string(t.y);
+                EXPECT_GE(t.x, 0.0F) << where;
+                EXPECT_LE(end, right) << where;
+            }
+        }
+    }
+}
+
 // The TMX's picture: the game's number on every one of its 13 buttons (the base's Xbox button too), Y X A B printed
 // over theirs, LB and RB under the lower pods; the rig's labels beside the mapped ones, the TMX's own names beside
 // the rest.
@@ -790,6 +837,7 @@ TEST_F(LiveView, ShadowViewShortensGearNamesOnTheGate) {
 // The amber mark on the rim follows the steering arc: at full lock left it sits at the arc's left end (150 degrees
 // left of the top), not wherever 450 degrees would put it; centred, at the top.
 TEST_F(LiveView, ShadowViewRimMarkFollowsTheArc) {
+    constexpr float kWheelCx = 276.0F;   // the wheel's centre (ShadowView.cpp kWheelX)
     profile_ = makeProfile("g25");
     MapperConfig mapper = g25Mapping();
     mapper.steering.targetRotationDeg = 900.0F;
@@ -815,10 +863,10 @@ TEST_F(LiveView, ShadowViewRimMarkFollowsTheArc) {
     const auto [cx0, cy0] = markCentre(0.0F);       // the top: straight above the hub
     const auto [lx, ly] = markCentre(-1.0F);        // full lock left: lower left, 150 degrees round
     const auto [hx, hy] = markCentre(-0.5F);        // half way: 75 degrees left
-    EXPECT_NEAR(cx0, 260.0F, 2.0F);
-    EXPECT_LT(lx, 260.0F - 40.0F);
+    EXPECT_NEAR(cx0, kWheelCx, 2.0F);
+    EXPECT_LT(lx, kWheelCx - 40.0F);
     EXPECT_GT(ly, cy0 + 150.0F);                    // below the hub's height
-    EXPECT_LT(hx, 260.0F - 80.0F);
+    EXPECT_LT(hx, kWheelCx - 80.0F);
     EXPECT_LT(hy, ly);                              // half way is higher up than full lock
 }
 
