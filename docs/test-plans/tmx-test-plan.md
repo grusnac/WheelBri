@@ -248,6 +248,16 @@ its CLSID in HKCU and HKLM left in place; DiRT Rally 2.0: no FFB (user), 0 packe
 (`makerFfbDriverInstalled`, `VirtualWheelDevice.cpp:977`) reads the registry only, unlike the RGT's (entry, class
 and DLL). Not tried: a PC where the package is deployed (a real TMX plugged in once).
 
+S5 fix (2026-12-05): the TMX gets the RGT's check (entry, class, DLL: `maker_ffb_driver::State` None / Installed /
+NotInPlace). With the package staged: gear not amber, the DirectInput warning names the keys
+(`wheelbri-service-2026-12-05-12.log` 21:01:26). The keys removed (HKLM: `reg delete`; HKCU: `reg delete` "Access is
+denied" even elevated, though Delete is granted; PowerShell `Remove-Item -Recurse` works): Start says "Windows' force
+feedback driver", WheelBri writes its HID PID entry in HKCU, FFB back in DiRT Rally 2.0 (user), 46504 packets, 0
+failed, constant and friction reach the wheel as asked (`wheelbri-service-2026-12-05-15.log`,
+`telemetry-2026-12-05-15.log`). S5's other points (Device Manager, Thrustmaster's control panel, uninstall) need the
+package deployed, which takes a real TMX plugged in once: not testable on this rig. Backups of the removed keys:
+`captures/tmp/tmx-ffb-hkcu.reg`, `captures/tmp/tmx-ffb-hklm.reg`.
+
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | no | pass | 3-8, 10-12, hat as `target-tmx.md`, 9 B handbrake | pass (constant, friction 1:1) | TH8A + TSS presets taken |
@@ -255,6 +265,7 @@ and DLL). Not tried: a PC where the package is deployed (a real TMX plugged in o
 | 3 | Win 11 | DiRT Rally 2.0 | Virtual | Normal, combined | no | one axis from the middle; brake axis at 50% | | | the preset reads two pedals |
 | 4 | Win 11 | GRID (2019) | Virtual | Normal | no | pass | 1-2 paddles, 7 radio, 8 start, 13 seen; TH8A 1-10, TSS 1-2 | constant, friction, 0 failed | TH8A + TSS presets taken |
 | 5 | Win 11 | ACC | Virtual | Normal | no | pass | preset's buttons all seen | constant, damper, 0 failed | no H shifter or handbrake in ACC |
+| 6 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | 2026_TTRS_2 staged | pass | | none until its keys removed, then pass | warning names the keys |
 
 Buttons seen in the game's TMX preset:
 
