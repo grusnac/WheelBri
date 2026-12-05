@@ -237,6 +237,17 @@ kernel erases a dead process's effects): DiRT Rally 2.0, the app killed again wh
 (`wheelbri-service-2026-12-05-04.log` ends 19:23:05 without a Stop) with a constant force of -0.72 and friction
 playing (`ffb-2026-12-05-04.log`): the force ends on the wheel by itself, FFB felt as before (user; S4 pass).
 
+S5 (2026-12-05, Thrustmaster's 2026_TTRS_2.exe installed, no real TMX ever plugged in): the package is staged, not
+deployed: `tmffbwheel.inf` (oem73.inf, 2.11.57.0) in the driver store with `amd64/tmpid64.dll` and `x86/tmpid.dll`,
+but no `tmpid.dll` in System32 or SysWOW64, no `tmhidusb.sys`, no `tmhidusb` service: the INF copies them only in
+`[USB_Install_TMX]`, run for a real `USB\VID_044f&PID_b67f`. The installer's own DirectInput entry is there
+(`OEM\VID_044F&PID_B67F\OEMForceFeedback` CLSID {7EC33D90-...} -> `%SystemRoot%\system32\tmpid.dll`). Start
+(`wheelbri-service-2026-12-05-08.log`, 20:00:51): gear amber, "Thrustmaster's force feedback driver is installed",
+its CLSID in HKCU and HKLM left in place; DiRT Rally 2.0: no FFB (user), 0 packets in 253 s
+(`telemetry-2026-12-05-08.log`). Most likely DirectInput cannot load the missing tmpid.dll. **Fail**: the TMX check
+(`makerFfbDriverInstalled`, `VirtualWheelDevice.cpp:977`) reads the registry only, unlike the RGT's (entry, class
+and DLL). Not tried: a PC where the package is deployed (a real TMX plugged in once).
+
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | no | pass | 3-8, 10-12, hat as `target-tmx.md`, 9 B handbrake | pass (constant, friction 1:1) | TH8A + TSS presets taken |
