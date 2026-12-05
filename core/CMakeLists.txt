@@ -8,6 +8,7 @@ add_library(wheelbri_core STATIC
     src/ConfigLibrary.cpp
     src/ControlFold.cpp
     src/DailyLogFile.cpp
+    src/DrawList.cpp
     src/DeviceMatch.cpp
     src/DeviceLabels.cpp
     src/DeviceProfile.cpp

@@ -280,8 +280,9 @@ public:
         return window_ != nullptr && IsWindowVisible(window_) != FALSE && IsIconic(window_) == FALSE;
     }
 
-    // A frame is recorded (core DrawList) and drawn in present() only when it differs from the one on screen, or the
-    // window's size or scale changed: an unchanged window costs no GDI work.
+    // A frame is recorded (core DrawList) and drawn in present() only where it differs from the one on screen
+    // (DrawList::changedArea), or whole when the window's size or scale changed: an unchanged window costs no GDI work,
+    // a changing number only its own few pixels.
     void begin(const Colour background) override {
         refit();
         frame_.begin(rgbOf(background));
@@ -321,7 +322,9 @@ public:
 
     void present() override {
         const bool sameSize = buffer_ != nullptr && frameWidth_ == bufferWidth_ && frameHeight_ == bufferHeight_;
-        if (sameSize && frame_.sameAs(shown_)) {
+        const DrawList::Change change =
+            sameSize ? frame_.changedAreas(shown_, kCharWidth, kCharHeight, areas_) : DrawList::Change::Whole;
+        if (change == DrawList::Change::None) {
             return;   // what is on screen already (WM_PAINT repaints it from the buffer when needed)
         }
         if (!sameSize) {
@@ -331,22 +334,75 @@ public:
             return;   // Windows is out of drawing memory: nothing this frame, again next frame
         }
         updateFont();
+        // The window pixels to draw again: the changed boxes, or all of it.
+        dirty_.clear();
+        if (change == DrawList::Change::Area) {
+            for (const DrawList::Box& area : areas_) {
+                const RECT box = pixelsOf(area);
+                const RECT clipped{std::max(box.left, 0L), std::max(box.top, 0L),
+                                   std::min(box.right, static_cast<LONG>(bufferWidth_)),
+                                   std::min(box.bottom, static_cast<LONG>(bufferHeight_))};
+                if (clipped.right > clipped.left && clipped.bottom > clipped.top) dirty_.push_back(clipped);
+            }
+            if (dirty_.empty()) {
+                frame_.swap(shown_);   // changed only off the canvas
+                return;
+            }
+        } else {
+            dirty_.push_back({0, 0, bufferWidth_, bufferHeight_});
+        }
+        const bool part = change == DrawList::Change::Area;
+        HRGN clip = nullptr;
+        if (part) {
+            clip = CreateRectRgnIndirect(&dirty_[0]);
+            for (std::size_t i = 1; i < dirty_.size() && clip != nullptr; ++i) {
+                const HRGN more = CreateRectRgnIndirect(&dirty_[i]);
+                if (more != nullptr) {
+                    CombineRgn(clip, clip, more, RGN_OR);
+                    DeleteObject(more);
+                }
+            }
+            if (clip == nullptr) {   // no region (out of GDI memory): draw it all
+                dirty_.assign(1, RECT{0, 0, bufferWidth_, bufferHeight_});
+            } else {
+                SelectClipRgn(buffer_, clip);
+            }
+        }
+        const bool clipped = clip != nullptr;
         SetDCBrushColor(buffer_, rgbRef(frame_.background()));
-        const RECT all{0, 0, bufferWidth_, bufferHeight_};
-        FillRect(buffer_, &all, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        for (const RECT& rect : dirty_) FillRect(buffer_, &rect, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
         for (const DrawList::Command& command : frame_.commands()) {
+            if (clipped && !touchesDirty(pixelsOf(DrawList::boxOf(command, kCharWidth, kCharHeight)))) {
+                continue;   // in none of the boxes: its pixels there are already right
+            }
             if (command.kind == DrawList::Command::Kind::Fill) {
                 drawFill(command);
             } else {
                 drawText(command);
             }
         }
+        if (clipped) {
+            SelectClipRgn(buffer_, nullptr);
+            DeleteObject(clip);
+        }
         const HDC screen = GetDC(window_);
         if (screen != nullptr) {
-            BitBlt(screen, 0, 0, bufferWidth_, bufferHeight_, buffer_, 0, 0, SRCCOPY);
+            for (const RECT& rect : dirty_) {
+                BitBlt(screen, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, buffer_, rect.left,
+                       rect.top, SRCCOPY);
+            }
             ReleaseDC(window_, screen);
         }
         frame_.swap(shown_);
+    }
+
+    [[nodiscard]] bool touchesDirty(const RECT& box) const {
+        for (const RECT& rect : dirty_) {
+            if (box.right > rect.left && box.left < rect.right && box.bottom > rect.top && box.top < rect.bottom) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // The buffer as it is on screen (present() drew into it last), at the window's pixels.
@@ -660,6 +716,15 @@ private:
     [[nodiscard]] int canvasX(const float x) const { return static_cast<int>(std::lround(box_.offsetX + x * box_.scale)); }
     [[nodiscard]] int canvasY(const float y) const { return static_cast<int>(std::lround(box_.offsetY + y * box_.scale)); }
 
+    // A canvas box -> the window pixels it may touch: rounded outwards, 2 more on every side (drawFill's 1-pixel
+    // minimum, ClearType's fringe).
+    [[nodiscard]] RECT pixelsOf(const DrawList::Box& box) const {
+        const auto down = [](const float v) { return static_cast<LONG>(std::floor(v)) - 2; };
+        const auto up = [](const float v) { return static_cast<LONG>(std::ceil(v)) + 2; };
+        return {down(box_.offsetX + box.left * box_.scale), down(box_.offsetY + box.top * box_.scale),
+                up(box_.offsetX + box.right * box_.scale), up(box_.offsetY + box.bottom * box_.scale)};
+    }
+
     static DrawList::Rgb rgbOf(const Colour c) { return {c.r, c.g, c.b}; }
     static COLORREF rgbRef(const DrawList::Rgb c) { return RGB(c[0], c[1], c[2]); }
 
@@ -790,6 +855,8 @@ private:
     int frameHeight_ = 1;
     DrawList frame_;   // being recorded
     DrawList shown_;   // in the buffer and on screen
+    std::vector<DrawList::Box> areas_;   // present(): what changed (canvas), kept from frame to frame
+    std::vector<RECT> dirty_;            // present(): the window pixels drawn again
     std::vector<INT> advances_;
     bool closed_ = false;
     std::string keys_;

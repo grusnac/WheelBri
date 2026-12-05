@@ -63,6 +63,28 @@ public:
         return true;
     }
 
+    // A box on the canvas, in logical pixels.
+    struct Box {
+        float left = 0.0F;
+        float top = 0.0F;
+        float right = 0.0F;
+        float bottom = 0.0F;
+    };
+    enum class Change : std::uint8_t { None, Area, Whole };
+
+    // What has to be drawn again to turn `shown` into this frame. None: the same picture. Area: only `areas` (the
+    // boxes of the commands one frame has and the other has not, joined where they are close, at most kMaxAreas);
+    // every command both have is drawn in the same order in both, so outside them the pixels stay. Whole: another
+    // background. A text's box: `charWidth` a byte, `charHeight` lines above and below its line (descenders, bold).
+    // Recording the Live tab's numbers redrew the whole window with GDI 60 times a second: 30 % of a core (2026-12-04);
+    // one box round everything that changed was still 40 % of the window (the steering arc and the handbrake).
+    static constexpr std::size_t kMaxAreas = 16;
+    [[nodiscard]] Change changedAreas(const DrawList& shown, float charWidth, float charHeight,
+                                      std::vector<Box>& areas) const;
+    [[nodiscard]] static Box boxOf(const Command& command, float charWidth, float charHeight);
+    // Joins boxes that overlap or are within `gap` of each other, then the ones that grow least, down to `maxCount`.
+    static void joinBoxes(std::vector<Box>& boxes, float gap, std::size_t maxCount);
+
     void swap(DrawList& other) noexcept {
         commands_.swap(other.commands_);
         std::swap(background_, other.background_);
@@ -83,6 +105,17 @@ private:
     std::vector<Command> commands_;   // the first used_ are this frame's
     std::size_t used_ = 0;
     Rgb background_{};
+    // changedAreas' working memory, kept from frame to frame: the commands' hashes (this frame's, the shown one's) and
+    // a small open-addressing table, hash -> how far ahead in the shown frame, cleared by bumping `stamp_`.
+    struct Slot {
+        std::uint64_t hash = 0;
+        std::uint32_t ahead = 0;
+        std::uint32_t stamp = 0;
+    };
+    mutable std::vector<std::uint64_t> mineHashes_;
+    mutable std::vector<std::uint64_t> theirHashes_;
+    mutable std::vector<Slot> table_;
+    mutable std::uint32_t stamp_ = 0;
 };
 
 }  // namespace wheelbri
