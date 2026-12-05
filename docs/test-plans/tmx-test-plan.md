@@ -214,12 +214,21 @@ TH8A 1-7 gears 1-7, 8 reverse, 9 sequential down, 10 up; TSS 1 and 2 sequential 
 shifter, the clutch and the handbrake: all work (user). FFB: constant and friction, 51475 packets, 30852 wheel
 updates, 0 failed, 0 watchdog stops.
 
+S3, ACC (2026-12-05, Mode Virtual, Normal; `wheelbri-service-2026-12-05-02.log`, `telemetry-2026-12-05-02.log`): the
+game's TMX preset loaded; 900 (450 each side), no delay, full lock both ways (out_steer 0 / 65535); throttle, brake,
+clutch from 0 to full (0 / 65535); every button the preset gives a function shows up; FFB feels right (user).
+ACC has no H-shifter or handbrake support (user), so the TH8A and TSS are not tried there. FFB: constant (p95 0.90,
+max 1.00) and damper (0.80) reach the wheel as asked; 7762 packets, 0 failed, 0 watchdog stops. Stop with ACC still
+running (10:43:38.776): every effect stopped, the virtual TMX, TH8A and TSS removed by 10:43:38.950; ACC says the
+device disconnected, then misbehaves (user; what exactly: open).
+
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | no | pass | 3-8, 10-12, hat as `target-tmx.md`, 9 B handbrake | pass (constant, friction 1:1) | TH8A + TSS presets taken |
 | 2 | Win 11 | DiRT Rally 2.0 | Virtual | Swapped | no | pass: throttle and clutch swap | | | |
 | 3 | Win 11 | DiRT Rally 2.0 | Virtual | Normal, combined | no | one axis from the middle; brake axis at 50% | | | the preset reads two pedals |
 | 4 | Win 11 | GRID (2019) | Virtual | Normal | no | pass | 1-2 paddles, 7 radio, 8 start, 13 seen; TH8A 1-10, TSS 1-2 | constant, friction, 0 failed | TH8A + TSS presets taken |
+| 5 | Win 11 | ACC | Virtual | Normal | no | pass | preset's buttons all seen | constant, damper, 0 failed | no H shifter or handbrake in ACC |
 
 Buttons seen in the game's TMX preset:
 
