@@ -232,6 +232,11 @@ too, until the wheel was power-cycled (user; **fail**). Cause: every effect is m
 (`WheelDinput.cpp:319`); only the app's Stop or watchdog stops it, and neither runs when the process dies. Every
 Target, both Modes. Fix proposed: a lease (finite effect duration, re-started by the loop on the clock).
 
+S4 retest after the lease (2026-12-05, `49eeb82`: every effect a 400 ms lease, renewed every 200 ms; Linux: the
+kernel erases a dead process's effects): DiRT Rally 2.0, the app killed again while driving
+(`wheelbri-service-2026-12-05-04.log` ends 19:23:05 without a Stop) with a constant force of -0.72 and friction
+playing (`ffb-2026-12-05-04.log`): the force ends on the wheel by itself, FFB felt as before (user; S4 pass).
+
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | no | pass | 3-8, 10-12, hat as `target-tmx.md`, 9 B handbrake | pass (constant, friction 1:1) | TH8A + TSS presets taken |
