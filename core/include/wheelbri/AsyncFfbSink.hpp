@@ -26,6 +26,8 @@ namespace wheelbri {
 // play() and stop() store the newest command for the slot and return at once; the worker applies only the newest
 // (the effect as it is now is all the wheel needs: an older update that never reached it changes nothing).
 // stopAll() drops every command still waiting and stops everything, before anything sent after it.
+// renew() waits with the slot's play, if one waits (made after it), and goes with a stop or stopAll; it ranks with
+// the constant forces (it keeps a force on the wheel) and is not recorded (drainApplied): five a second per effect.
 // A play the wheel refused is reported by the next play() on that slot returning false, so FfbController stops
 // asking for it as it did when the call was direct.
 //
@@ -49,6 +51,7 @@ public:
     bool play(std::size_t slot, const FfbEffect& effect) override;
     void stop(std::size_t slot) override;
     void stopAll() override;
+    void renew(std::size_t slot) override;
 
     // Waits until every command given so far has reached the inner sink (tests; the loop never calls it).
     void flush();
@@ -78,11 +81,12 @@ public:
 
 private:
     using Clock = std::chrono::steady_clock;
-    enum class Command : std::uint8_t { None, Play, Stop };
+    enum class Command : std::uint8_t { None, Play, Stop, Renew };
     struct Pending {
         Command command = Command::None;
         FfbEffect effect;
         Clock::time_point since;   // when the slot started waiting (kept when a newer command replaces this one)
+        bool renew = false;        // a Play: renewed once played
     };
 
     void run();

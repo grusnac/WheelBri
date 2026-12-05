@@ -128,7 +128,7 @@ private:
 class RecordingFfbSink final : public IFfbSink {
 public:
     struct Call {
-        enum class Kind { Play, Stop, StopAll } kind = Kind::Play;
+        enum class Kind { Play, Stop, StopAll, Renew } kind = Kind::Play;
         std::uint64_t atNs = 0;
         std::size_t slot = 0;
         FfbEffect effect;
@@ -137,7 +137,16 @@ public:
     bool play(std::size_t slot, const FfbEffect& effect) override;
     void stop(std::size_t slot) override;
     void stopAll() override;
+    void renew(std::size_t slot) override;
     [[nodiscard]] const std::vector<Call>& calls() const { return calls_; }
+    // The wheel's side of the lease (ffbLeaseFor) for `slot`, as a DirectInput wheel keeps it: an effect plays from
+    // its start or last renewal for its lease's duration, then ends by itself.
+    struct Lease {
+        std::uint64_t longestNs = 0;              // the longest it played without a start or renewal
+        std::uint32_t shortestDurationMs = 0;     // the shortest lease it was given (0: never played)
+        std::optional<std::uint64_t> endsAtNs;    // still playing after the last call: when the wheel ends it alone
+    };
+    [[nodiscard]] Lease lease(std::size_t slot = 0) const;
     // The force the wheel pushes with at `atNs` from `slot` (a constant's level as played; 0 once stopped).
     [[nodiscard]] float levelAt(std::uint64_t atNs, std::size_t slot = 0) const;
     // When the wheel's force in `slot` last went to nothing (a stop, or a level of 0) after `fromNs`.

@@ -27,6 +27,7 @@ add_executable(wheelbri_tests
     FfbForwardingTest.cpp
     FfbGroupsTest.cpp
     FfbIdleWatchTest.cpp
+    FfbLeaseTest.cpp
     FfbSafetyLimiterTest.cpp
     FfbShapeTest.cpp
     FfbUsageTest.cpp

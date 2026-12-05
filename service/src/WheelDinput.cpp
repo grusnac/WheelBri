@@ -110,11 +110,13 @@ public:
         Slot& slot = slots_[slotIndex];
         const di::Output params = di::toDirectInput(toWheelEffect(effect, invert_));
         Parameters block;
-        DIEFFECT description = describe(params, block);
+        const DWORD durationUs = ffbLeaseFor(effect).durationMs * 1000U;
+        DIEFFECT description = describe(params, block, durationUs);
 
         if (slot.effect != nullptr && slot.type == effect.type) {
             // Only what changed, as SDL does; everything if nothing did.
-            const DWORD flags = params == slot.sent ? kAllParameters : DIEP_TYPESPECIFICPARAMS;
+            DWORD flags = params == slot.sent ? kAllParameters : DIEP_TYPESPECIFICPARAMS;
+            if (durationUs != slot.durationUs) flags |= DIEP_DURATION;   // a periodic effect's period changed
             const HRESULT result = retry([&] { return slot.effect->SetParameters(&description, flags); });
             if (FAILED(result)) {
                 WE_LOG_ERROR_LIMITED(ffbLog(), failureLimiter, "slot {}: updating {} effect failed ({})", slotIndex,
@@ -135,6 +137,7 @@ public:
             WE_LOG_DEBUG(ffbLog(), "slot {}: created {} effect", slotIndex, ffbTypeName(effect.type));
         }
         slot.sent = params;
+        slot.durationUs = durationUs;
 
         if (!slot.running) {
             const HRESULT result = retry([&] { return slot.effect->Start(1, 0); });
@@ -181,6 +184,24 @@ public:
         }
     }
 
+    // Start on a playing effect starts it again from its beginning, its duration (the lease) with it.
+    void renew(const std::size_t slotIndex) override {
+        if (slotIndex >= slots_.size()) {
+            return;
+        }
+        Slot& slot = slots_[slotIndex];
+        if (slot.effect == nullptr || !slot.running) {
+            return;
+        }
+        static logging::RateLimiter failureLimiter(std::chrono::seconds(5));
+        const HRESULT result = retry([&] { return slot.effect->Start(1, 0); });
+        if (FAILED(result)) {
+            WE_LOG_WARN_LIMITED(ffbLog(), failureLimiter,
+                                "slot {}: renewing {} effect failed ({}): it ends with its lease", slotIndex,
+                                ffbTypeName(slot.type), hresult(result));
+        }
+    }
+
 private:
     static constexpr DWORD kAllParameters = DIEP_DIRECTION | DIEP_DURATION | DIEP_ENVELOPE | DIEP_STARTDELAY |
                                             DIEP_TRIGGERBUTTON | DIEP_TRIGGERREPEATINTERVAL |
@@ -190,6 +211,7 @@ private:
         IDirectInputEffect* effect = nullptr;
         FfbEffectType type = FfbEffectType::Constant;
         di::Output sent;
+        DWORD durationUs = 0;
         bool running = false;
     };
 
@@ -310,13 +332,15 @@ private:
         return SUCCEEDED(device_->SetProperty(property, &dword.diph));
     }
 
-    DIEFFECT describe(const di::Output& p, Parameters& block) const {
+    // `durationUs`: the lease (ffbLeaseFor), never INFINITE: an effect the wheel was given plays on after this
+    // program dies, until the wheel is switched off, unless it ends by itself.
+    DIEFFECT describe(const di::Output& p, Parameters& block, const DWORD durationUs) const {
         block.axis = axis_;
         block.direction = 0;
         DIEFFECT e{};
         e.dwSize = sizeof(e);
         e.dwFlags = DIEFF_OBJECTOFFSETS | DIEFF_CARTESIAN;
-        e.dwDuration = INFINITE;
+        e.dwDuration = durationUs;
         e.dwSamplePeriod = 0;
         e.dwGain = DI_FFNOMINALMAX;
         e.dwTriggerButton = DIEB_NOTRIGGER;

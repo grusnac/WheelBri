@@ -56,6 +56,7 @@ public:
         std::uint64_t playFailures = 0;
         std::uint64_t watchdogStops = 0;
         std::uint64_t loneFullPushes = 0;    // full pushes played as none (no real force around them)
+        std::uint64_t renewals = 0;          // sink.renew calls (ffbLeaseFor)
         std::size_t activeSlots = 0;
     };
 
@@ -142,6 +143,7 @@ private:
         bool playing = false;                // what the sink is doing
         std::optional<FfbEffect> lastSent;
         std::uint64_t lastSentNs = 0;
+        std::uint64_t leaseNs = 0;           // when the wheel last started or renewed it (ffbLeaseFor)
         std::uint64_t lastUpdateNs = 0;      // for the limiter's slew step
         std::uint64_t pushSinceNs = 0;       // when the game last changed this slot's push (type, level, gain)
         std::optional<FfbEffect> lastLimited;  // the limiter's last output, before the cap on all slots together
@@ -189,6 +191,7 @@ private:
     bool springRefused_ = false;
     std::optional<FfbEffect> springSent_;
     std::uint64_t springSentNs_ = 0;
+    std::uint64_t springLeaseNs_ = 0;       // when the wheel last started or renewed it
     std::uint64_t springUpdateNs_ = 0;      // for its limiter's slew step
     float steering_ = 0.0F;
     FfbSafetyLimiter springLimiter_;

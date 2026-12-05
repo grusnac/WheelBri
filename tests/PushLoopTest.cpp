@@ -507,6 +507,63 @@ TEST(PushLoop, KeepAlivesKeepTheForceOn) {
     EXPECT_GT(rig.ffbSink().levelAt(1'400 * kMs), 0.0F);
 }
 
+// The wheel plays each effect for its lease only (ffbLeaseFor), and the loop renews what plays well before the lease
+// runs out: a steady force never lapses while WheelBri runs.
+TEST(PushLoop, APlayingForceIsRenewedWellWithinItsLease) {
+    VirtualClock clock;
+    EmulatedPushDevice wheel("R3", clock);
+    EmulatedSocket game;
+    game.constantForce(0, 0.3F);
+    game.arriveEvery(100 * kMs, 3 * kS, 100 * kMs);
+    PushLoopRig rig(clock, wheel);
+    rig.addGameFfb(game);
+    rig.run(3 * kS);
+
+    const RecordingFfbSink::Lease lease = rig.ffbSink().lease();
+    ASSERT_GT(lease.shortestDurationMs, 0U);
+    EXPECT_LE(lease.longestNs, kFfbRenewAfterNs + kWake.ffbNs);
+    // Room left for a slow wheel driver (AsyncFfbSink: up to 27 ms a call, several slots queued).
+    EXPECT_LE(lease.longestNs + 150 * kMs, std::uint64_t{lease.shortestDurationMs} * kMs);
+}
+
+// WheelBri killed or crashed with a force on: nothing stops it (no Stop, no watchdog; the loop just ends, as here).
+// The wheel ends it by itself within one lease of the loop's last pass, not when it is switched off (a Moza R3 held
+// the last constant force until then, 2026-12-05, when effects had no end).
+TEST(PushLoop, AKilledWheelBriLeavesTheForceOnForOneLeaseAtMost) {
+    VirtualClock clock;
+    EmulatedPushDevice wheel("R3", clock);
+    EmulatedSocket game;
+    game.constantForce(0, 0.4F);
+    game.arriveEvery(100 * kMs, 2 * kS, 100 * kMs);
+    PushLoopRig rig(clock, wheel);
+    rig.addGameFfb(game);
+    rig.run(2 * kS);
+
+    const RecordingFfbSink::Lease lease = rig.ffbSink().lease();
+    ASSERT_TRUE(lease.endsAtNs.has_value());   // still playing when the loop ended: nothing stopped it
+    EXPECT_GT(*lease.endsAtNs, 2 * kS);
+    EXPECT_LE(*lease.endsAtNs, 2 * kS + std::uint64_t{lease.shortestDurationMs} * kMs);
+}
+
+// The centring spring, WheelBri's own force that no game stops, is renewed as the game's are.
+TEST(PushLoop, TheCentringSpringIsRenewedToo) {
+    VirtualClock clock;
+    EmulatedPushDevice wheel("R3", clock);
+    EmulatedSocket game;   // force feedback, but the game sends nothing
+    PushLoopRig::Options options;
+    options.targetProfile = "tm_rgt";
+    options.centringSpringPercent = 40.0F;
+    PushLoopRig rig(clock, wheel, options);
+    rig.addGameFfb(game);
+    rig.run(2 * kS);
+
+    const RecordingFfbSink::Lease lease = rig.ffbSink().lease(IFfbSink::kCentringSpringSlot);
+    ASSERT_GT(lease.shortestDurationMs, 0U);
+    EXPECT_LE(lease.longestNs, kFfbRenewAfterNs + kWake.ffbNs);
+    ASSERT_TRUE(lease.endsAtNs.has_value());
+    EXPECT_LE(*lease.endsAtNs, 2 * kS + std::uint64_t{lease.shortestDurationMs} * kMs);
+}
+
 // The force stops: the loop goes back to waking only for news (no 4 ms timer once nothing plays).
 TEST(PushLoop, OnceTheForceStopsTheLoopRestsAgain) {
     VirtualClock clock;

@@ -378,16 +378,29 @@ void FfbController::update(const std::uint64_t nowNs) {
             continue;
         }
         ++stats_.plays;
+        // The wheel starts it afresh (and with it its lease) when it was not playing or is of another kind now.
+        const bool starts = !slot.playing || !slot.lastSent || slot.lastSent->type != limited.type;
         if (sink_.play(i, limited)) {
             slot.playing = true;
             slot.lastSent = limited;
             slot.lastSentNs = nowNs;
             slot.sentScale = scale;
+            if (starts) slot.leaseNs = nowNs;
         } else {
             ++stats_.playFailures;
             slot.wanted = false;   // do not retry every tick; the game will send it again if it cares
             slot.lastLimited.reset();
         }
+    }
+    // What plays is renewed before its lease runs out (ffbLeaseFor): a WheelBri that dies leaves no force behind.
+    for (std::size_t i = 0; i < slots_.size(); ++i) {
+        Slot& slot = slots_[i];
+        if (!slot.playing || !slot.lastSent || nowNs - slot.leaseNs < ffbLeaseFor(*slot.lastSent).renewAfterNs) {
+            continue;
+        }
+        sink_.renew(i);
+        slot.leaseNs = nowNs;
+        ++stats_.renewals;
     }
     stats_.activeSlots = active;
     updateCentringSpring(nowNs);
@@ -462,6 +475,11 @@ void FfbController::updateCentringSpring(const std::uint64_t nowNs) {
         }
         return;
     }
+    if (springPlaying_ && springSent_ && nowNs - springLeaseNs_ >= ffbLeaseFor(*springSent_).renewAfterNs) {
+        sink_.renew(IFfbSink::kCentringSpringSlot);
+        springLeaseNs_ = nowNs;
+        ++stats_.renewals;
+    }
     const bool starting = !springPlaying_;
     // As a game's slot: re-sent at most every minUpdateNs while it changes (the wheel moving).
     if (!starting && nowNs - springSentNs_ < timing_.minUpdateNs) return;
@@ -474,6 +492,7 @@ void FfbController::updateCentringSpring(const std::uint64_t nowNs) {
         springPlaying_ = true;
         springSent_ = limited;
         springSentNs_ = nowNs;
+        if (starting) springLeaseNs_ = nowNs;
         return;
     }
     ++stats_.playFailures;

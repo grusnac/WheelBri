@@ -61,6 +61,21 @@ struct FfbEffect {
 // the larger coefficient of a condition, the magnitude of a periodic effect.
 [[nodiscard]] float ffbStrength(const FfbEffect& effect);
 
+// The wheel plays an effect for `durationMs` only unless WheelBri renews it (IFfbSink::renew): a WheelBri that dies
+// (killed, crashed) leaves no force on the wheel for longer (Windows does not stop a dead program's effects; a Moza
+// R3 held the last constant force until it was switched off). FfbController renews a playing effect after
+// `renewAfterNs`; the loop wakes every 4 ms while forces play, and kFfbLeaseMarginMs covers a slow wheel driver
+// (AsyncFfbSink) on top. A renewal starts the effect again from its beginning, so a periodic effect is renewed after a
+// whole number of its periods (its phase carries on) when that is at most kFfbPeriodicRenewMaxNs.
+struct FfbLease {
+    std::uint64_t renewAfterNs = 0;
+    std::uint32_t durationMs = 0;
+};
+inline constexpr std::uint64_t kFfbRenewAfterNs = 200'000'000;
+inline constexpr std::uint64_t kFfbPeriodicRenewMaxNs = 1'000'000'000;
+inline constexpr std::uint32_t kFfbLeaseMarginMs = 200;
+[[nodiscard]] FfbLease ffbLeaseFor(const FfbEffect& effect);
+
 struct FfbSafetyConfig {
     float masterGain = 1.0F;            // 0..1; 1 in use: the strength itself is set in the wheel's own app
     float maxMagnitude = 1.0F;          // hard cap, 0..1: 1 in use, all the game asks ([ffb] max_magnitude retired)

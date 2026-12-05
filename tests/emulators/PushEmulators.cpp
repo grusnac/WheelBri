@@ -138,6 +138,40 @@ void RecordingFfbSink::stop(const std::size_t slot) { calls_.push_back({Call::Ki
 
 void RecordingFfbSink::stopAll() { calls_.push_back({Call::Kind::StopAll, clock_.now(), 0, {}}); }
 
+void RecordingFfbSink::renew(const std::size_t slot) { calls_.push_back({Call::Kind::Renew, clock_.now(), slot, {}}); }
+
+RecordingFfbSink::Lease RecordingFfbSink::lease(const std::size_t slot) const {
+    Lease out;
+    bool running = false;
+    FfbEffectType type = FfbEffectType::Constant;
+    std::uint64_t sinceNs = 0;   // its start or last renewal
+    std::uint32_t durationMs = 0;
+    const auto playedUntil = [&](const std::uint64_t atNs) { out.longestNs = std::max(out.longestNs, atNs - sinceNs); };
+    for (const Call& call : calls_) {
+        const bool mine = call.slot == slot;
+        if (call.kind == Call::Kind::StopAll || (call.kind == Call::Kind::Stop && mine)) {
+            if (running) playedUntil(call.atNs);
+            running = false;
+        } else if (call.kind == Call::Kind::Play && mine) {
+            // As DinputFfbSink: started when it was not playing or is of another kind; an update leaves it running.
+            if (!running || call.effect.type != type) {
+                if (running) playedUntil(call.atNs);
+                running = true;
+                sinceNs = call.atNs;
+                type = call.effect.type;
+            }
+            durationMs = ffbLeaseFor(call.effect).durationMs;
+            out.shortestDurationMs =
+                out.shortestDurationMs == 0 ? durationMs : std::min(out.shortestDurationMs, durationMs);
+        } else if (call.kind == Call::Kind::Renew && mine && running) {
+            playedUntil(call.atNs);
+            sinceNs = call.atNs;
+        }
+    }
+    if (running) out.endsAtNs = sinceNs + std::uint64_t{durationMs} * 1'000'000;
+    return out;
+}
+
 float RecordingFfbSink::levelAt(const std::uint64_t atNs, const std::size_t slot) const {
     float level = 0.0F;
     for (const Call& call : calls_) {
