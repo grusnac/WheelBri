@@ -57,4 +57,14 @@ std::wstring entryPath(const Check& check, const std::wstring& oemKey) {
     return std::wstring(check.hive == Hive::CurrentUser ? L"HKCU\\" : L"HKLM\\") + oemKey + L"\\OEMForceFeedback";
 }
 
+State stateOf(const Check& check) {
+    switch (check.found) {
+        case Found::Installed: return State::Installed;
+        case Found::NoEntry: return State::None;
+        case Found::NotRegistered:
+        case Found::DllMissing: return State::NotInPlace;
+    }
+    return State::None;
+}
+
 }  // namespace wheelbri::maker_ffb_driver

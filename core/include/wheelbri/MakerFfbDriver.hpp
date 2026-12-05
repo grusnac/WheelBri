@@ -8,13 +8,17 @@
 namespace wheelbri::maker_ffb_driver {
 
 // Whether the maker's own DirectInput force feedback driver for a wheel is really installed: the RGT's, Thrustmaster's
-// tmffbdrv.dll (VirtualWheel::makerDriver). Its uninstaller (2018.FFD.2, 2026-11-28) leaves the wheel's
-// OEMForceFeedback entry in HKCU behind while the class it names goes, so the entry alone does not say it: the entry
-// (HKCU or HKLM) must name a class other than Windows' HID PID one and not be WheelBri's own, that class must have its
-// 64-bit InProcServer32, and the DLL named there must exist.
+// tmffbdrv.dll (VirtualWheel::makerDriver), and the TMX's, Thrustmaster's tmpid.dll (VirtualWheel::makerPidDriver).
+// The entry alone does not say it: the RGT's uninstaller (2018.FFD.2, 2026-11-28) leaves the wheel's
+// OEMForceFeedback entry in HKCU behind while the class it names goes, and the TMX's package (2026_TTRS_2, 2026-12-05)
+// writes its entry and class while it puts tmpid.dll in System32 only for a real TMX plugged in. So the entry (HKCU or
+// HKLM) must name a class other than Windows' HID PID one and not be WheelBri's own, that class must have its 64-bit
+// InProcServer32, and the DLL named there must exist.
 
 // Thrustmaster's class for tmffbdrv.dll, the one its RGT entry (OEM\VID_044F&PID_B653) names.
 inline constexpr std::wstring_view kThrustmasterClsid = L"{C3CF74D5-5C84-4c28-8FD3-0274CBEBF79E}";
+// Thrustmaster's class for tmpid.dll, the one its TMX entry (OEM\VID_044F&PID_B67F) names.
+inline constexpr std::wstring_view kThrustmasterPidClsid = L"{7EC33D90-19CE-434e-8061-E2F879E204DE}";
 
 enum class Hive { CurrentUser, LocalMachine };
 
@@ -53,5 +57,10 @@ struct Check {
 
 // The registry path a Check names, for the log ("HKCU\System\...\OEMForceFeedback").
 [[nodiscard]] std::wstring entryPath(const Check& check, const std::wstring& oemKey);
+
+// What a Check means for the virtual wheel: no maker's entry (Windows' driver, or WheelBri's own), the maker's driver
+// installed, or an entry DirectInput follows to a driver that is not there (NotRegistered, DllMissing).
+enum class State { None, Installed, NotInPlace };
+[[nodiscard]] State stateOf(const Check& check);
 
 }  // namespace wheelbri::maker_ffb_driver

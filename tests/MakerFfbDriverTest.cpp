@@ -117,5 +117,41 @@ TEST(MakerFfbDriver, NoOtherDriverEntry) {
     EXPECT_EQ(check(ours, kOem).found, Found::NoEntry);
 }
 
+// The TMX (2026_TTRS_2 on a PC that never had a real TMX, 2026-12-05): the installer's entry in HKCU and HKLM and its
+// class naming %SystemRoot%\system32\tmpid.dll (as Windows expands it), but the DLL only in the driver store, not
+// there: not installed, NotInPlace (games got no force feedback). Once a real TMX put the DLL there: installed.
+TEST(MakerFfbDriver, TheTmxEntryWithoutItsDllIsNotInPlace) {
+    const std::wstring oem =
+        L"System\\CurrentControlSet\\Control\\MediaProperties\\PrivateProperties\\Joystick\\OEM\\VID_044F&PID_B67F";
+    const std::wstring ffb = oem + L"\\OEMForceFeedback";
+    const std::wstring clsid(kThrustmasterPidClsid);
+    const std::wstring dll = L"C:\\Windows\\system32\\tmpid.dll";
+    FakeRegistry r;
+    r.set(Hive::CurrentUser, ffb, L"CLSID", clsid);
+    r.set(Hive::LocalMachine, ffb, L"CLSID", clsid);
+    r.set(Hive::LocalMachine, L"SOFTWARE\\Classes\\CLSID\\" + clsid + L"\\InProcServer32", L"", dll);
+    const Check c = check(r, oem);
+    EXPECT_EQ(c.found, Found::DllMissing);
+    EXPECT_EQ(c.hive, Hive::CurrentUser);   // DirectInput reads HKCU first
+    EXPECT_EQ(c.dll, dll);
+    EXPECT_EQ(stateOf(c), State::NotInPlace);
+
+    r.files.insert(dll);
+    EXPECT_EQ(stateOf(check(r, oem)), State::Installed);
+}
+
+// Every Check as the virtual wheel sees it: no maker's entry, its driver, or an entry with nothing behind it.
+TEST(MakerFfbDriver, StateOfEveryCheck) {
+    const auto of = [](const Found found) {
+        Check c;
+        c.found = found;
+        return stateOf(c);
+    };
+    EXPECT_EQ(of(Found::NoEntry), State::None);
+    EXPECT_EQ(of(Found::Installed), State::Installed);
+    EXPECT_EQ(of(Found::NotRegistered), State::NotInPlace);
+    EXPECT_EQ(of(Found::DllMissing), State::NotInPlace);
+}
+
 }  // namespace
 }  // namespace wheelbri::maker_ffb_driver

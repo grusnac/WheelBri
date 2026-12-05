@@ -28,9 +28,12 @@ public:
     // in every stack; NotInstalled: not yet, the first Start puts it on); NotConnected: as off Windows.
     bool helper = false;
     HideFilter::State hideState = HideFilter::State::NotConnected;
+    // What makerFfbDriverState answers: the maker's driver for the virtual wheel none, installed, or registered with
+    // nothing behind it.
+    maker_ffb_driver::State makerFfbDriver = maker_ffb_driver::State::None;
 
     // What the session asked, in order: "openSteps", "checkHide", "clearStaleHide", "classicFfbDriverInstalled",
-    // "makerFfbDriverInstalled", "trueForceSdkPath", "fixedPortPublisher <port>", "instanceName", and each step of
+    // "makerFfbDriverState", "trueForceSdkPath", "fixedPortPublisher <port>", "instanceName", and each step of
     // the steps openSteps gave: "steps.shareLogFolder", "steps.setDriverLogLevel", "steps.installWheelDriver",
     // "steps.putHideFilter", "steps.takeHideFilterOff", "steps.createVirtualWheel <instance prefix>[ +<accessory>]",
     // "steps.removeVirtualWheel", "steps.hideRig", "steps.showRig" (ffbSender is not recorded: it is asked per new
@@ -44,7 +47,7 @@ public:
     std::vector<HideFilter::Check> checkHide(const std::vector<HideFilter::Target>& targets, bool quiet) override;
     void clearStaleHide() override;
     bool classicFfbDriverInstalled(const VirtualWheel& wheel) override;
-    bool makerFfbDriverInstalled(const VirtualWheel& wheel) override;
+    maker_ffb_driver::State makerFfbDriverState(const VirtualWheel& wheel) override;
     std::string trueForceSdkPath() override;
     std::unique_ptr<IStatePublisher> fixedPortPublisher(std::uint16_t port) override;
     SenderVerdict ffbSender(std::uint16_t port) override;

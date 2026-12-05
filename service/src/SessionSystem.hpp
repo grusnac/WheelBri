@@ -9,6 +9,7 @@
 #include "PrivilegedSteps.hpp"
 
 #include "wheelbri/HidWheelDevice.hpp"
+#include "wheelbri/MakerFfbDriver.hpp"
 #include "wheelbri/SenderGate.hpp"
 #include "wheelbri/UdpLoopback.hpp"
 
@@ -34,7 +35,7 @@ public:
     virtual void clearStaleHide() = 0;
     // VirtualWheelDevice.hpp's: which force feedback driver Windows has for the target's virtual wheel.
     [[nodiscard]] virtual bool classicFfbDriverInstalled(const VirtualWheel& wheel) = 0;
-    [[nodiscard]] virtual bool makerFfbDriverInstalled(const VirtualWheel& wheel) = 0;
+    [[nodiscard]] virtual maker_ffb_driver::State makerFfbDriverState(const VirtualWheel& wheel) = 0;
     [[nodiscard]] virtual std::string trueForceSdkPath() = 0;
     // The state to a port the drivers read at a fixed number (the TrueForce interface, kTrueForceStatePort; each of a
     // target's accessories, VirtualAccessory::statePort). Null: cannot publish there.

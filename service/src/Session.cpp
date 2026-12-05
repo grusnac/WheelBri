@@ -1554,8 +1554,8 @@ public:
     bool classicFfbDriverInstalled(const wheelbri::VirtualWheel& wheel) override {
         return wheelbri::service::classicFfbDriverInstalled(wheel);
     }
-    bool makerFfbDriverInstalled(const wheelbri::VirtualWheel& wheel) override {
-        return wheelbri::service::makerFfbDriverInstalled(wheel);
+    wheelbri::maker_ffb_driver::State makerFfbDriverState(const wheelbri::VirtualWheel& wheel) override {
+        return wheelbri::service::makerFfbDriverState(wheel);
     }
     std::string trueForceSdkPath() override { return wheelbri::service::trueForceSdkPath(); }
     std::unique_ptr<wheelbri::IStatePublisher> fixedPortPublisher(const std::uint16_t port) override {
@@ -1777,7 +1777,7 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
     // logs what it sends ("rgt-tm" lines in wheelbri-driver-*.log). Else Windows' HID PID driver, which WheelBri reads.
     // One line, at Start.
     if (virtualWheel != nullptr && virtualWheel->makerDriver && steps != nullptr) {
-        if (system.makerFfbDriverInstalled(*virtualWheel)) {
+        if (system.makerFfbDriverState(*virtualWheel) == wheelbri::maker_ffb_driver::State::Installed) {
             if (const wheelbri::VirtualWheel* maker = wheelbri::makerVirtualWheel(config.targetProfile)) {
                 virtualWheel = maker;
             }
@@ -1793,16 +1793,26 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
     // The TMX: Thrustmaster's force feedback driver (tmpid.dll, user mode, registered for 044F:B67F; WheelBri leaves
     // that entry alone) is loaded for the virtual TMX too and writes HID PID reports to it, as Windows' driver would,
     // which WheelBri reads. Its kernel part (tmhidusb.sys) never binds the virtual device. Not yet tested with a game:
-    // which driver it is, one line at Start.
+    // which driver it is, one line at Start. Its entry without the DLL in place (the package installed with no real
+    // TMX ever plugged in): no driver works for the virtual TMX (2026-12-05: no force feedback in DiRT Rally 2.0). Said
+    // here too, every Start: makerFfbDriverState's warning comes once per app run, maybe in an earlier run's log.
     if (virtualWheel != nullptr && virtualWheel->makerPidDriver && steps != nullptr) {
-        if (system.makerFfbDriverInstalled(*virtualWheel)) {
-            WE_LOG_WARN(log(), "the virtual {}: Thrustmaster's force feedback driver is installed: it drives the "
-                               "virtual {} (its HID PID reports, read by WheelBri as Windows' driver's; not yet tested "
-                               "with a game)",
-                        virtualWheel->instancePrefix, virtualWheel->instancePrefix);
-        } else {
-            WE_LOG_INFO(log(), "the virtual {}: Windows' force feedback driver (Thrustmaster's is not installed)",
-                        virtualWheel->instancePrefix);
+        switch (system.makerFfbDriverState(*virtualWheel)) {
+            case wheelbri::maker_ffb_driver::State::Installed:
+                WE_LOG_WARN(log(), "the virtual {}: Thrustmaster's force feedback driver is installed: it drives the "
+                                   "virtual {} (its HID PID reports, read by WheelBri as Windows' driver's; not yet "
+                                   "tested with a game)",
+                            virtualWheel->instancePrefix, virtualWheel->instancePrefix);
+                break;
+            case wheelbri::maker_ffb_driver::State::None:
+                WE_LOG_INFO(log(), "the virtual {}: Windows' force feedback driver (Thrustmaster's is not installed)",
+                            virtualWheel->instancePrefix);
+                break;
+            case wheelbri::maker_ffb_driver::State::NotInPlace:
+                WE_LOG_WARN(log(), "the virtual {}: no force feedback: Thrustmaster's driver is registered for it but "
+                                   "its DLL is not in place (the DirectInput warning names the keys to remove)",
+                            virtualWheel->instancePrefix);
+                break;
         }
     }
     const std::string wheelName = virtualWheel != nullptr ? std::string(virtualWheel->instancePrefix) : "G920";

@@ -122,9 +122,9 @@ bool RecordingSessionSystem::classicFfbDriverInstalled(const VirtualWheel& /*whe
     return false;
 }
 
-bool RecordingSessionSystem::makerFfbDriverInstalled(const VirtualWheel& /*wheel*/) {
-    record("makerFfbDriverInstalled");
-    return false;
+maker_ffb_driver::State RecordingSessionSystem::makerFfbDriverState(const VirtualWheel& /*wheel*/) {
+    record("makerFfbDriverState");
+    return makerFfbDriver;
 }
 
 std::string RecordingSessionSystem::trueForceSdkPath() {

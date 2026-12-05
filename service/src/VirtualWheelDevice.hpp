@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "wheelbri/MakerFfbDriver.hpp"
+
 #include <functional>
 #include <memory>
 #include <string>
@@ -68,12 +70,16 @@ private:
 [[nodiscard]] bool classicFfbDriverInstalled(const VirtualWheel& wheel);
 
 // Whether the wheel's maker's own force feedback driver is registered for its ids: Thrustmaster's tmffbdrv.dll for the
-// RGT (VirtualWheel::makerDriver), G HUB's hidpp_forcefeedback for the G920 and G923 (VirtualWheel::hidpp): an
-// OEMForceFeedback entry in HKCU or HKLM naming a driver other than Windows' HID PID one, and not WheelBri's own. For
-// the RGT also that class's 64-bit InProcServer32 and the DLL it names (MakerFfbDriver.hpp: an uninstall leaves the
-// entry); an entry left behind is logged once, by its path. It then drives the virtual wheel. False for every other
-// wheel, and anywhere but Windows.
-[[nodiscard]] bool makerFfbDriverInstalled(const VirtualWheel& wheel);
+// RGT (VirtualWheel::makerDriver) and tmpid.dll for the TMX (VirtualWheel::makerPidDriver), G HUB's
+// hidpp_forcefeedback for the G920 and G923 (VirtualWheel::hidpp): an OEMForceFeedback entry in HKCU or HKLM naming a
+// driver other than Windows' HID PID one, and not WheelBri's own. For the RGT and the TMX also that class's 64-bit
+// InProcServer32 and the DLL it names (MakerFfbDriver.hpp: the RGT's uninstall leaves the entry, the TMX's package
+// writes it with no DLL in place); such an entry is NotInPlace, and logged once, by its path. Installed: it drives the
+// virtual wheel. None for every other wheel, and anywhere but Windows.
+[[nodiscard]] maker_ffb_driver::State makerFfbDriverState(const VirtualWheel& wheel);
+[[nodiscard]] inline bool makerFfbDriverInstalled(const VirtualWheel& wheel) {
+    return makerFfbDriverState(wheel) == maker_ffb_driver::State::Installed;
+}
 
 // The user's own DirectInput entries for the virtual wheel (HKCU: its name, the "driving" type, no foreign force
 // feedback driver but Logitech's for the G920 and G923, checked every 2 s), for an app whose wheel the WheelBri Helper creates: the helper, as SYSTEM,

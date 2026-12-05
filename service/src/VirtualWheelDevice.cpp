@@ -460,8 +460,8 @@ void handleForeignForceFeedbackDriver(const std::vector<HKEY>& hives, const Virt
             } else if (logitech_ffb::sameClsid(entry.clsid, logitech_ffb::kPidClsid)) {
                 WE_LOG_INFO(log(), "DirectInput: the virtual {} has Windows' HID PID driver in {}",
                             wheel.instancePrefix, hive);
-            } else if (wheel.makerDriver && !makerFfbDriverInstalled(wheel)) {
-                // An entry its uninstall left behind: makerFfbDriverInstalled said so, once.
+            } else if (sharesMakersOemKey(wheel) && !makerFfbDriverInstalled(wheel)) {
+                // A maker's entry with no driver behind it: makerFfbDriverState said so, once.
             } else if (wheel.makerDriver) {
                 // The maker's driver drives the virtual wheel; what it sends is not read yet (rgt-tm, step 7).
                 WE_LOG_WARN(log(), "DirectInput: the maker's force feedback driver {} is installed for the {} ({}): it "
@@ -942,8 +942,9 @@ public:
     }
 };
 
-// One warning whenever what an entry the maker's uninstall left behind says changes (Start asks, and the Mapping
-// tab's driver gear), naming it so the user can remove it.
+// One warning whenever what a maker's entry with no driver behind it says changes (Start asks, and the Mapping tab's
+// driver gear), naming it so the user can remove it: the RGT's, left by an uninstall; the TMX's, written by
+// Thrustmaster's package, which puts tmpid.dll in place only for a real TMX (2026-12-05: no force feedback at all).
 void sayStaleEntry(const maker_ffb_driver::Check& c, const VirtualWheel& wheel) {
     static std::mutex lock;
     static std::wstring said;
@@ -958,6 +959,16 @@ void sayStaleEntry(const maker_ffb_driver::Check& c, const VirtualWheel& wheel) 
     const std::string why = c.found == maker_ffb_driver::Found::NotRegistered
                                 ? "its class is not registered"
                                 : "its DLL " + narrow(c.dll.c_str()) + " is not there";
+    if (wheel.makerPidDriver) {
+        WE_LOG_WARN(log(), "DirectInput: the maker's force feedback driver is registered for the {} but not in place "
+                           "({}; its package puts it there only for a real wheel plugged in), and {} names its class "
+                           "{}, so games get no force feedback on the virtual {}. To use Windows' driver, remove the "
+                           "OEMForceFeedback key under {} in HKCU and HKLM (in HKCU reg.exe is refused; PowerShell's "
+                           "Remove-Item -Recurse works)",
+                    wheel.instancePrefix, why, narrow(path.c_str()), narrow(c.clsid.c_str()), wheel.instancePrefix,
+                    narrow(oemKey(wheel).c_str()));
+        return;
+    }
     WE_LOG_WARN(log(), "DirectInput: the maker's force feedback driver is not installed for the {} ({}), but {} still "
                        "names its class {}: left behind by an uninstall. WheelBri uses Windows' driver; remove that "
                        "key if you no longer use the maker's driver",
@@ -966,21 +977,21 @@ void sayStaleEntry(const maker_ffb_driver::Check& c, const VirtualWheel& wheel) 
 
 }  // namespace
 
-bool makerFfbDriverInstalled(const VirtualWheel& wheel) {
-    if (wheel.makerDriver) {
-        // The RGT: the entry, its class and its DLL (MakerFfbDriver.hpp); an uninstall leaves the entry.
+maker_ffb_driver::State makerFfbDriverState(const VirtualWheel& wheel) {
+    if (sharesMakersOemKey(wheel)) {
+        // The RGT and the TMX: the entry, its class and its DLL (MakerFfbDriver.hpp).
         WinMakerRegistry registry;
         const maker_ffb_driver::Check c = maker_ffb_driver::check(registry, oemKey(wheel));
         sayStaleEntry(c, wheel);
-        return c.installed();
+        return maker_ffb_driver::stateOf(c);
     }
-    if (!sharesMakersOemKey(wheel) && !wheel.hidpp) return false;
+    if (!wheel.hidpp) return maker_ffb_driver::State::None;
     const std::wstring path = oemKey(wheel) + L"\\OEMForceFeedback";
     for (HKEY root : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {
         const FfbEntry entry = readFfbEntry(root, path);
-        if (logitech_ffb::isOtherDriver(entry.clsid, entry.wheelBris)) return true;
+        if (logitech_ffb::isOtherDriver(entry.clsid, entry.wheelBris)) return maker_ffb_driver::State::Installed;
     }
-    return false;
+    return maker_ffb_driver::State::None;
 }
 
 bool classicFfbDriverInstalled(const VirtualWheel& wheel) {
@@ -1044,7 +1055,7 @@ std::string trueForceSdkPath() { return {}; }
 
 bool classicFfbDriverInstalled(const VirtualWheel&) { return false; }
 
-bool makerFfbDriverInstalled(const VirtualWheel&) { return false; }
+maker_ffb_driver::State makerFfbDriverState(const VirtualWheel&) { return maker_ffb_driver::State::None; }
 
 }  // namespace wheelbri::service
 

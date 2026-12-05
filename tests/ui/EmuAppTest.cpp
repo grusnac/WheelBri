@@ -170,7 +170,7 @@ TEST_F(EmuApp, VirtualTmxAccessoriesGetTheirOwnState) {
     EXPECT_NE(created->find("+TSS"), std::string::npos) << *created;
     EXPECT_TRUE(system_->asked("fixedPortPublisher " + std::to_string(kTh8aStatePort)));
     EXPECT_TRUE(system_->asked("fixedPortPublisher " + std::to_string(kTssStatePort)));
-    EXPECT_TRUE(system_->asked("makerFfbDriverInstalled"));   // which force feedback driver drives the virtual TMX
+    EXPECT_TRUE(system_->asked("makerFfbDriverState"));   // which force feedback driver drives the virtual TMX
 }
 #endif
 
