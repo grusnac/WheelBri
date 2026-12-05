@@ -220,7 +220,17 @@ clutch from 0 to full (0 / 65535); every button the preset gives a function show
 ACC has no H-shifter or handbrake support (user), so the TH8A and TSS are not tried there. FFB: constant (p95 0.90,
 max 1.00) and damper (0.80) reach the wheel as asked; 7762 packets, 0 failed, 0 watchdog stops. Stop with ACC still
 running (10:43:38.776): every effect stopped, the virtual TMX, TH8A and TSS removed by 10:43:38.950; ACC says the
-device disconnected, then misbehaves (user; what exactly: open).
+device disconnected, then misbehaves, as it does whenever a wheel is unplugged, the Moza R3 too (user): not a
+WheelBri fault.
+
+S4 (2026-12-05, DiRT Rally 2.0, Mode Virtual; `wheelbri-service-2026-12-05-03.log`, `ffb-2026-12-05-03.log`):
+Alt+Tab: FFB fades out and back in (user; pass). The game killed while forces play: the force stops (user; pass).
+Stop while in the game: shown in DR2 and ACC (S2, S3: every effect stopped, no stuck force). **The app killed**
+(`taskkill /F /IM wheelbri.exe`, 13:50, the log ends with no stop lines) while a constant force of 0.1984 played
+(`ffb-...-03.log` 13:50:21): the R3 held it, the wheel turned to its lock and stayed there, after the game was quit
+too, until the wheel was power-cycled (user; **fail**). Cause: every effect is made with `dwDuration = INFINITE`
+(`WheelDinput.cpp:319`); only the app's Stop or watchdog stops it, and neither runs when the process dies. Every
+Target, both Modes. Fix proposed: a lease (finite effect duration, re-started by the loop on the clock).
 
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
