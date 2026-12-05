@@ -60,7 +60,8 @@ No button order has been checked against a real wheel.
 
   The RGT: Windows' HID PID driver; with Thrustmaster's driver installed, not supported yet
   ([target-rgt.md](target-rgt.md#force-feedback)). The TMX: Windows' HID PID driver; with Thrustmaster's driver
-  installed, that one, not yet tested ([target-tmx.md](target-tmx.md#force-feedback)).
+  installed, that one, not yet tested; installed without a real TMX ever plugged in, no force feedback until its
+  entries are removed ([target-tmx.md](target-tmx.md#force-feedback)).
 
   Linux: the kernel's HID PID driver, for every Target (the RGT and TMX not yet tested there).
 

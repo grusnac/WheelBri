@@ -80,6 +80,11 @@ the outer ones. The numbers are right either way.
   the Mode buttons turns amber when the driver is there (Target TMX, Mode Virtual), and Start says so in the log.
   WheelBri never changes or removes Thrustmaster's registry entries: its own carry a mark, and only those go at Stop,
   in the uninstaller and in `clean-pc.ps1`.
+- **Thrustmaster's package on a PC that never had a real TMX**: the package registers its force feedback driver but
+  puts `tmpid.dll` in place only when a real TMX is plugged in, so games get no force feedback on the virtual TMX
+  (DiRT Rally 2.0). The gear stays grey and Start warns in the log. To use Windows' driver, remove the
+  `OEMForceFeedback` key under `System\CurrentControlSet\Control\MediaProperties\PrivateProperties\Joystick\OEM\VID_044F&PID_B67F`
+  in HKCU and HKLM. In HKCU, `reg delete` is refused; PowerShell's `Remove-Item -Recurse` works.
 
 ## Shadow view
 
