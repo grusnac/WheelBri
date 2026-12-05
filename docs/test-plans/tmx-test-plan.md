@@ -206,11 +206,20 @@ Rz to 2804, the brake to 64229, Y stays in the middle, the clutch on Slider 0 as
 reads Rz and Y as two pedals, so both show 50% at rest and one axis moves either way from the middle (user): the
 game reads it as WheelBri sends it, but the preset is not made for it (S2.8 recorded).
 
+S3, GRID (2019) (2026-12-04, Mode Virtual, Normal; `wheelbri-service-2026-12-04-14.log`, `telemetry-2026-12-04-14.log`,
+the 19:40 Start): the game sees the TMX, the TH8A and the TSS with their presets; 900 (450 each side), right
+direction, full lock both ways (out_steer 0 / 64683); throttle, brake, clutch rest at 0 and reach 100 (0 / 65535).
+Buttons (user): 1 left paddle, 2 right paddle, 7 radio, 8 start, 4, 6, 11, 12 react; 13 (Xbox) shown as button 13;
+TH8A 1-7 gears 1-7, 8 reverse, 9 sequential down, 10 up; TSS 1 and 2 sequential up and down. A lap with the H
+shifter, the clutch and the handbrake: all work (user). FFB: constant and friction, 51475 packets, 30852 wheel
+updates, 0 failed, 0 watchdog stops.
+
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | no | pass | 3-8, 10-12, hat as `target-tmx.md`, 9 B handbrake | pass (constant, friction 1:1) | TH8A + TSS presets taken |
 | 2 | Win 11 | DiRT Rally 2.0 | Virtual | Swapped | no | pass: throttle and clutch swap | | | |
 | 3 | Win 11 | DiRT Rally 2.0 | Virtual | Normal, combined | no | one axis from the middle; brake axis at 50% | | | the preset reads two pedals |
+| 4 | Win 11 | GRID (2019) | Virtual | Normal | no | pass | 1-2 paddles, 7 radio, 8 start, 13 seen; TH8A 1-10, TSS 1-2 | constant, friction, 0 failed | TH8A + TSS presets taken |
 
 Buttons seen in the game's TMX preset:
 
