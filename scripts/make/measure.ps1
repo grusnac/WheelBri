@@ -65,6 +65,19 @@ public static class WheelBriPerf {
     [DllImport("kernel32.dll")] public static extern int GetThreadDescription(IntPtr thread, out IntPtr description);
     [DllImport("kernel32.dll")] public static extern IntPtr LocalFree(IntPtr memory);
     [DllImport("kernel32.dll")] public static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+    [DllImport("ntdll.dll")] public static extern int NtQueryInformationThread(IntPtr thread, int infoClass, out IntPtr info, int size, IntPtr returned);
+
+    // Where a thread started (ThreadQuerySetWin32StartAddress), or 0: which DLL made a thread that has no name.
+    public static long ThreadStart(uint id) {
+        IntPtr thread = OpenThread(0x0040 /* THREAD_QUERY_INFORMATION */, false, id);
+        if (thread == IntPtr.Zero) return 0;
+        try {
+            IntPtr start;
+            return NtQueryInformationThread(thread, 9, out start, IntPtr.Size, IntPtr.Zero) == 0 ? start.ToInt64() : 0;
+        } finally {
+            CloseHandle(thread);
+        }
+    }
 
     // The name a program gave a thread (SetThreadDescription), or "".
     public static string ThreadName(uint id) {
@@ -90,6 +103,20 @@ public static class WheelBriPerf {
     }
 }
 '@
+
+# A thread with no name: "(from <module>)", the DLL its start address is in (Windows' and DirectInput's own threads),
+# or "" when that cannot be read.
+function Get-ThreadOrigin($process, [uint32]$id) {
+    $start = [WheelBriPerf]::ThreadStart($id)
+    if ($start -eq 0) { return '' }
+    try {
+        foreach ($m in $process.Modules) {
+            $base = $m.BaseAddress.ToInt64()
+            if ($start -ge $base -and $start -lt $base + $m.ModuleMemorySize) { return "(from $($m.ModuleName.ToLower()))" }
+        }
+    } catch { }
+    return ''
+}
 
 $elevated = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -265,6 +292,7 @@ try {
                 $key = "$($p.Id)/$($thread.Id)"
                 if (-not $threadNames.ContainsKey($key) -or ($retryNames -and -not $threadNames[$key])) {
                     $threadNames[$key] = [WheelBriPerf]::ThreadName([uint32]$thread.Id)
+                    if (-not $threadNames[$key]) { $threadNames[$key] = Get-ThreadOrigin $p ([uint32]$thread.Id) }
                 }
                 if (-not $last -or -not $last.Threads.ContainsKey($thread.Id) -or $nowTicks -le $last.At) { continue }
                 $threadPct = [math]::Round(100.0 * ($ticks - $last.Threads[$thread.Id]) / [double]($nowTicks - $last.At), 2)
