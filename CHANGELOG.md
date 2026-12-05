@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Force feedback: a WheelBri closed by force or crashed no longer leaves its last force on the wheel (a Moza R3 held
+  it until switched off): on Windows every effect now ends on the wheel within 0.4 s (a slow vibration: 1.2 s)
+  unless WheelBri renews it.
 - Rig: up to 16 devices, the wheel and 15 accessories (was the wheel and 3), so a wheel, pedals, an H-pattern and a
   sequential shifter, a handbrake and several button boxes fit in one rig. A rig of ten or more devices keeps its
   order when it is read back. The Live tab's list names each accessory whole ("+3 more" when the line is full).

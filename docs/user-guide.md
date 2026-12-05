@@ -333,7 +333,9 @@ stop it. Logs: `~/.local/state/wheelbri/`.
 **Set the strength in your wheel's own app**, once for every game (Fanatec's tuning menu, Simucube
 True Drive, Thrustmaster's control panel, Logitech G HUB), and per game in the game's own settings. WheelBri passes on
 all the game asks, through safety limits: no sudden jumps, a push left unchanged for 2 s (a loading screen) fades out,
-forces stop when the game goes quiet, and a value that is not a force plays nothing.
+forces stop when the game goes quiet, and a value that is not a force plays nothing. If WheelBri itself is closed by
+force or crashes, the wheel ends its forces by itself within 0.4 s, a slow vibration within 1.2 s (Windows; on Linux
+the system stops them).
 
 The Live tab (**S**) shows a running game's force feedback, per kind of effect (steering force, vibration, centring
 spring, damper, friction, inertia): what the game asks in blue, what reaches the wheel in green. In the Shadow view

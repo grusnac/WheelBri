@@ -57,7 +57,8 @@ A one-page list. How to use each: [user-guide.md](user-guide.md).
 ## Force feedback
 
 - Everything the game sends, passed on through safety limits: no sudden jumps, a push held 2 s unchanged fades, forces
-  stop when the game goes quiet, a cap on all effects together, a watchdog per sender.
+  stop when the game goes quiet, a cap on all effects together, a watchdog per sender; on Windows, forces end on the
+  wheel within 0.4 s (a slow vibration: 1.2 s) if WheelBri is closed by force or crashes.
 - Logitech's own force feedback drivers on Windows when G HUB has installed them (G920, G923; G25 and G27 in Logitech
   order), else Windows' HID PID driver. The RGT and TMX: Windows' HID PID driver, no Thrustmaster software needed.
 - **TrueForce** for the G923 (Windows, Mode Virtual): the torque stream, damping and road texture.
