@@ -2,6 +2,7 @@
 #pragma once
 
 #include "wheelbri/LogLevel.hpp"
+#include "wheelbri/WheelState.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -33,8 +34,12 @@ inline constexpr std::uint16_t kVersion = 1;
 
 inline constexpr std::size_t kHeaderSize = 12;
 inline constexpr std::size_t kMaxMessage = 8192;   // either way; anything longer is refused unread
-inline constexpr std::size_t kMaxDevices = 16;     // interfaces in one PutHideFilter or TakeHideFilterOff
+// Interfaces in one PutHideFilter or TakeHideFilterOff: every rig device's (kMaxInputDevices) at once, two each, as a
+// device may list more than one game-controller interface (HideFilter::Check::interfaces).
+inline constexpr std::size_t kMaxDevices = 2 * kMaxInputDevices;
 inline constexpr std::size_t kMaxIdLength = 200;   // one instance id
+// The longest such request (the header, the count, each id with its length) still fits in one message.
+static_assert(kHeaderSize + 1 + kMaxDevices * (2 + kMaxIdLength) <= kMaxMessage);
 inline constexpr std::size_t kMaxText = 2000;      // a reply's text (cut at a UTF-8 boundary when longer)
 
 enum class RequestType : std::uint8_t {
@@ -62,7 +67,8 @@ enum class Status : std::uint8_t {
 // Hello may carry the app's log level as its one string (the helper takes it for its own log; an older helper ignores
 // it); and CreateVirtualWheel may name the wheel, "g920" or "g25", or a classic identity "g25-logi", or the RGT's
 // maker's identity "tm_rgt-tm" (requestNameOf in HidWheelDevice.hpp; none: the G920, as an older app asks), then
-// kTrueForceProbe for its TrueForce interface (an older helper refuses that).
+// kTrueForceProbe for its TrueForce interface, then the wheel's accessories by name ("TH8A", "TSS": VirtualAccessory,
+// HidWheelDevice.hpp) for their own devices next to it (an older helper refuses both).
 struct Request {
     RequestType type = RequestType::Hello;
     std::uint32_t seq = 0;              // echoed in the reply
@@ -96,11 +102,14 @@ inline constexpr std::uint32_t kReplyMagic = 0x52484557;     // "WEHR"
 
 inline constexpr std::string_view kTrueForceProbe = "trueforce-probe";
 
-// The wheel a CreateVirtualWheel asks for ("g920", "g25", "g25-logi"): its first string, or "g920" when it has none; a second
-// string may only be kTrueForceProbe. Nullopt for anything else (requestProblem refuses it).
+// The wheel a CreateVirtualWheel asks for ("g920", "g25", "g25-logi"): its first string, or "g920" when it has none;
+// then kTrueForceProbe may follow, then only that wheel's accessories, each once. Nullopt for anything else
+// (requestProblem refuses it).
 [[nodiscard]] std::optional<std::string> requestVirtualWheel(const Request& request);
 // Whether a CreateVirtualWheel also asks for the wheel's TrueForce interface (TrueForce.hpp).
 [[nodiscard]] bool requestTrueForceProbe(const Request& request);
+// The accessories a CreateVirtualWheel asks for next to the wheel ("TH8A", "TSS"), in its order; empty: none.
+[[nodiscard]] std::vector<std::string> requestAccessories(const Request& request);
 
 // The app log level a Hello or SetLogLevel carries: exactly one string naming trace, debug, info or warn. Nullopt
 // for anything else (a Hello without one, from an older app).

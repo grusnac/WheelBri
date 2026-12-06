@@ -48,14 +48,16 @@ TEST(MappingEdit, ParsesAndFormatsSources) {
     EXPECT_FALSE(parseDeviceId("346e").has_value());
 }
 
-TEST(MappingEdit, NumbersDevicesUpToThree) {
+TEST(MappingEdit, NumbersDevicesUpToTheLimit) {
     MapperConfig mapper;
     EXPECT_EQ(deviceNumber(mapper, {}), 0);
     EXPECT_EQ(deviceNumber(mapper, {1, 1}), 1);
     EXPECT_EQ(deviceNumber(mapper, {1, 2}), 2);
     EXPECT_EQ(deviceNumber(mapper, {1, 1}), 1);
-    EXPECT_EQ(deviceNumber(mapper, {1, 3}), 3);
-    EXPECT_FALSE(deviceNumber(mapper, {1, 4}).has_value());
+    for (std::uint16_t pid = 3; pid <= MapperConfig::kMaxAccessories; ++pid) {
+        EXPECT_EQ(deviceNumber(mapper, {1, pid}), static_cast<int>(pid));
+    }
+    EXPECT_FALSE(deviceNumber(mapper, {1, static_cast<std::uint16_t>(MapperConfig::kMaxAccessories + 1)}).has_value());
     EXPECT_EQ(sourceOf(mapper, 2, 7), (SourceRef{{1, 2}, 7}));
     EXPECT_EQ(sourceOf(mapper, 0, 7), (SourceRef{{}, 7}));
     EXPECT_EQ(sourceOf(mapper, 1, kUnmapped), SourceRef{});
@@ -93,7 +95,7 @@ TEST(MappingEdit, WritesAccessoriesAndReadsThemBack) {
     EXPECT_TRUE(back.mapper.throttle.invert);
 }
 
-TEST(MappingEdit, TheWheelsOwnIdIsTheWheelAndFourAccessoriesAreRefused) {
+TEST(MappingEdit, TheWheelsOwnIdIsTheWheelAndAnAccessoryPastTheLimitIsRefused) {
     MappingModel model = mappingModel(load(kConfig));
     model.sourceDevice = "346e:0005";
     model.axes[MappingModel::kBrake] = {{0x346E, 0x0005}, 5};
@@ -102,9 +104,17 @@ TEST(MappingEdit, TheWheelsOwnIdIsTheWheelAndFourAccessoriesAreRefused) {
     EXPECT_NE(written.text.find("source_device = 346e:0005"), std::string::npos);
     EXPECT_EQ(load(written.text).mapper.accessoryCount(), 0U);
 
-    for (std::uint16_t i = 0; i < 4; ++i) model.buttons[i] = {{0x1111, static_cast<std::uint16_t>(i + 1)}, 0};
+    constexpr std::size_t kMax = MapperConfig::kMaxAccessories;
+    for (std::size_t i = 0; i < kMax; ++i) model.buttons[i] = {{0x1111, static_cast<std::uint16_t>(i + 1)}, 0};
+    const MappingWriteResult full = writeMapping(kConfig, model);
+    ASSERT_TRUE(full.error.empty()) << full.error;
+    EXPECT_EQ(load(full.text).mapper.accessoryCount(), kMax);
+
+    model.buttons[kMax] = {{0x1111, static_cast<std::uint16_t>(kMax + 1)}, 0};
     const MappingWriteResult refused = writeMapping(kConfig, model);
-    EXPECT_FALSE(refused.error.empty());
+    EXPECT_EQ(refused.error, "the mapping uses " + std::to_string(kMax + 1) +
+                                 " accessories besides the wheel; at most " + std::to_string(kMax) +
+                                 " can be read at once");
     EXPECT_TRUE(refused.text.empty());
 }
 
@@ -343,7 +353,7 @@ TEST(MappingEdit, UnknownDeviceNumbersAreNothing) {
     EXPECT_EQ(sourceOf(mapper, 1, 3), (SourceRef{{1, 1}, 3}));
     EXPECT_EQ(sourceOf(mapper, -1, 3), SourceRef{});
     EXPECT_EQ(sourceOf(mapper, 2, 3), SourceRef{});   // empty slot
-    EXPECT_EQ(sourceOf(mapper, 4, 3), SourceRef{});   // past kMaxAccessories
+    EXPECT_EQ(sourceOf(mapper, static_cast<int>(MapperConfig::kMaxAccessories) + 1, 3), SourceRef{});   // past the last
 }
 
 // Uses past the known names (a future profile with more axes or hat directions) still read as something.
@@ -580,6 +590,17 @@ TEST(MappingEdit, TheRgtModeAndLeversAreWrittenWhenTheyChange) {
     EXPECT_EQ(back.mapper.rightLever.sourceAxis, kUnmapped);
     EXPECT_TRUE(back.mapper.rightLever.invert);
     EXPECT_EQ(mappingModel(back).axes[MappingModel::kLeftLever], model.axes[MappingModel::kLeftLever]);
+}
+
+// [tm_tmx] pedals: no line while normal (every other target keeps its file as it was); written when swapped, read back.
+TEST(MappingEdit, TheTmxPedalModeIsWrittenWhenItChanges) {
+    MappingModel model = mappingModel(load(kConfig));
+    EXPECT_FALSE(model.tmxPedalsSwapped);
+    EXPECT_EQ(writeMapping(kConfig, model).text.find("[tm_tmx]"), std::string::npos);
+    model.tmxPedalsSwapped = true;
+    const std::string text = writeMapping(kConfig, model).text;
+    EXPECT_TRUE(load(text).tmxPedalsSwapped) << text;
+    EXPECT_TRUE(mappingModel(load(text)).tmxPedalsSwapped);
 }
 
 TEST(MappingEdit, TheAntiDeadZoneIsWrittenWhenItChanges) {

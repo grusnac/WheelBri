@@ -77,12 +77,15 @@ public:
         return result;
     }
 
-    bool createVirtualWheel(const VirtualWheel& wheel, const bool trueForceProbe, const Cancelled& cancelled,
+    bool createVirtualWheel(const VirtualWheel& wheel, const bool trueForceProbe,
+                            const std::vector<std::string>& accessories, const Cancelled& cancelled,
                             std::string& instanceId, std::string& error) override {
-        if (device_ && deviceWheel_ != &wheel) removeVirtualWheel();   // another wheel than the one there: it goes
-        if (!device_) device_ = VirtualWheelDevice::create(wheel, error, cancelled, true, trueForceProbe);
+        // Another wheel, or other accessories, than those there: they go.
+        if (device_ && (deviceWheel_ != &wheel || deviceAccessories_ != accessories)) removeVirtualWheel();
+        if (!device_) device_ = VirtualWheelDevice::create(wheel, error, cancelled, true, trueForceProbe, accessories);
         if (!device_) return false;
         deviceWheel_ = &wheel;
+        deviceAccessories_ = accessories;
         instanceId = device_->instanceId();
         return true;
     }
@@ -121,6 +124,7 @@ public:
 private:
     std::unique_ptr<VirtualWheelDevice> device_;
     const VirtualWheel* deviceWheel_ = nullptr;   // which wheel device_ is
+    std::vector<std::string> deviceAccessories_;  // and the accessories asked for with it
     std::unique_ptr<HideFilter> hider_;
     std::vector<std::string> filterOn_;   // interfaces putHideFilter put the filter in, until takeHideFilterOff
 };
@@ -185,15 +189,23 @@ public:
         }
     }
 
-    bool createVirtualWheel(const VirtualWheel& wheel, const bool trueForceProbe, const Cancelled& cancelled,
+    bool createVirtualWheel(const VirtualWheel& wheel, const bool trueForceProbe,
+                            const std::vector<std::string>& accessories, const Cancelled& cancelled,
                             std::string& instanceId, std::string& error) override {
         // The G920 as an older helper knows it (no wheel named); the G25 by name (an older helper refuses that).
         std::vector<std::string> named;
-        if (wheel.profile != "g920" || wheel.classic) named.emplace_back(requestNameOf(wheel));
+        if (wheel.profile != "g920" || wheel.classic || !accessories.empty()) named.emplace_back(requestNameOf(wheel));
         if (trueForceProbe && wheel.trueForce) named.emplace_back(helper::kTrueForceProbe);
-        if (ask(helper::RequestType::CreateVirtualWheel, named, kCreateMs, cancelled, error) != helper::Status::Ok) {
-            return false;
+        named.insert(named.end(), accessories.begin(), accessories.end());
+        helper::Status status = ask(helper::RequestType::CreateVirtualWheel, named, kCreateMs, cancelled, error);
+        if (status == helper::Status::Refused && !accessories.empty()) {
+            // An older helper knows no accessories: the wheel without them.
+            WE_LOG_WARN(log(), "the WheelBri Helper refused the {}'s accessories ({}): the {} without them (install "
+                               "this version again for its helper)", wheel.instancePrefix, error, wheel.instancePrefix);
+            named.resize(named.size() - accessories.size());
+            status = ask(helper::RequestType::CreateVirtualWheel, named, kCreateMs, cancelled, error);
         }
+        if (status != helper::Status::Ok) return false;
         instanceId = error;   // the reply's text is its instance id
         error.clear();
         device_ = instanceId;

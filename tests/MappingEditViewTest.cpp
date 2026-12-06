@@ -113,6 +113,12 @@ public:
     }
     [[nodiscard]] bool has(const std::string& value) const { return find(value) != nullptr; }
     [[nodiscard]] bool hasPart(const std::string& part) const { return holding(part) != nullptr; }
+    // Every text drawn, in order, one space between: a hover text wrapped over lines reads as one again.
+    [[nodiscard]] bool hasWrapped(const std::string& part) const {
+        std::string all;
+        for (const Text& text : texts) all += text.value + " ";
+        return all.find(part) != std::string::npos;
+    }
     [[nodiscard]] std::size_t count(const std::string& value) const {
         std::size_t n = 0;
         for (const Text& text : texts) n += text.value == value ? 1 : 0;
@@ -134,6 +140,24 @@ public:
             }
         }
         return false;
+    }
+    // The save state left of Default (style::stateBox): where its frame is, its colour, and whether its box is filled.
+    struct StateBox {
+        float x;
+        float y;
+        ui::Colour colour;
+        bool lit;
+    };
+    [[nodiscard]] std::optional<StateBox> stateBox() const {
+        for (const Box& frame : outlines) {
+            if (frame.w != style::kStateBoxWidth || frame.h != 16) continue;
+            for (const Box& box : outlines) {
+                if (box.x == frame.x + 5 && box.y == frame.y + 3 && box.w == 10 && box.h == 10) {
+                    return StateBox{frame.x, frame.y, box.colour, filledAt(frame.x + 9, frame.y + 7, box.colour)};
+                }
+            }
+        }
+        return std::nullopt;
     }
 };
 
@@ -232,7 +256,7 @@ protected:
         dir_ = std::filesystem::temp_directory_path() /
                ("wheelbri-editview-" + std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
         std::filesystem::remove_all(dir_);
-        for (const char* name : {"g920.ini", "g25.ini", "g27.ini", "g923.ini", "tm_rgt.ini"}) {
+        for (const char* name : {"g920.ini", "g25.ini", "g27.ini", "g923.ini", "tm_rgt.ini", "tm_tmx.ini"}) {
             std::filesystem::create_directories(dir_ / "config");
             std::filesystem::copy_file(std::filesystem::path(WHEELBRI_CONFIG_DIR) / name, dir_ / "config" / name);
         }
@@ -281,7 +305,7 @@ protected:
         if (withShims) {
             shims_ = std::make_unique<ShimGamesView>(
                 window_, ShimGamesView::Settings{shimGamesFile(), ShimSources{dir_ / "shim" / kShimDll, {}},
-                                                 dir_ / "shim" / kShimSettings, appStateFile(), {}, {}});
+                                                 dir_ / "shim" / kShimSettings, appStateFile(), {}});
             view_->setShimGames(shims_.get());
         }
         MappingEditView::System system;
@@ -304,6 +328,15 @@ protected:
         view_->update();
         view_->draw();
         view_->drawTooltip();
+    }
+    // The save state's colour (it must be drawn, lit), then its hover text is shown (frame() again: hasPart finds it).
+    [[nodiscard]] bool stateIs(const ui::Colour colour) {
+        const std::optional<Window::StateBox> state = window_.stateBox();
+        if (!state || !sameColour(state->colour, colour) || !state->lit) return false;
+        view_->setHover(state->x + 10, state->y + 8, true);
+        frame();
+        view_->setHover(0, 0, false);
+        return true;
     }
     void games() {
         view_->setPage(MappingEditView::Page::Games);
@@ -546,8 +579,9 @@ TEST_F(EditView, MovingHereTakesItFromASecondary) {
     EXPECT_EQ(own().find("target_0_or"), std::string::npos) << own();
 }
 
-// A control used twice (an older mapping) is red, says where in its hover text, and is not saved; Undo drops the
-// change. A change that could not be saved is not tried again every frame.
+// A control used twice (an older mapping) is red, says where in its hover text, and is not saved: the save state
+// blinks red, its hover text says why; Default is the way out. A change that could not be saved is not tried again
+// every frame.
 TEST_F(EditView, AControlUsedTwiceIsNotSaved) {
     useOlderDefault();
     useRig(testRig());
@@ -575,14 +609,24 @@ TEST_F(EditView, AControlUsedTwiceIsNotSaved) {
     ASSERT_TRUE(click("Invert"));   // a change: Save refuses it
     frame();
     EXPECT_TRUE(window_.hasPart("Not saved: a control is used twice"));
-    EXPECT_TRUE(window_.has("not saved"));
     const std::string before = own();
     frame();   // not tried again
     EXPECT_EQ(own(), before);
-    ASSERT_TRUE(click("Undo"));
+    // The save state: red, blinking (lit, unlit, lit every half second); its hover text says why and what to do.
+    ASSERT_TRUE(stateIs(style::kWarning));
+    EXPECT_TRUE(window_.hasWrapped("Change it again, or press Default."));
+    nowMs_ += 500;
     frame();
-    EXPECT_FALSE(window_.hasPart("Not saved:"));   // dropped: nothing more to say
-    EXPECT_TRUE(window_.has("saved"));
+    ASSERT_TRUE(window_.stateBox().has_value());
+    EXPECT_FALSE(window_.stateBox()->lit);
+    EXPECT_TRUE(sameColour(window_.stateBox()->colour, style::kWarning));   // its edge stays
+    nowMs_ += 500;
+    frame();
+    EXPECT_TRUE(window_.stateBox()->lit);
+    ASSERT_TRUE(click("Default"));   // the way out: WheelBri's default mapping again, green
+    frame();
+    EXPECT_FALSE(window_.hasPart("Not saved:"));
+    EXPECT_TRUE(stateIs(style::kActive));
 }
 
 // Two and more controls used twice: the status counts the others.
@@ -663,17 +707,17 @@ TEST_F(EditView, ThePickerFitsTheCanvas) {
     EXPECT_TRUE(window_.hasPart("Shifter  1234:0003"));
 }
 
-// Invert, the folded button groups (Show) and the steering rotation: slider (press, drag, let go), presets, typed.
+// Invert, the hidden button groups (Unhide) and the steering rotation: slider (press, drag, let go), presets, typed.
 TEST_F(EditView, InvertShowAndTheRotation) {
     useOlderDefault();
     useRig(testRig());
     open();
     frame();
-    ASSERT_TRUE(window_.hasPart("SHIFTER"));
-    ASSERT_TRUE(window_.has("nothing mapped"));
-    ASSERT_TRUE(click("Show"));
+    ASSERT_TRUE(window_.hasPart("SHIFTER"));   // named on the hidden line
+    ASSERT_TRUE(window_.hasPart("Hidden, nothing mapped"));
+    ASSERT_TRUE(click("Unhide"));
     frame();
-    EXPECT_FALSE(window_.has("nothing mapped"));
+    EXPECT_FALSE(window_.hasPart("Hidden, nothing mapped"));
     EXPECT_TRUE(window_.hasPart("Gear 1"));
 
     ASSERT_TRUE(click("Invert", 1));   // the throttle
@@ -778,51 +822,26 @@ TEST_F(EditView, TheCentringSpring) {
     EXPECT_NE(own().find("centring_spring = 0"), std::string::npos) << own();
 }
 
-// Undo keeps at most 50 changes; another Target starts the list again.
-TEST_F(EditView, UndoKeepsFiftyChangesPerTarget) {
-    useRig(testRig());
-    open();
-    for (int i = 0; i < 52; ++i) {
-        ASSERT_TRUE(click("Invert"));
-        frame();
-    }
-    int undone = 0;
-    while (true) {
-        frame();
-        const std::string before = own();
-        ASSERT_TRUE(click("Undo"));
-        frame();
-        if (own() == before) break;
-        ++undone;
-        ASSERT_LT(undone, 60);
-    }
-    EXPECT_EQ(undone, 50);
-
-    ASSERT_TRUE(click("Invert"));
-    frame();
-    picker_->useTarget(ConfigPicker::Target::G27);
-    frame();
-    picker_->useTarget(ConfigPicker::Target::G920);
-    frame();
-    const std::string now = own();
-    ASSERT_TRUE(click("Undo"));   // nothing to undo for this Target any more
-    frame();
-    EXPECT_EQ(own(), now);
-}
-
 // Default deletes the user's own mapping; when it cannot be deleted, the status says why.
 TEST_F(EditView, DefaultDropsTheOwnMapping) {
     useRig(testRig());
     open();
     frame();
-    EXPECT_FALSE(window_.has("custom"));
+    ASSERT_TRUE(stateIs(style::kActive));   // green: WheelBri's default, saved
+    EXPECT_TRUE(window_.hasWrapped("WheelBri's default mapping for the G920, saved."));
     ASSERT_TRUE(click("Invert"));
     frame();
     ASSERT_TRUE(std::filesystem::exists(picker_->ownPath()));
-    ASSERT_TRUE(window_.has("custom"));
-    EXPECT_TRUE(sameColour(window_.find("custom")->colour, style::kMine));   // violet: yours
+    ASSERT_TRUE(stateIs(style::kMine));   // violet: yours, saved
+    EXPECT_TRUE(window_.hasWrapped("Your own mapping for the G920, saved."));
+    // Default right of the save state, next to the version; no Undo.
+    const Window::Text* const defaultText = window_.find("Default");
+    ASSERT_NE(defaultText, nullptr);
+    EXPECT_GT(defaultText->x, window_.stateBox()->x + style::kStateBoxWidth);
+    EXPECT_EQ(window_.find("Undo"), nullptr);
     ASSERT_TRUE(click("Default"));
     frame();
+    EXPECT_TRUE(stateIs(style::kActive));
     EXPECT_FALSE(std::filesystem::exists(picker_->ownPath()));
     EXPECT_EQ(view_->takeToast(), "Back to WheelBri's mapping");
     EXPECT_EQ(view_->takeToast(), "");
@@ -849,11 +868,11 @@ TEST_F(EditView, AMappingThatCannotBeWritten) {
     ASSERT_TRUE(click("Invert"));
     frame();
     EXPECT_TRUE(window_.hasPart("Could not write"));
-    EXPECT_TRUE(window_.has("not saved"));
+    EXPECT_TRUE(stateIs(style::kWarning));
 }
 
-// The mapping names a device for the wheel that the rig does not have: every rig device is then an accessory, and
-// a mapping with more than three accessories is not saved (writeMapping says why).
+// The mapping names a device for the wheel that the rig does not have: every rig device is then an accessory. Four
+// accessories are well inside the limit: saved (one past it is refused: MappingEditTest).
 TEST_F(EditView, AWheelTheRigDoesNotHave) {
     useOlderDefault();
     Rig rig = testRig();
@@ -880,7 +899,10 @@ TEST_F(EditView, AWheelTheRigDoesNotHave) {
     ASSERT_TRUE(clickPart("the wheel: button 4"));
     ASSERT_TRUE(click("0 G1"));
     frame();
-    EXPECT_TRUE(window_.hasPart("accessories besides the wheel"));
+    EXPECT_FALSE(window_.hasPart("accessories besides the wheel"));
+    const std::string saved = read(userConfigFolder() / "my-g920.ini");
+    EXPECT_NE(saved.find("346e:0005/0"), std::string::npos) << saved;   // the wheel, now an accessory
+    EXPECT_NE(saved.find("1234:0003/0"), std::string::npos) << saved;   // the shifter's G1
 }
 
 // source_device naming the wheel by name or by id: its controls are the wheel's.
@@ -1638,11 +1660,13 @@ TEST_F(EditView, TheGameFileSubTab) {
     EXPECT_TRUE(window_.hasPart("not found here: Locate it"));
 }
 
-// The Game file sub-tab's GAME FILE section (GRID's [game_files]): no folder known, no file, none of the lines in
-// (Add to file), all in (Remove from file), some in (Add the rest), a file not as expected; never while it runs.
+// The Game file sub-tab's GAME FILE section (GRID's [game_files], the G25's set): no folder known, no file, none of the
+// lines in (Add to file), all in (Remove from file), some in (Add the rest), a file not as expected; never while it runs.
 TEST_F(EditView, TheGameFileValueMap) {
     useRig(testRig());
     open(true);
+    ASSERT_TRUE(click("G25"));   // the set edits the G25's preset: shown with Target G25 only
+    frame();
     games();
     view_->selectGame("grid");
     frame();
@@ -2140,13 +2164,13 @@ TEST_F(EditView, WhileASessionRuns) {
         type(std::string(8, ui::kBackspace) + value + std::string(1, ui::kEnter));
         games();
     };
-    view_->setLocked(true);   // the session runs on WheelBri's default
+    view_->setLocked(true);   // the session runs on WheelBri's default: it follows the own mapping the change makes
     ASSERT_TRUE(clickRight("Steering", 1));
     type(std::string(8, ui::kBackspace) + "360" + std::string(1, ui::kEnter));
     games();
-    EXPECT_EQ(view_->takeToast(), "Saved");
+    EXPECT_EQ(view_->takeToast(), "Saved: in use now");
     again("360");
-    EXPECT_TRUE(window_.hasPart("Running with WheelBri's default mapping"));
+    EXPECT_TRUE(window_.hasPart("Running: changes apply at once"));
 
     // A session on the user's own mapping: changes apply at once.
     view_->setLocked(false);
@@ -2660,7 +2684,7 @@ TEST_F(EditView, TheSecondaryPickerFitsTheCanvas) {
     }
     useRig(rig);
     open();
-    ASSERT_TRUE(click("Show"));   // a group with nothing mapped is folded: open it for its rows
+    ASSERT_TRUE(click("Unhide"));   // the groups with nothing mapped are hidden: show them for their rows
     ASSERT_TRUE(click("+"));
     frame();
     EXPECT_TRUE(window_.hasPart("What else presses"));
@@ -2747,16 +2771,13 @@ TEST_F(EditView, TheMappingTabWhileRunning) {
     // A change is saved and in use now.
     ASSERT_TRUE(click("Invert", 1));
     frame();
-    EXPECT_TRUE(window_.has("saved"));
     EXPECT_TRUE(window_.hasPart("running: each change is in use at once")) << status();
-    const Window::Text* const undo = window_.find("Undo");
-    ASSERT_NE(undo, nullptr);
-    EXPECT_FALSE(sameColour(undo->colour, style::kFaint));
+    EXPECT_TRUE(stateIs(style::kMine));
     // The rotation: the slider's presets, saved and in use now.
     ASSERT_TRUE(click("540"));
     frame();
     EXPECT_NE(own().find("target_rotation_deg = 540"), std::string::npos) << own();
-    EXPECT_TRUE(window_.has("saved"));
+    EXPECT_TRUE(stateIs(style::kMine));
     EXPECT_TRUE(window_.hasPart("running: each change is in use at once")) << status();
     view_->setLocked(false);
     frame();
@@ -2764,8 +2785,8 @@ TEST_F(EditView, TheMappingTabWhileRunning) {
 }
 
 // A session running with WheelBri's default mapping: a change made while it runs goes into the user's own mapping,
-// for the next Start.
-TEST_F(EditView, ChangesWhileRunningTheDefaultWaitForTheNextStart) {
+// which the session follows from then on (runLoop): in use at once, and the next changes too.
+TEST_F(EditView, ChangesWhileRunningTheDefaultAreInUseAtOnce) {
     useRig(testRig());
     open();
     frame();
@@ -2774,9 +2795,54 @@ TEST_F(EditView, ChangesWhileRunningTheDefaultWaitForTheNextStart) {
     ASSERT_TRUE(click("270"));
     frame();
     EXPECT_NE(own().find("target_rotation_deg = 270"), std::string::npos) << own();
-    EXPECT_FALSE(view_->inUseNow());
+    EXPECT_TRUE(view_->inUseNow());
     frame();
-    EXPECT_TRUE(window_.hasPart("running: changes are kept for the next Start")) << status();
+    EXPECT_TRUE(window_.hasPart("running: each change is in use at once")) << status();
+    ASSERT_TRUE(click("540"));
+    frame();
+    EXPECT_NE(own().find("target_rotation_deg = 540"), std::string::npos) << own();
+    EXPECT_TRUE(view_->inUseNow());
+}
+
+// While running, the targets' own switches stay clickable (LiveMapping.hpp): the RGT's AXES and PEDAL SET (Levers
+// without both levers mapped: the running set stays, and the box says so), the pedals, the centring spring. The
+// G25's Button order stays as Start set it.
+TEST_F(EditView, TheTargetsOwnSwitchesWhileRunning) {
+    useRig(testRig());
+    open();
+    picker_->useTarget(ConfigPicker::Target::RGT);
+    frame();
+    view_->setLocked(true);
+    frame();
+    ASSERT_TRUE(click("Levers"));
+    frame();
+    EXPECT_NE(own().find("pedal_set = levers"), std::string::npos) << own();
+    EXPECT_TRUE(window_.hasPart("map both levers: running set stays"));
+    ASSERT_TRUE(click("2 axes"));
+    frame();
+    EXPECT_NE(own().find("axes = 2"), std::string::npos) << own();
+    ASSERT_TRUE(click("Clutch", 1));   // the switch's (the row's label is the first)
+    frame();
+    EXPECT_NE(own().find("pedal_set = clutch"), std::string::npos) << own();
+    EXPECT_TRUE(window_.hasPart("running: each change is in use at once")) << status();
+    view_->setLocked(false);
+
+    picker_->useTarget(ConfigPicker::Target::G25);
+    frame();
+    view_->setLocked(true);
+    frame();
+    ASSERT_TRUE(click("Combined"));
+    frame();
+    EXPECT_NE(own().find("combined = true"), std::string::npos) << own();
+    ASSERT_TRUE(click("75%"));
+    frame();
+    EXPECT_NE(own().find("centring_spring = 75"), std::string::npos) << own();
+    const Window::Text* const native = window_.find("Native");
+    ASSERT_NE(native, nullptr);
+    EXPECT_TRUE(sameColour(native->colour, style::kFaint));   // Button order: fixed while running
+    ASSERT_TRUE(click("Native"));
+    frame();
+    EXPECT_EQ(picker_->buttonOrder(), ButtonOrder::Driver);
 }
 
 // Typing in a game's degrees takes "%", spaces, "/" and the letters of "off" (an older "360/180" reads as 180).
@@ -2816,9 +2882,8 @@ TEST_F(EditView, TheRotationReminderIsOneLine) {
     EXPECT_TRUE(window_.hasPart("passes the wheel through 1:1"));
 }
 
-// GRID's RGT friction set ([game_files.rgt_friction]): shown with Target RGT only, above the replay set (a set for the
-// target first: the long replay set would push it out of the window); Add to file changes the RGT's baseFriction
-// alone, Remove from file puts GRID's -25 back.
+// GRID's RGT friction set ([game_files.rgt_friction]): shown with Target RGT only, and the G25's replay set not (it
+// edits the G25's preset); Add to file changes the RGT's baseFriction alone, Remove from file puts GRID's -25 back.
 TEST_F(EditView, TheGameFileSetForOneTarget) {
     useRig(testRig());
     open(true);
@@ -2830,7 +2895,7 @@ TEST_F(EditView, TheGameFileSetForOneTarget) {
     frame();
     ASSERT_TRUE(click("Game file"));
     frame();
-    EXPECT_TRUE(window_.hasPart("ActionMap/actionMapPreset1.xml: Replay controls"));   // for every target
+    EXPECT_FALSE(window_.hasPart("ActionMap/actionMapPreset1.xml: Replay controls"));   // the G25's preset
     EXPECT_TRUE(window_.hasPart("forcefeedback/devicesetup.xml: The RGT's friction"));
     EXPECT_TRUE(window_.hasPart("baseFriction -25.0 -> 0.0"));
 
@@ -2846,7 +2911,7 @@ TEST_F(EditView, TheGameFileSetForOneTarget) {
     nowMs_ += 2000;
     games();
     EXPECT_TRUE(window_.hasPart("not in the file"));
-    ASSERT_TRUE(click("Add to file"));   // the friction set's: it comes first
+    ASSERT_TRUE(click("Add to file"));   // the friction set's
     frame();
     EXPECT_TRUE(window_.has("Added 1 line to forcefeedback/devicesetup.xml."));
     std::string changed = original;
@@ -2859,7 +2924,7 @@ TEST_F(EditView, TheGameFileSetForOneTarget) {
     frame();
     EXPECT_EQ(readFileText(file).value_or(""), original);
 
-    // Another target: the RGT's set is not there, the replay set still is.
+    // Target G25: the RGT's set is not there, the G25's replay set is.
     view_->setPage(MappingEditView::Page::Mapping);
     ASSERT_TRUE(click("G25"));
     games();
@@ -2961,7 +3026,7 @@ TEST_F(EditView, TheSliderDragEnds) {
 }
 
 // A typing complaint answered by the same value while the change still cannot be saved: the complaint goes (no
-// status line), the top row still says "not saved", in red.
+// status line), the save state in the top row is still red.
 TEST_F(EditView, AnUnsavedChangeAfterATypingComplaint) {
     useRig(testRig());
     std::filesystem::remove_all(userConfigFolder());
@@ -2973,19 +3038,16 @@ TEST_F(EditView, AnUnsavedChangeAfterATypingComplaint) {
     type(std::string(3, ui::kBackspace) + "1" + std::string(1, ui::kEnter));   // too small
     type(std::string(1, ui::kBackspace) + "900" + std::string(1, ui::kEnter));
     frame();
-    const Window::Text* const state = window_.find("not saved");
-    ASSERT_NE(state, nullptr);
-    EXPECT_TRUE(sameColour(state->colour, style::kWarning));
-    EXPECT_EQ(window_.find("not saved", 1), nullptr);   // only the top row's
     EXPECT_FALSE(window_.hasPart("Not changed"));
+    EXPECT_TRUE(stateIs(style::kWarning));
     // Another change: tried again (and refused again).
     ASSERT_TRUE(click("Invert", 1));
     frame();
     EXPECT_TRUE(window_.hasPart("Could not write"));
 }
 
-// A group with only a secondary mapped is shown (not folded); a folded group in a column (the paddles, nothing on
-// them) is as wide as its column.
+// A group with only a secondary mapped is shown (not hidden); a group with nothing mapped (the paddles) is left out and
+// named on the hidden line.
 TEST_F(EditView, FoldedAndShownGroups) {
     useOlderDefault();
     useRig(testRig());
@@ -2996,9 +3058,31 @@ TEST_F(EditView, FoldedAndShownGroups) {
     write(userConfigFolder() / "my-g920.ini", text);
     open();
     frame();
-    EXPECT_TRUE(window_.has("PADDLES"));
+    EXPECT_FALSE(window_.has("PADDLES"));   // no heading of its own
+    EXPECT_TRUE(window_.has("Hidden, nothing mapped: PADDLES"));
     EXPECT_TRUE(window_.hasPart("Gear 1"));
-    EXPECT_EQ(window_.count("nothing mapped"), 1U);
+}
+
+// One Unhide shows every hidden group: a G920 with nothing on its paddles, View, LSB, Menu and RSB hides
+// PADDLES and WHEEL, named on one line; one click on Unhide and none is hidden.
+TEST_F(EditView, OneUnhideShowsEveryHiddenGroup) {
+    useOlderDefault();
+    useRig(testRig());
+    std::string text = read(dir_ / "config" / "g920.ini");
+    for (const char* line : {"target_4 = 13", "target_5 = 12", "target_6 = 35", "target_7 = 22", "target_8 = 34",
+                             "target_9 = 21"}) {
+        const std::string unmapped = std::string(line).substr(0, std::string(line).find('=')) + "= -1";
+        text.replace(text.find(line), std::string(line).size(), unmapped);
+    }
+    write(userConfigFolder() / "my-g920.ini", text);
+    open();
+    frame();
+    EXPECT_TRUE(window_.hasPart("Hidden, nothing mapped: PADDLES, WHEEL"));
+    ASSERT_TRUE(click("Unhide"));
+    frame();
+    EXPECT_FALSE(window_.hasPart("Hidden, nothing mapped"));
+    EXPECT_TRUE(window_.has("PADDLES"));
+    EXPECT_TRUE(window_.has("WHEEL"));
 }
 
 // One control used by three: the tip names the two others; in a picker for a fourth, it says where it is used twice.
@@ -3218,6 +3302,27 @@ TEST_F(EditView, EachTargetShowsOnlyItsOwnOptions) {
     EXPECT_FALSE(window_.has("PEDALS"));
     EXPECT_FALSE(window_.has("BUTTON ORDER"));
     EXPECT_TRUE(window_.has("ANTI-DEAD ZONE"));
+    picker_->useTarget(ConfigPicker::Target::TMX);   // PEDALS and PEDAL MODE, its centring spring; no order
+    frame();
+    EXPECT_TRUE(window_.has("PEDALS"));
+    EXPECT_TRUE(window_.has("PEDAL MODE"));
+    EXPECT_TRUE(window_.has("CENTRING SPRING"));
+    EXPECT_FALSE(window_.has("BUTTON ORDER"));
+    EXPECT_FALSE(window_.has("PEDAL SET"));
+}
+
+// The TMX's MODE button: Swapped saves [tm_tmx] pedals = swapped, Normal takes it back.
+TEST_F(EditView, TheTmxsPedalMode) {
+    useRig(testRig());
+    open();
+    picker_->useTarget(ConfigPicker::Target::TMX);
+    frame();
+    ASSERT_TRUE(click("Swapped"));
+    frame();
+    EXPECT_NE(own().find("pedals = swapped"), std::string::npos) << own();
+    ASSERT_TRUE(click("Normal"));
+    frame();
+    EXPECT_EQ(own().find("pedals = swapped"), std::string::npos) << own();
 }
 
 // The RGT: its levers' rows under the clutch, greyed with the clutch (the default), as are 2 and 3 axes; Levers
@@ -3256,7 +3361,7 @@ TEST_F(EditView, TheRgtsAxesAndPedalSet) {
 
 // The Mapping page scrolls when it is taller than the room above the tab bar (here a short canvas: the G25's
 // BUTTON ORDER, under the pedals, below it); never sideways. The mouse wheel, End and Home; the top rows stay where they are; what
-// is scrolled into view is clicked where it is seen. No status line: "saved" in the top row says it.
+// is scrolled into view is clicked where it is seen. No status line: the save state in the top row says it.
 TEST_F(EditView, TheMappingPageScrollsWhenItDoesNotFit) {
     useRig(testRig());
     window_.setCanvas(960, 500);   // shorter than the page
@@ -3282,7 +3387,7 @@ TEST_F(EditView, TheMappingPageScrollsWhenItDoesNotFit) {
     frame();
     EXPECT_EQ(picker_->buttonOrder(), ButtonOrder::Native);
     EXPECT_FALSE(window_.hasPart("Saved"));   // no status line
-    EXPECT_TRUE(window_.has("saved"));
+    EXPECT_TRUE(stateIs(style::kActive));      // Native with no mapping of the user's: WheelBri's default
     view_->onKey(ui::kHome);
     frame();
     EXPECT_EQ(view_->scrolled(), 0.0F);

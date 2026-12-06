@@ -65,6 +65,28 @@ TEST(UhidOptions, PortsAreDigitsInRange) {
     EXPECT_TRUE(parseOptions({"--ffb-port", "00080"}).options);   // leading zeros are still a number in range
 }
 
+// --accessories: the target's own (any case, in either order of the options), each once; none without it.
+TEST(UhidOptions, AccessoriesAreTheTargetsOwn) {
+    EXPECT_TRUE(parseOptions({"--target", "tm_tmx"}).options->accessories.empty());
+    const auto both = parseOptions({"--accessories", "th8a,TSS", "--target", "tm_tmx"});
+    ASSERT_TRUE(both.options) << both.error;
+    EXPECT_EQ(both.options->accessories, (std::vector<std::string>{"TH8A", "TSS"}));
+    EXPECT_EQ(parseOptions({"--target", "tm_tmx", "--accessories", "TSS"}).options->accessories,
+              std::vector<std::string>{"TSS"});
+
+    const auto other = parseOptions({"--target", "g920", "--accessories", "TH8A"});
+    EXPECT_FALSE(other.options);
+    EXPECT_NE(other.error.find("not an accessory of g920 (it has none)"), std::string::npos) << other.error;
+    const auto unknown = parseOptions({"--target", "tm_tmx", "--accessories", "TH8A,TH8S"});
+    EXPECT_FALSE(unknown.options);
+    EXPECT_NE(unknown.error.find("'TH8S'"), std::string::npos) << unknown.error;
+    EXPECT_NE(unknown.error.find("(TH8A, TSS)"), std::string::npos) << unknown.error;
+    EXPECT_NE(parseOptions({"--target", "tm_tmx", "--accessories", "TSS,tss"}).error.find("TSS twice"),
+              std::string::npos);
+    EXPECT_FALSE(parseOptions({"--target", "tm_tmx", "--accessories", "TSS,"}).options);   // an empty name
+    EXPECT_FALSE(parseOptions({"--target", "tm_tmx", "--accessories", ""}).options);
+}
+
 TEST(UhidOptions, BothPortsTheSameIsRefused) {
     const auto parsed = parseOptions({"--state-port", "5000", "--ffb-port", "5000"});
     EXPECT_FALSE(parsed.options);

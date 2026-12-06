@@ -39,15 +39,17 @@ public:
 };
 
 // Where the row's buttons are when it is drawn at (4, 18): the label column (the longest label, "TrueForce", + 16 =
-// 88), G25 G27 G920 G923 (52 each, edges shared), 16, "Mode" (48), Virtual Shim (72 each); a point inside each.
+// 88), G25 G27 G920 G923 RGT TMX (52 each, edges shared), 16, "Mode" (48), Virtual Shim (72 each); a point inside
+// each.
 constexpr float kRowY = 22;
 constexpr float kG25X = 112;
 constexpr float kG27X = 163;
 constexpr float kG920X = 214;
 constexpr float kG923X = 265;
 constexpr float kRgtX = 316;
-constexpr float kVirtualX = 432;
-constexpr float kShimX = 503;
+constexpr float kTmxX = 367;
+constexpr float kVirtualX = 483;
+constexpr float kShimX = 554;
 // For the G25 and G27, Order drawn 18 lower (drawAll): "Order" (88), Logitech driver and Native (128 each); for the
 // G923 TrueForce there, Off and On.
 constexpr float kOrderRowY = kRowY + 18;
@@ -70,7 +72,7 @@ protected:
         std::filesystem::remove_all(dir_);
         std::filesystem::create_directories(builtIn());
         std::filesystem::create_directories(user());
-        for (const char* name : {"g920.ini", "g25.ini", "g27.ini", "g923.ini", "tm_rgt.ini"}) {
+        for (const char* name : {"g920.ini", "g25.ini", "g27.ini", "g923.ini", "tm_rgt.ini", "tm_tmx.ini"}) {
             write(builtIn() / name, "[emulator]\n");
         }
     }
@@ -108,6 +110,9 @@ TEST(ConfigPickerNames, TargetsAndWays) {
     EXPECT_STREQ(ConfigPicker::targetName(Target::G923), "G923");
     EXPECT_STREQ(ConfigPicker::profileName(Target::G923), "g923");
     EXPECT_EQ(ConfigPicker::builtInName(Target::G923), "g923.ini");
+    EXPECT_STREQ(ConfigPicker::targetName(Target::TMX), "TMX");
+    EXPECT_STREQ(ConfigPicker::profileName(Target::TMX), "tm_tmx");
+    EXPECT_EQ(ConfigPicker::builtInName(Target::TMX), "tm_tmx.ini");
     EXPECT_STREQ(ConfigPicker::wayName(Way::VirtualDevice), "Virtual");
     EXPECT_STREQ(ConfigPicker::wayName(Way::Shim), "Shim");
     EXPECT_EQ(ConfigPicker::builtInName(Target::G920), "g920.ini");   // one for both modes
@@ -124,6 +129,7 @@ TEST(ConfigPickerNames, ParsesOnlyWhatTheAppWrites) {
     EXPECT_EQ(ConfigPicker::parseTarget("g25"), Target::G25);
     EXPECT_EQ(ConfigPicker::parseTarget("g27"), Target::G27);
     EXPECT_EQ(ConfigPicker::parseTarget("g923"), Target::G923);
+    EXPECT_EQ(ConfigPicker::parseTarget("tm_tmx"), Target::TMX);
     for (const char* other : {"", "G25", "g29", "g25 ", "g920;"}) {
         EXPECT_FALSE(ConfigPicker::parseTarget(other)) << other;
     }
@@ -205,15 +211,16 @@ TEST_F(ConfigPickerFiles, TheButtonsSwitchTargetAndWayAndRememberThem) {
     const float end = picker.draw(4, 18, true, [&tips](float, float, float, float, std::string text) {
         tips.push_back(std::move(text));
     });
-    EXPECT_FLOAT_EQ(end, 582);   // after the last button, the driver gear (Mode Virtual) and its gap
-    for (const char* name : {"G25", "G27", "G920", "G923", "RGT", "Virtual", "Shim"}) {
+    EXPECT_FLOAT_EQ(end, 633);   // after the last button, the driver gear (Mode Virtual) and its gap
+    for (const char* name : {"G25", "G27", "G920", "G923", "RGT", "TMX", "Virtual", "Shim"}) {
         EXPECT_TRUE(window_.shows(name)) << name;
     }
-    ASSERT_EQ(tips.size(), 8U);   // the 7 buttons, the gear
+    ASSERT_EQ(tips.size(), 9U);   // the 8 buttons, the gear
     EXPECT_NE(tips[0].find("G25: for older games"), std::string::npos);
     EXPECT_NE(tips[4].find("RGT: Thrustmaster"), std::string::npos);
-    EXPECT_NE(tips[5].find("every game sees"), std::string::npos);
-    EXPECT_NE(tips[7].find("Windows' force feedback driver drives the virtual G920's"), std::string::npos);
+    EXPECT_NE(tips[5].find("TMX: Thrustmaster"), std::string::npos);
+    EXPECT_NE(tips[6].find("every game sees"), std::string::npos);
+    EXPECT_NE(tips[8].find("Windows' force feedback driver drives the virtual G920's"), std::string::npos);
     const std::uint64_t before = picker.changes();
     EXPECT_FALSE(picker.onClick(kG920X, kRowY));   // the chosen one: nothing to do
 
@@ -248,6 +255,10 @@ TEST_F(ConfigPickerFiles, TheButtonsSwitchTargetAndWayAndRememberThem) {
     EXPECT_TRUE(picker.onClick(kRgtX, kRowY));
     EXPECT_EQ(picker.target(), ConfigPicker::Target::RGT);
     EXPECT_EQ(picker.selected(), (builtIn() / "tm_rgt.ini").string());
+    picker.draw(4, 18, true);
+    EXPECT_TRUE(picker.onClick(kTmxX, kRowY));
+    EXPECT_EQ(picker.target(), ConfigPicker::Target::TMX);
+    EXPECT_EQ(picker.selected(), (builtIn() / "tm_tmx.ini").string());
     picker.draw(4, 18, true);
     EXPECT_TRUE(picker.onClick(kVirtualX, kRowY));
     EXPECT_EQ(picker.way(), ConfigPicker::Way::VirtualDevice);
@@ -336,8 +347,8 @@ TEST_F(ConfigPickerFiles, WithoutTheVirtualDeviceItIsShimOnly) {
                 [&tips](float, float, float, float, std::string text) { tips.push_back(std::move(text)); });
     EXPECT_TRUE(window_.shows("Shim"));
     EXPECT_FALSE(window_.shows("Virtual"));
-    ASSERT_EQ(tips.size(), 6U);
-    EXPECT_EQ(tips[5], "On this Windows, only Mode Shim is available: Mode Virtual's driver needs Windows 11.");
+    ASSERT_EQ(tips.size(), 7U);
+    EXPECT_EQ(tips[6], "On this Windows, only Mode Shim is available: Mode Virtual's driver needs Windows 11.");
     EXPECT_FALSE(picker.onClick(kVirtualX, kRowY));
     EXPECT_FALSE(picker.onClick(kShimX, kRowY));
     EXPECT_EQ(picker.way(), ConfigPicker::Way::Shim);
@@ -355,8 +366,8 @@ TEST_F(ConfigPickerFiles, TheShimOnlyHoverTextNamesThisWindows) {
     std::vector<std::string> tips;
     picker.draw(4, 18, false,
                 [&tips](float, float, float, float, std::string text) { tips.push_back(std::move(text)); });
-    ASSERT_EQ(tips.size(), 6U);
-    EXPECT_EQ(tips[5], "On Windows 7, only Mode Shim is available: Mode Virtual's driver needs Windows 11. "
+    ASSERT_EQ(tips.size(), 7U);
+    EXPECT_EQ(tips[6], "On Windows 7, only Mode Shim is available: Mode Virtual's driver needs Windows 11. "
                        "Fixed while WheelBri runs.");
 }
 
@@ -377,7 +388,7 @@ TEST_F(ConfigPickerFiles, AClickBesideTheButtonsIsNotTheRows) {
     picker.draw(4, 18, true);
     EXPECT_FALSE(picker.onClick(30, kRowY));    // on the "Target" label
     EXPECT_FALSE(picker.onClick(kG923X, 60));
-    EXPECT_FALSE(picker.onClick(571, kRowY));   // past the last button
+    EXPECT_FALSE(picker.onClick(622, kRowY));   // past the last button
     EXPECT_EQ(picker.target(), ConfigPicker::Target::G920);
 }
 
@@ -731,13 +742,18 @@ TEST(ConfigPickerDriver, TheMakersDriverDrivesWhenFound) {
     const std::string rgt = ConfigPicker::driverAbout(Target::RGT, ButtonOrder::Driver, true, false);
     EXPECT_NE(rgt.find("64-bit games only"), std::string::npos);
     EXPECT_EQ(rgt.find("TrueForce"), std::string::npos);
+    EXPECT_TRUE(ConfigPicker::makerDriverDrives(Target::TMX, ButtonOrder::Driver, true));
+    EXPECT_NE(ConfigPicker::driverAbout(Target::TMX, ButtonOrder::Driver, true, false).find("Thrustmaster's force"),
+              std::string::npos);
+    EXPECT_NE(ConfigPicker::driverAbout(Target::TMX, ButtonOrder::Driver, false, false).find("not installed"),
+              std::string::npos);
     const std::string g923 = ConfigPicker::driverAbout(Target::G923, ButtonOrder::Driver, false, true);
     EXPECT_NE(g923.find("Logitech G HUB's driver is not installed"), std::string::npos);
     EXPECT_NE(g923.find("TrueForce files found"), std::string::npos);
     EXPECT_NE(ConfigPicker::driverAbout(Target::G923, ButtonOrder::Driver, true, false).find("TrueForce stays off"),
               std::string::npos);
     // Each fits the hover box (6 lines of at most 64 characters).
-    for (const Target t : {Target::G25, Target::G27, Target::G920, Target::G923, Target::RGT}) {
+    for (const Target t : {Target::G25, Target::G27, Target::G920, Target::G923, Target::RGT, Target::TMX}) {
         for (const bool found : {false, true}) {
             for (const ButtonOrder order : {ButtonOrder::Driver, ButtonOrder::Native}) {
                 EXPECT_LE(ConfigPicker::driverAbout(t, order, found, false).size(), 300U);

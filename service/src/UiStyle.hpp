@@ -50,13 +50,13 @@ inline constexpr ui::Colour kShadowOff{36, 39, 46};     // a control nothing dri
 inline constexpr ui::Colour kShadowRed{128, 50, 50};    // a red button at rest
 inline constexpr ui::Colour kShadowRedOff{70, 44, 48};  // a red button nothing drives
 inline constexpr ui::Colour kShadowBlack{24, 26, 30};   // a black button at rest
+inline constexpr ui::Colour kShadowLamp{220, 220, 220}; // the little light over its Xbox button
 inline constexpr ui::Colour kShadowKnob{30, 32, 38};    // the gear knob
 inline constexpr ui::Colour kShadowKnobTop{64, 68, 78}; // its highlight
 inline constexpr ui::Colour kActiveDeep{28, 104, 52};   // holes in a lit pedal
 inline constexpr ui::Colour kShadowConsole{48, 52, 61}; // the G920's black wings
 inline constexpr ui::Colour kAluminium{84, 90, 102};    // the G920's brushed plate and spokes
 inline constexpr ui::Colour kShadowKey{150, 155, 166};  // the G920's light keycaps (View, Menu, LSB, RSB)
-inline constexpr ui::Colour kShadowLamp{220, 220, 220}; // the little light over its Xbox button
 // The letters on the G920's black A B X Y: Xbox's green, red, blue and yellow.
 inline constexpr ui::Colour kLetterA{120, 190, 70};
 inline constexpr ui::Colour kLetterB{205, 70, 70};
@@ -94,6 +94,15 @@ inline void checkbox(ui::UiWindow& window, const float x, const float y, const f
     window.outline(x + 5, y + 3, 10, 10, enabled ? kHeading : kFrame);
     if (on) window.fill(x + 7, y + 5, 6, 6, enabled ? kHeading : kFrame);
     window.text(x + 22, y + 4, label, enabled ? kText : kDim);
+}
+
+// A state light in the checkbox's look, with no label: its frame (x, y, kStateBoxWidth, 16) and the box in `colour`,
+// filled while `lit` (unlit: the box's edge only, for a blink). The caller adds the hover text that says the state.
+inline constexpr float kStateBoxWidth = 20;
+inline void stateBox(ui::UiWindow& window, const float x, const float y, const ui::Colour colour, const bool lit) {
+    window.outline(x, y, kStateBoxWidth, 16, kFrame);
+    window.outline(x + 5, y + 3, 10, 10, colour);
+    if (lit) window.fill(x + 7, y + 5, 6, 6, colour);
 }
 
 // A gear (a settings sign) of radius `r` around (cx, cy): a ring with a hole, eight teeth round it.

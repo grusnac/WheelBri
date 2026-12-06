@@ -24,6 +24,8 @@ public:
         on_ = !on_;
         return on_ ? percent_ : 0.0F;
     }
+    // A new strength (the Mapping tab, while running); whether it is switched on stays as it is.
+    void setPercent(const float percent) { percent_ = percent; }
     // Whether the spring is on (a strength above 0 and not switched off).
     [[nodiscard]] bool on() const { return on_ && percent_ > 0.0F; }
 

@@ -73,6 +73,11 @@ public:
         const std::lock_guard<std::mutex> lock(log_->mutex);
         log_->calls.push_back("stopAll");
     }
+    void renew(const std::size_t slot) override {
+        wait();
+        const std::lock_guard<std::mutex> lock(log_->mutex);
+        log_->calls.push_back("renew " + std::to_string(slot));
+    }
 
 private:
     void wait() {
@@ -416,6 +421,52 @@ TEST(AsyncFfbSink, ARefusalWithAStopAllWaitingIsNotReported) {
     EXPECT_EQ(log->take(), (std::vector<std::string>{"play 4 0.500000", "stopAll"}));
     log->setRefuse(false);
     EXPECT_TRUE(sink.play(4, constant(0.6F)));
+}
+
+// A renewal (the lease, ffbLeaseFor) reaches the wheel, and is not recorded as a call (five a second per effect).
+TEST(AsyncFfbSink, ARenewalReachesTheWheelUnrecorded) {
+    auto log = std::make_shared<SlowSink::Log>();
+    AsyncFfbSink sink(std::make_unique<SlowSink>(log));
+    sink.renew(3);
+    sink.renew(IFfbSink::kWheelSlots);   // no such slot: nothing
+    sink.flush();
+    EXPECT_EQ(log->take(), (std::vector<std::string>{"renew 3"}));
+    std::array<AsyncFfbSink::Applied, 4> out{};
+    EXPECT_EQ(sink.drainApplied(out), 0U);
+}
+
+// A renewal waiting with a play of its slot comes right after it, whichever came first (a play does not start a
+// playing effect again).
+TEST(AsyncFfbSink, ARenewalGoesRightAfterItsSlotsPlay) {
+    auto log = std::make_shared<SlowSink::Log>();
+    log->holdCalls(true);
+    AsyncFfbSink sink(std::make_unique<SlowSink>(log));
+    sink.play(7, constant(0.1F));   // keeps the worker busy
+    log->waitForFirstCall();
+    sink.play(0, constant(0.2F));
+    sink.renew(0);                   // play then renew
+    sink.renew(1);
+    sink.play(1, constant(0.3F));   // renew then play
+    log->holdCalls(false);
+    sink.flush();
+    EXPECT_EQ(log->take(), (std::vector<std::string>{"play 7 0.100000", "play 0 0.200000", "renew 0",
+                                                     "play 1 0.300000", "renew 1"}));
+}
+
+// A stop takes a waiting renewal away, whichever came first: nothing is left to keep.
+TEST(AsyncFfbSink, AStopTakesAWaitingRenewalAway) {
+    auto log = std::make_shared<SlowSink::Log>();
+    log->holdCalls(true);
+    AsyncFfbSink sink(std::make_unique<SlowSink>(log));
+    sink.play(7, constant(0.1F));   // keeps the worker busy
+    log->waitForFirstCall();
+    sink.renew(2);
+    sink.stop(2);
+    sink.stop(3);
+    sink.renew(3);
+    log->holdCalls(false);
+    sink.flush();
+    EXPECT_EQ(log->take(), (std::vector<std::string>{"play 7 0.100000", "stop 2", "stop 3"}));
 }
 
 // Every group has its name; one this build does not know shows as "?". Stops of one slot and of all are stops.

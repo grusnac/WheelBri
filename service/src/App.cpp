@@ -66,18 +66,12 @@ constexpr ui::Colour kDark = style::kDark;
 // (kWidth x kHeight) and grows with the window (UiWindow.hpp). Every tab has the controls at the right end of the tab
 // bar, which is at the bottom: the status (ready, what is missing, running...), then Start (Stop while a session runs),
 // as tall as the tab buttons, kept at the right edge (App::startX, stopX, tabBarTop); the greyed Start's list says what
-// is missing (App::showChecklist). The shim's games row is on the Mapping tab only, in its top row.
+// is missing (App::showChecklist).
 constexpr float kWidth = MappingView::kWidth;
 constexpr float kViewTop = 0;
 constexpr float kHeight = MappingView::kHeight;
-constexpr float kControlsY = 0;            // the top row: the shim's games
-constexpr float kControlsHeight = 16;
 constexpr float kButtonWidth = 68;         // Start (Stop while a session runs): one button, at the right end
-constexpr float kGamesX = 220;              // the live view: the shim's games ("Game < name > Games (N)"), 370 wide
-constexpr float kGamesWidth = 370;
-constexpr float kGamesEditorY = 18;         // the Mapping tab's editor: its second row, at the right edge
-constexpr std::size_t kHeaderChars = 50;    // the live view's title on the Mapping tab...
-constexpr std::size_t kHeaderCharsShim = 26;   // ...and with the games row next to it
+constexpr std::size_t kHeaderChars = 50;    // the live view's title on the Mapping tab
 // The app's popups (a question or a notice), over everything: centred (App::popupX, popupY).
 constexpr float kPopupW = 600;
 constexpr std::size_t kPopupChars = 70;
@@ -103,6 +97,7 @@ void followMapping(MappingView& view, std::uint64_t& shownVersion, const UiFrame
         view.setMapping(*frame.mapping);
     }
     view.setButtonOrder(frame.buttonOrder);
+    view.setRgtMode(frame.rgtMode);   // the Shadow view's levers follow a mode changed while running
 }
 
 void draw(const FfbDisplay& ffb, MappingView& view, const UiFrame& frame) {
@@ -397,7 +392,7 @@ private:
         livePane_ = std::make_unique<ui::PaneWindow>(*window_);
         sideBySide_ = readAppSetting(settings_.stateFile, "side_by_side") == "true";
         window_->setDesignColumns(sideBySide_ ? 2 : 1);
-        const std::uint32_t windowsBuild = platform::windowsBuild();
+        const std::uint32_t windowsBuild = settings_.windowsBuild ? settings_.windowsBuild() : platform::windowsBuild();
         if (windowsBuild != 0) WE_LOG_INFO(log(), "Windows build {}", windowsBuild);
         picker_ = std::make_unique<ConfigPicker>(
             *editorPane_, ConfigPicker::Settings{settings_.builtInConfigFolder, settings_.userConfigFolder,
@@ -421,8 +416,7 @@ private:
                                                     }
                                                     const GameProfile* const known = gameInFolder(folder, games);
                                                     return known != nullptr ? known->label : std::string();
-                                                },
-                                                [this] { openGamesTab(); }});
+                                                }});
         mapping_->setShimGames(games_.get());
         // The Logs tab while no session shows (stopped, starting): a view of its own, used for that page only.
         logsProfile_ = makeProfile("g920");
@@ -484,13 +478,6 @@ private:
                     } else {
                         idleTab_ = IdleTab::Mapping;
                     }
-                    continue;
-                }
-                // The shim's game (only with Mode Shim), where gamesRowX / gamesRowY put it.
-                if (showingMapping() && shimTarget() && !(editingMapping && mapping_->popupOpen()) &&
-                    click.y >= gamesRowY() && click.y < gamesRowY() + kControlsHeight && click.x >= gamesRowX() &&
-                    click.x < gamesRowX() + kGamesWidth) {
-                    games_->onClick(click.x, click.y);
                     continue;
                 }
                 // The panel, in its own coordinates; the tab bar at its bottom.
@@ -647,13 +634,6 @@ private:
     // Where things are on the canvas now (it grows with the window): the tab bar at the bottom, Start and Stop at its
     // right end, popups centred.
     [[nodiscard]] float tabBarTop() const { return window_->height() - MappingView::kTabBarHeight; }
-    // The shim's game row: in the Mapping tab's editor its second row at the right edge (where Default, Save and Revert
-    // were: they are in the top row now); in the live view the top row, next to the title.
-    [[nodiscard]] float gamesRowX() const {
-        return showingMappingEditor() ? editorPane_->width() - 4 - kGamesWidth : kGamesX;
-    }
-    // The editor's place also while it shows during a session (the live view's Edit).
-    [[nodiscard]] float gamesRowY() const { return showingMappingEditor() ? kGamesEditorY : kControlsY; }
     [[nodiscard]] float buttonsY() const { return tabBarTop() + 4; }   // Start / Stop, level with the tab buttons
     // Start and Stop are one button (Start while stopped, Stop from Starting to Stopped), at the bar's right end.
     [[nodiscard]] float stopX() const { return window_->width() - 4 - kButtonWidth; }
@@ -802,8 +782,7 @@ private:
         pendingWayNotice_ = Notice{title, text};
     }
 
-    // The Mapping tab (the editor) or the Live tab (running): the only places with the shim's games row (Start, Stop
-    // and the status are on every tab).
+    // The Mapping tab (the editor) or the Live tab (running).
     [[nodiscard]] bool showingMapping() const {
         return view_ != nullptr ? view_->tab() == MappingView::Tab::Mapping || view_->tab() == MappingView::Tab::Live
                                 : idleTab_ == IdleTab::Mapping;
@@ -887,7 +866,7 @@ private:
         }
     }
 
-    // The target is G920 in-game shim: the games row shows, and Start needs a game.
+    // The target is G920 in-game shim: Start needs a listed game.
     [[nodiscard]] bool shimTarget() const { return picker_ != nullptr && !picker_->virtualDevice(); }
 
     Button startButton() const {
@@ -942,7 +921,8 @@ private:
         }
         if (needsProblem_.empty() && configRead) needsProblem_ = leversProblem(config);
         // The virtual device needs Administrator or the WheelBri Helper; the shim needs neither.
-        helperMissing_ = !shimTarget() && !PrivilegedSteps::available();
+        helperMissing_ = !shimTarget() && !(settings_.privilegedAvailable ? settings_.privilegedAvailable()
+                                                                          : PrivilegedSteps::available());
         if (devices_.unavailable()) {
             needsKnown_ = true;   // nothing to wait for: Start says what is wrong
             missing_.clear();
@@ -1080,6 +1060,8 @@ private:
         state_ = State::Starting;
         startedAt_ = platform::nowNs();
         const std::string config = picker_->selected();
+        // On WheelBri's default: the Mapping tab's first change makes the user's own file; the session follows it.
+        const std::string follow = picker_->builtIn() ? pathToUtf8(picker_->ownPath()) : std::string();
         const bool virtualDevice = picker_->virtualDevice();
         const ButtonOrder order = picker_->buttonOrder();
         const bool trueForce = picker_->trueForceAtStart();
@@ -1100,11 +1082,11 @@ private:
         wayFollower_.reset();
         pendingWayNotice_.reset();
         idleTab_ = IdleTab::Logs;  // the logs while the session comes up (it writes them); Live once it runs
-        session_ = std::thread([this, config, virtualDevice, order, trueForce] {
+        session_ = std::thread([this, config, follow, virtualDevice, order, trueForce] {
             platform::nameThisThread("wheelbri session");
             int result = 1;
             try {
-                result = settings_.runSession(host_, config, virtualDevice, order, trueForce);
+                result = settings_.runSession(host_, config, follow, virtualDevice, order, trueForce);
             } catch (const std::exception& e) {
                 WE_LOG_CRITICAL(log(), "the service stopped on an error: {}", e.what());
             } catch (...) {
@@ -1142,7 +1124,7 @@ private:
                 view_->setButtonOrder(info->buttonOrder);
                 view_->setRgtMode(info->rgtMode);
                 mappingShown_ = 0;   // the session's count starts again with it
-                view_->setHeaderChars(sessionShim_ ? kHeaderCharsShim : kHeaderChars);
+                view_->setHeaderChars(kHeaderChars);
                 view_->setShimMode(sessionShim_);
                 view_->setSessionLine(std::string("Target ") + ConfigPicker::targetName(picker_->target()) +
                                       "  Mode " + ConfigPicker::wayName(picker_->way()));
@@ -1234,20 +1216,11 @@ private:
         }
         drawControls();   // every tab
         drawVersion();
-        // The editor's hover text over everything it shares the window with (the shim's game row), under the panels.
+        // The editor's hover text over everything it shares the window with, under the panels.
         if (showingEditor() && !popup_) mapping_->drawTooltip();
         if (showingSetup() && !popup_) setup_->drawHoverText();
         if (popup_) drawPopup();
         window_->present();
-    }
-
-    // The Games tab, from the Mapping tab's game row (its Games button), stopped or running.
-    void openGamesTab() {
-        if (view_ != nullptr) {
-            view_->setTab(MappingView::Tab::Games);
-        } else {
-            idleTab_ = IdleTab::Games;
-        }
     }
 
     // What the session bar shows: the target, the mode, the game (the shim's, or what runs), and whether that game does
@@ -1354,7 +1327,7 @@ private:
         window_->text(right - 4 - static_cast<float>(version.size()) * ui::kCharWidth, 6, version, kDim);
     }
 
-    // The controls at the tab bar's right end, on every tab: the status, Start, Stop; the games row on the Mapping tab.
+    // The controls at the tab bar's right end, on every tab: the status, Start, Stop.
     void drawControls() {
         std::string status;
         ui::Colour colour = kText;
@@ -1376,6 +1349,9 @@ private:
                     status = "Looking for the rig...";
                     colour = kDim;
 
+                } else if (shimTarget() && !games_->hasGame()) {
+                    status = "NO GAME: GAMES TAB";   // Mode Shim readies the listed games: add one on the Games tab
+                    colour = kWarning;
                 } else if (lastResult_ && *lastResult_ != 0) {
                     status = "Start failed (Logs)";   // the Logs tab says why, in red
                     colour = kWarning;
@@ -1407,7 +1383,7 @@ private:
                     status = "GAME NOT USING WHEEL";
                     colour = kWarning;
                 } else if (frame && frame->gameFfbIdle) {
-                    status = "GAME FFB OFF: ALT-TAB";   // the Logs tab says more (main.cpp, FfbIdleWatch)
+                    status = "GAME FFB OFF: ALT-TAB";   // the Logs tab says more (Session.cpp, FfbIdleWatch)
                     colour = kWarning;
                 } else if (frame && !frame->gameWarning.empty()) {
                     status = frame->gameWarning;   // e.g. NFS 2015's own wheel controls undo its pedal profile
@@ -1440,9 +1416,6 @@ private:
             }
         }
         status = fit(status, static_cast<std::size_t>(std::max(4.0F, room / ui::kCharWidth)));
-        if (shimTarget() && showingMapping()) {
-            games_->draw(gamesRowX(), gamesRowY(), state_ == State::Stopped && !popup_);
-        }
         const float statusX = startX() - 12 - static_cast<float>(status.size()) * ui::kCharWidth;
         window_->text(statusX, tabBarTop() + 10, status, colour);
         chipW_ = 0;

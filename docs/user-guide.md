@@ -18,20 +18,23 @@ can do on one page: [capabilities.md](capabilities.md). Per-game notes: [games.m
 Two choices decide how WheelBri works:
 
 - **Target**: the wheel games see. **G920** (default) and **G923** for modern games; **G25** and **G27** for
-  older ones, or games whose presets know only those; **RGT** (Thrustmaster, not yet tested in a game) for games with
-  a preset for it. Which to pick, and each one's buttons: [targets.md](targets.md)
-  ([G920](target-g920.md), [G923](target-g923.md), [G25](target-g25.md), [G27](target-g27.md), [RGT](target-rgt.md)).
+  older ones, or games whose presets know only those; **RGT** and **TMX** (Thrustmaster) for games with a preset for
+  them. Which to pick, and each one's buttons: [targets.md](targets.md)
+  ([G920](target-g920.md), [G923](target-g923.md), [G25](target-g25.md), [G27](target-g27.md), [RGT](target-rgt.md),
+  [TMX](target-tmx.md)).
 - **Mode**: **Virtual** creates the Target as a virtual wheel every game sees and hides your rig while WheelBri runs;
   use it unless a game needs otherwise. **Shim** puts a `dinput8.dll` next to one game, for older DirectInput games.
   On a Windows too old for Virtual's driver there is no Virtual button: Shim is locked, and its hover text says why.
 - **The gear** after the Mode buttons (Mode Virtual): which force feedback driver plays the virtual wheel's effects.
   Amber: the Target maker's own driver (G HUB's for the G920 and G923; G HUB's older-wheel one for the G25 and G27, in
-  the Logitech order; Thrustmaster's for the RGT, in 64-bit games only). Grey: Windows' driver. Its hover text says
+  the Logitech order; Thrustmaster's for the RGT, in 64-bit games only, and for the TMX). Grey: Windows' driver. Its hover text says
   which, and for the G923 whether G HUB's TrueForce files are there.
 
 The tabs are along the bottom: Rig, Mapping, Live, Games, Logs (keys R, M, S, G, L; **B** puts Mapping and Live side by
 side), with the status and **Start** / **Stop** at the right. Point at any button to see what it does. Every change is
-saved at once; **Undo** goes back one change at a time. The first time, the app opens on the Rig tab; once you have a
+saved at once; on the Rig tab **Undo** goes back one change at a time. On Mapping, the light left of **Default** is
+green for WheelBri's mapping, violet for your own, and blinks red when a change could not be saved (point at it to see
+why). The first time, the app opens on the Rig tab; once you have a
 rig, on Mapping. Start shows the Logs while the session comes up, then Live; a game with a profile opens the Games tab
 on it when it starts.
 
@@ -110,7 +113,7 @@ car twitches as the wheel crosses the centre. Best set per game (Games tab).
   one, as to a G920. On needs Logitech G HUB installed (it need not run); without it On is greyed and says so. Takes
   effect at the next Start. More below, under force feedback, and in [target-g923.md](target-g923.md#trueforce).
 
-**RGT only** (instead of Combined pedals; all take effect at the next Start):
+**RGT only** (instead of Combined pedals; all used at once, while running too):
 
 - **AXES**: what the RGT's pedal axes report, as the real wheel's mode switch. **5** (default): each pedal and lever
   on its own axis. **3**: brake and throttle on their own axes, each with its lever. **2**: throttle and brake on one
@@ -118,23 +121,38 @@ car twitches as the wheel crosses the centre. Best set per game (Games tab).
 - **PEDAL SET**: as the real pedal base's switch. **Clutch** (default): the clutch pedal on Slider 0, the levers not
   reported; always 5 axes, so 2 and 3 are greyed. **Levers**: the two levers instead of the clutch.
 - **Left lever**, **Right lever**: two more axis rows. Map them yourself (the Rig never does). With Levers, Start
-  waits until both are mapped, and their rows show in amber until then. The rows the pedal set does not report are
+  waits until both are mapped, and their rows show in amber until then; picked while running, the running axes and
+  pedal set stay until both are mapped. The rows the pedal set does not report are
   greyed: the clutch's with Levers, the levers' with Clutch.
 - **Centring spring**: as the G25's above. The RGT's **Force** button (Buttons, FORCE) switches it off and on while
   running, on again at each Start.
 - With Thrustmaster's own driver installed, the gear after the Mode buttons is amber: it drives the virtual RGT's force
   feedback, in 64-bit games only ([target-rgt.md](target-rgt.md#force-feedback)).
 
+**TMX only** (both used at once, while running too):
+
+- **PEDAL MODE**: as the real wheel's MODE button (held 2 seconds; its light red when normal, green when swapped).
+  **Normal** (default); **Swapped**: the game gets the clutch as the throttle and the throttle as the clutch.
+  Thrustmaster says to keep it normal with the T3PA pedals.
+- **Centring spring**: as the G25's above.
+- **Force feedback:** use it without Thrustmaster's software (Windows' driver: full force). Thrustmaster's own driver
+  works once its files are copied into place by hand; the gear after the Mode buttons is then amber, and its force is
+  about half. Its package installed without those files: the gear stays grey, Start warns, and games get no force
+  feedback until you copy them or remove its entries. Steps: [target-tmx.md](target-tmx.md#force-feedback).
+
 The Target's buttons show **the numbers the game uses**: from 1 in Logitech order (as `joy.cpl` and games count), from
-0 in Native. To see which one the game gets, use the [Shadow view](#shadow-view) on the Live tab while running. Each
-Target's buttons: [targets.md](targets.md).
+0 in Native (`joy.cpl` shows those one more). To see which one the game gets, use the [Shadow view](#shadow-view)
+on the Live tab while running. Each Target's buttons: [targets.md](targets.md).
 
 **Default** goes back to WheelBri's mapping.
 
 ## Change the mapping while you play
 
 The Mapping tab stays the editor while WheelBri runs. Every change is saved as you make it, and the running session
-uses it at once: no Stop and Start. Target, Mode and Order stay as Start set them, and Default waits for Stop.
+uses it at once: no Stop and Start. That is every button and its extra controls, the axes, Steering rotation,
+Combined pedals, Anti-dead zone, Centring spring, the RGT's AXES and PEDAL SET and the TMX's PEDAL MODE. Target,
+Mode, Order and TrueForce stay as Start set them (each means another device or button numbering for the game), and
+Default waits for Stop. What you change stays saved for the next Start.
 
 - **Live** (**S**), next to Mapping, shows the session at work: the [Shadow view](#shadow-view) or List, and the
   game's [force feedback](#force-feedback). It is greyed until Start. Change something on Mapping, then look at Live.
@@ -150,9 +168,9 @@ uses it at once: no Stop and Start. Target, Mode and Order stay as Start set the
   (whether a running game reads it again is up to the game); a game file's rotation changes at its next **Save to
   file**.
 
-Waits for the next Start (the log says so): a source on an accessory the session did not open, Centring spring, and
-anything edited by hand outside the Mapping tab (target, ports, `[ffb]`). Running with WheelBri's default mapping, your
-first change makes your own mapping, used from the next Start.
+Waits for the next Start (the log says so): a source on an accessory the session did not open, and anything edited by
+hand outside the Mapping tab (target, ports, `[buttons] order`, `[ffb]` but its centring spring). Running with
+WheelBri's default mapping, your first change makes your own mapping, and the session uses it from then on.
 
 ## Play
 
@@ -300,7 +318,7 @@ Options go between `wheelbri.sh` and `%command%`, e.g.
 |---|---|---|
 | `--virtual` | yes | Mode Virtual: `wheelbri-uhid` creates the virtual wheel; the game reads it raw (Proton's `PROTON_ENABLE_HIDRAW`) and your rig is hidden from it. A WheelBri shim left in the game's folder is taken out first. |
 | `--shim` | | Mode Shim: puts `dinput8.dll` (32 or 64-bit, as the game's `.exe`; `dinput8Hooked.dll` next to the Ultimate ASI Loader) and `wheelbri-shim.ini` into the game's folder before it starts and takes them out after. Another mod's `dinput8.dll` is chained (as Start in the app does) and given back after; one built for the other processor is refused. |
-| `--target g25\|g27\|g920\|g923\|tm_rgt` | the app's Mapping tab Target, else G920 | The wheel the game sees. |
+| `--target g25\|g27\|g920\|g923\|tm_rgt\|tm_tmx` | the app's Mapping tab Target, else G920 | The wheel the game sees. |
 | `--order logitech\|native` | the app's Mapping tab Order for the Target, else the mapping's | G25 and G27: the button order the game sees, **Logitech** (as Logitech's driver numbers them) or **Native** (the wheel's own). Ignored for the G920 and G923. |
 | `--config FILE` | your saved mapping for the Target (`~/.config/wheelbri/configs/my-<target>.ini`), else WheelBri's default | The mapping to use. |
 | `--hide VID/PID[,VID/PID...]` | every device of your rig (Rig tab) | Devices hidden from the game in Mode Virtual, e.g. `--hide 0x346E/0x0005` for a Moza R3. Steam's own pad is never hidden. |
@@ -317,7 +335,9 @@ stop it. Logs: `~/.local/state/wheelbri/`.
 **Set the strength in your wheel's own app**, once for every game (Fanatec's tuning menu, Simucube
 True Drive, Thrustmaster's control panel, Logitech G HUB), and per game in the game's own settings. WheelBri passes on
 all the game asks, through safety limits: no sudden jumps, a push left unchanged for 2 s (a loading screen) fades out,
-forces stop when the game goes quiet, and a value that is not a force plays nothing.
+forces stop when the game goes quiet, and a value that is not a force plays nothing. If WheelBri itself is closed by
+force or crashes, the wheel ends its forces by itself within 0.4 s, a slow vibration within 1.2 s (Windows; on Linux
+the system stops them).
 
 The Live tab (**S**) shows a running game's force feedback, per kind of effect (steering force, vibration, centring
 spring, damper, friction, inertia): what the game asks in blue, what reaches the wheel in green. In the Shadow view
@@ -379,6 +399,7 @@ session without the app; `--help` prints this list. Stop the app first: one sess
 |---|---|
 | `--config FILE` | the mapping to use (default: WheelBri's built-in one, Target G920) |
 | `--list` | lists the game controllers it sees, then exits |
+| `--mapped-accessories` | prints the Target's accessories the mapping uses (`TH8A,TSS`; empty: none), then exits |
 | `--print` | shows each control's raw and mapped value live |
 | `--ui` | a window showing the session (no editor) |
 | `--ffb-test` | plays a short, gentle force feedback sequence on the wheel, then exits |

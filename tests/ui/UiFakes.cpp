@@ -157,7 +157,64 @@ bool FakeDevices::poll(const std::shared_ptr<FakeDevice>& device, RawInputState&
     return true;
 }
 
+std::shared_ptr<FakeFfb> FakeDevices::forceFeedback(const std::shared_ptr<FakeDevice>& device) const {
+    const std::lock_guard lock(mutex_);
+    return device->forceFeedback ? device->ffb : nullptr;
+}
+
+FakeFfb::FakeFfb() : start_(std::chrono::steady_clock::now()) {}
+
+void FakeFfb::tick() {
+    const auto elapsed = std::chrono::steady_clock::now() - start_;
+    clock_.advanceTo(static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count()));
+}
+
+std::vector<FakeFfb::Call> FakeFfb::calls() const {
+    const std::lock_guard lock(mutex_);
+    return sink_.calls();
+}
+
+float FakeFfb::levelNow(const std::size_t slot) const {
+    const std::lock_guard lock(mutex_);
+    const auto elapsed = std::chrono::steady_clock::now() - start_;
+    return sink_.levelAt(
+        static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count()), slot);
+}
+
+void FakeFfb::play(const std::size_t slot, const FfbEffect& effect) {
+    const std::lock_guard lock(mutex_);
+    tick();
+    (void)sink_.play(slot, effect);
+}
+
+void FakeFfb::stop(const std::size_t slot) {
+    const std::lock_guard lock(mutex_);
+    tick();
+    sink_.stop(slot);
+}
+
+void FakeFfb::stopAll() {
+    const std::lock_guard lock(mutex_);
+    tick();
+    sink_.stopAll();
+}
+
 namespace {
+
+// The sink the app owns, forwarding to the device's recording (which the test reads).
+class FakeFfbSink final : public IFfbSink {
+public:
+    explicit FakeFfbSink(std::shared_ptr<FakeFfb> ffb) : ffb_(std::move(ffb)) {}
+    bool play(const std::size_t slot, const FfbEffect& effect) override {
+        ffb_->play(slot, effect);
+        return true;
+    }
+    void stop(const std::size_t slot) override { ffb_->stop(slot); }
+    void stopAll() override { ffb_->stopAll(); }
+
+private:
+    std::shared_ptr<FakeFfb> ffb_;
+};
 
 class FakeWheel final : public Wheel {
 public:
@@ -167,7 +224,11 @@ public:
     [[nodiscard]] int buttons() const override { return device_->buttons; }
     [[nodiscard]] int hats() const override { return 1; }
     bool poll(RawInputState& state) override { return FakeDevices::shared().poll(device_, state); }
-    [[nodiscard]] std::unique_ptr<IFfbSink> openForceFeedback(bool) override { return nullptr; }
+    [[nodiscard]] std::unique_ptr<IFfbSink> openForceFeedback(bool) override {
+        std::shared_ptr<FakeFfb> ffb = FakeDevices::shared().forceFeedback(device_);
+        if (ffb == nullptr) return nullptr;
+        return std::make_unique<FakeFfbSink>(std::move(ffb));
+    }
 
 private:
     std::shared_ptr<FakeDevice> device_;

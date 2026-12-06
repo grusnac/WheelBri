@@ -237,15 +237,33 @@ std::string requestProblem(const Request& request) {
 
 std::optional<std::string> requestVirtualWheel(const Request& request) {
     if (request.devices.empty()) return std::string("g920");
-    const bool probe = request.devices.size() == 2 && request.devices[1] == kTrueForceProbe;
-    if ((request.devices.size() == 1 || probe) && virtualWheelForRequestName(request.devices[0]) != nullptr) {
-        return request.devices[0];
+    const VirtualWheel* wheel = virtualWheelForRequestName(request.devices[0]);
+    if (wheel == nullptr) return std::nullopt;
+    // Then kTrueForceProbe (once, first), then the wheel's own accessories, each once.
+    std::size_t at = 1;
+    if (at < request.devices.size() && request.devices[at] == kTrueForceProbe) ++at;
+    const std::vector<const VirtualAccessory*> known = virtualAccessoriesOf(wheel->profile);
+    for (; at < request.devices.size(); ++at) {
+        const std::string& name = request.devices[at];
+        const bool ours = std::any_of(known.begin(), known.end(), [&name](const VirtualAccessory* a) {
+            return a->name == name;
+        });
+        const bool twice = std::find(request.devices.begin() + 1, request.devices.begin() +
+                                     static_cast<std::ptrdiff_t>(at), name) != request.devices.begin() +
+                                     static_cast<std::ptrdiff_t>(at);
+        if (!ours || twice) return std::nullopt;
     }
-    return std::nullopt;
+    return request.devices[0];
 }
 
 bool requestTrueForceProbe(const Request& request) {
-    return requestVirtualWheel(request) && request.devices.size() == 2;
+    return requestVirtualWheel(request) && request.devices.size() >= 2 && request.devices[1] == kTrueForceProbe;
+}
+
+std::vector<std::string> requestAccessories(const Request& request) {
+    if (!requestVirtualWheel(request) || request.devices.empty()) return {};
+    const std::size_t first = requestTrueForceProbe(request) ? 2 : 1;
+    return {request.devices.begin() + static_cast<std::ptrdiff_t>(first), request.devices.end()};
 }
 
 bool isInstalledApp(const std::string_view image, const std::string_view installFolder) {

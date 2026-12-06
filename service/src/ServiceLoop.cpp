@@ -184,6 +184,7 @@ void ServiceLoop::writeTelemetry() {
     sample.report = pipeline_.lastPublished();
     sample.combinedPedals = pipeline_.combinedPedals();
     sample.rgtMode = pipeline_.rgtMode();
+    sample.handbrake = hasHandbrake(pipeline_.profile());
     sample.ffb = ffb_ != nullptr ? &ffb_->controller() : nullptr;
     sample.periodUs = static_cast<double>(lastPeriodNs_) / 1000.0;
     sample.workUs = static_cast<double>(lastWorkNs_) / 1000.0;
@@ -240,7 +241,9 @@ void ServiceLoop::waitForNews(const std::uint64_t tickStart) {
     pass.startNs = tickStart;
     pass.inputChanged = pipeline_.inputChanged();
     pass.windowOpen = window_;
-    pass.forcesPlaying = ffb_ != nullptr && ffb_->controller().stats().activeSlots > 0;
+    // The centring spring too: its force follows the wheel and slews there over several passes.
+    pass.forcesPlaying = ffb_ != nullptr && (ffb_->controller().stats().activeSlots > 0 ||
+                                             ffb_->controller().centringSpringPlaying());
     control_.afterPass(pass);
     const std::uint64_t deadline = control_.deadlineNs();
     int ready = kWaitTimedOut;
@@ -311,13 +314,24 @@ int ServiceLoop::run() {
         system_.passDone(tickStart, control_.wokeBy());
         stages.lap(TickStages::Pipeline, mark, system_.nowNs());
         ++ticks;
+        if (const float asked = shared_.centringSpringAsked.exchange(LoopShared::kNoSpringAsked,
+                                                                     std::memory_order_relaxed);
+            asked >= 0.0F && ffb_ != nullptr) {
+            // The Mapping tab's new strength; with the RGT's Force button switched off it stays off (and the next
+            // press plays the new strength).
+            if (forceButton_) forceButton_->setPercent(asked);
+            ffb_->setCentringSpring(forceButton_ && !forceButton_->on() ? 0.0F : asked);
+        }
         if (forceButton_ && ffb_ != nullptr) {
             if (const auto percent = forceButton_->update(pipeline_.lastState().buttons)) {
                 ffb_->setCentringSpring(*percent);
                 WE_LOG_INFO(log(), "Force button: centring spring {}", *percent > 0.0F ? "on" : "off");
             }
         }
-        if (ffb_ != nullptr) ffb_->pump(system_.nowNs());
+        if (ffb_ != nullptr) {
+            ffb_->setSteering(pipeline_.lastState().steering);
+            ffb_->pump(system_.nowNs());
+        }
         watchTheGame();
         if (const LogLevel level = AppLogLevel::shared().current();
             levelBeacon_.due(system_.nowNs() / kNsPerMs, level)) {

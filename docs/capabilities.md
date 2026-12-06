@@ -4,9 +4,9 @@ A one-page list. How to use each: [user-guide.md](user-guide.md).
 
 ## Your rig as a wheel games know
 
-- **Five Targets**: Logitech G920 (default), G923, G25, G27 and Thrustmaster RGT, each on its own page
-  ([targets.md](targets.md)). The RGT is not yet tested in a game.
-- **Any rig**: a wheel base plus up to 3 accessories (pedals, shifter, handbrake, button box), up to 128 buttons each
+- **Six Targets**: Logitech G920 (default), G923, G25, G27 and Thrustmaster RGT and TMX, each on its own page
+  ([targets.md](targets.md)). The RGT and TMX are not yet tested in a game.
+- **Any rig**: a wheel base plus up to 15 accessories (pedals, shifter, handbrake, button box), up to 128 buttons each
   (Linux: 80, the kernel's limit). Built and tested with a Moza R3; other wheels should work but are untried.
 - **Two Modes**:
   - **Virtual**: a virtual wheel (the Target) every game sees, with your rig hidden from games while it runs (Windows 11:
@@ -27,8 +27,9 @@ A one-page list. How to use each: [user-guide.md](user-guide.md).
 - **RGT**: AXES (2, 3 or 5) and PEDAL SET (Levers or Clutch), as the real wheel's switches, with no Thrustmaster
   software; its two levers behind the rim; centring spring 0-100%, which its Force button switches off and on; Button
   11 and 12 on the stick's base.
-- **Live editing**: every change is saved and used at once, even while a game runs. **Undo** one change at a time;
-  **Default** back to WheelBri's mapping.
+- **TMX**: PEDAL MODE (Normal or Swapped), as the real wheel's MODE button; centring spring 0-100%.
+- **Live editing**: every change is saved and used at once, even while a game runs (only Target, Mode, Order and
+  TrueForce wait for the next Start). A light shows whether it is saved; **Default** back to WheelBri's mapping.
 - **Side by side**: the editor and the Live tab in one window.
 
 ## While you play
@@ -56,9 +57,10 @@ A one-page list. How to use each: [user-guide.md](user-guide.md).
 ## Force feedback
 
 - Everything the game sends, passed on through safety limits: no sudden jumps, a push held 2 s unchanged fades, forces
-  stop when the game goes quiet, a cap on all effects together, a watchdog per sender.
+  stop when the game goes quiet, a cap on all effects together, a watchdog per sender; on Windows, forces end on the
+  wheel within 0.4 s (a slow vibration: 1.2 s) if WheelBri is closed by force or crashes.
 - Logitech's own force feedback drivers on Windows when G HUB has installed them (G920, G923; G25 and G27 in Logitech
-  order), else Windows' HID PID driver. The RGT: Windows' HID PID driver, no Thrustmaster software needed.
+  order), else Windows' HID PID driver. The RGT and TMX: Windows' HID PID driver, no Thrustmaster software needed.
 - **TrueForce** for the G923 (Windows, Mode Virtual): the torque stream, damping and road texture.
 - Strength is set in your wheel's own software, once for all games.
 

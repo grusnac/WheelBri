@@ -3,7 +3,6 @@
 // brought up to date, and the target written into the game's wheelbri-shim.ini; each refusal says why.
 
 #include "ShimGamesView.hpp"
-#include "UiStyle.hpp"
 #include "wheelbri/ConfigLibrary.hpp"
 #include "wheelbri/EmulatedJoystick.hpp"
 
@@ -57,7 +56,7 @@ protected:
     [[nodiscard]] std::filesystem::path game() const { return dir_ / "Need for Speed Undercover"; }
     [[nodiscard]] ShimGamesView::Settings settings() const {
         return {dir_ / "state" / "shim-games.txt", ShimSources{dir_ / "shim" / kShimDll, {}},
-                dir_ / "shim" / kShimSettings, {}, {}, {}};
+                dir_ / "shim" / kShimSettings, {}, {}};
     }
     void listTheGame() const {
         ShimGameList list;
@@ -264,12 +263,6 @@ public:
     int picks = 0;
 };
 
-bool sameColour(const ui::Colour a, const ui::Colour b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
-constexpr ui::Colour kWarningColour = style::kWarning;
-constexpr ui::Colour kCautionColour = style::kCaution;
-constexpr ui::Colour kHeadingColour = style::kHeading;
-constexpr ui::Colour kTextColour = style::kText;
-
 class ShimFolders : public ::testing::Test {
 protected:
     void SetUp() override {
@@ -296,7 +289,7 @@ protected:
     }
     [[nodiscard]] ShimGamesView::Settings settings() const {
         return {listFile(), ShimSources{dir_ / "shim" / kShimDll, dir_ / "shim" / "x86" / kShimDll},
-                dir_ / "shim" / kShimSettings, {}, {}, {}};
+                dir_ / "shim" / kShimSettings, {}, {}};
     }
     [[nodiscard]] std::filesystem::path listFile() const { return dir_ / "state" / "shim-games.txt"; }
     void listGames(const std::vector<std::filesystem::path>& folders) const {
@@ -317,70 +310,11 @@ protected:
     std::filesystem::path dir_;
 };
 
-// The row next to Start lists the games (there is none to pick: Start readies them all): nothing listed yet (amber),
-// one by its name, several with how many first; cut with ".." to the field; plain text while a session runs.
-TEST_F(ShimFolders, TheRowListsTheGames) {
-    {
-        ShimGamesView view(window_, settings());
-        view.draw(0, 0, true);
-        const RecordingWindow::Text* none = window_.find("no game: add one on the", 0, true);
-        ASSERT_NE(none, nullptr);
-        EXPECT_EQ(none->value.size(), 27U);   // cut to the field
-        EXPECT_TRUE(sameColour(none->colour, kCautionColour));
-        EXPECT_FALSE(view.hasGame());
-    }
-    const auto game = makeGame("Need for Speed Undercover Collector's Edition");
-    listGames({game});
-    {
-        window_.texts.clear();
-        ShimGamesView view(window_, settings());
-        EXPECT_TRUE(view.hasGame());
-        view.draw(0, 0, true);
-        const RecordingWindow::Text* row = window_.find("Need for Speed Undercover..");   // 27 characters fit
-        ASSERT_NE(row, nullptr);
-        EXPECT_TRUE(sameColour(row->colour, kHeadingColour));
-        window_.texts.clear();
-        view.draw(0, 0, false);   // a session runs: plain text
-        EXPECT_TRUE(sameColour(window_.find("Need for Speed Undercover..")->colour, kTextColour));
-        EXPECT_NE(window_.find("Games"), nullptr);
-    }
-    listGames({makeGame("Heat"), makeGame("Rivals")});
-    {
-        window_.texts.clear();
-        ShimGamesView view(window_, settings());
-        view.draw(0, 0, true);
-        EXPECT_NE(window_.find("2: Heat, Rivals"), nullptr);
-    }
-}
-
-// The row's Games button opens the Games tab (Settings::openGames) only while changes are allowed; its edges are exact
-// (the right and bottom edge are outside), and a second click before the next draw does nothing.
-TEST_F(ShimFolders, TheGamesButtonOpensTheGamesTab) {
-    int opened = 0;
-    ShimGamesView::Settings counted = settings();
-    counted.openGames = [&opened] { ++opened; };
-    ShimGamesView view(window_, counted);
-    view.draw(0, 0, false);
-    const RecordingWindow::Text* games = window_.find("Games");
-    ASSERT_NE(games, nullptr);
-    EXPECT_FALSE(view.onClick(games->x + 1, games->y + 1));   // a session runs: no button
-    EXPECT_EQ(opened, 0);
-
-    // The button is at x 274..370, y 0..16 on a row drawn at (0, 0).
-    view.draw(0, 0, true);
-    EXPECT_FALSE(view.onClick(273.9F, 8));
-    EXPECT_FALSE(view.onClick(370, 8));
-    EXPECT_FALSE(view.onClick(300, 16));
-    EXPECT_FALSE(view.onClick(300, -0.1F));
-    EXPECT_EQ(opened, 0);
-    EXPECT_TRUE(view.onClick(274, 0));
-    EXPECT_EQ(opened, 1);
-    EXPECT_FALSE(view.onClick(274, 0));   // no draw since: the button is not there yet
-    EXPECT_EQ(opened, 1);
-
-    ShimGamesView unset(window_, settings());   // no callback: the click is taken, nothing happens
-    unset.draw(0, 0, true);
-    EXPECT_TRUE(unset.onClick(274, 0));
+// Start needs a listed game (the status says so when there is none: App).
+TEST_F(ShimFolders, HasGameFollowsTheList) {
+    EXPECT_FALSE(ShimGamesView(window_, settings()).hasGame());
+    listGames({makeGame("Heat")});
+    EXPECT_TRUE(ShimGamesView(window_, settings()).hasGame());
 }
 
 // Choose folder: cancelled, no folder window here, a folder with no .exe; then a real game, which is listed but
@@ -717,9 +651,6 @@ TEST_F(ShimFolders, KnownGamesShowTheirNameAndActionsSayWhatTheyDid) {
     ShimGamesView view(window_, named);
     EXPECT_EQ(view.displayName(ShimGame{"Excalibur", excalibur}), "NFS Unbound (Excalibur)");
     EXPECT_EQ(view.displayName(ShimGame{"Other", other}), "Other");
-    window_.texts.clear();
-    view.draw(0, 0, true);
-    EXPECT_NE(window_.find("2: NFS Unbound, Other"), nullptr);   // the row: the game's own name
     EXPECT_TRUE(view.takeToast().empty());
     view.put(0);
     EXPECT_EQ(view.takeToast(), "Shim put into NFS Unbound (Excalibur)");
@@ -781,7 +712,7 @@ TEST_F(ShimFolders, NoStateFile) {
     EXPECT_EQ(view.atStop(), ShimGamesView::AtStop::Keep);
 }
 
-// A game whose name is its folder's: shown once, not "Heat (Heat)"; the row lists one game without a count.
+// A game whose name is its folder's: shown once, not "Heat (Heat)".
 TEST_F(ShimFolders, AGameNamedAsItsFolder) {
     const auto game = makeGame("Heat");
     listGames({game});
@@ -789,8 +720,6 @@ TEST_F(ShimFolders, AGameNamedAsItsFolder) {
     named.gameLabel = [](const std::filesystem::path&) { return std::string("Heat"); };
     ShimGamesView view(window_, named);
     EXPECT_EQ(view.displayName(view.folders()[0]), "Heat");
-    view.draw(0, 0, true);
-    EXPECT_NE(window_.find("Heat"), nullptr);
 }
 
 // Hot swap: a game whose pedal axes were set gets them taken out when it has none now; axes that cannot be written

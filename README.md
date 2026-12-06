@@ -1,7 +1,7 @@
 # WheelBri
 
 WheelBri presents your rig (a wheel and its pedals, shifter or button box) to PC games as a racing wheel they know,
-today a Logitech **G25**, **G27**, **G920** or **G923** or a Thrustmaster **RGT**, so games that don't know your wheel
+today a Logitech **G25**, **G27**, **G920** or **G923** or a Thrustmaster **RGT** or **TMX**, so games that don't know your wheel
 accept it, with force feedback. It is not tied to one wheel maker. Windows and Linux
 (Proton, Steam Deck). Built and tested with a **Moza R3**; other wheels should work but are untried.
 
@@ -12,14 +12,15 @@ accept it, with force feedback. It is not tied to one wheel maker. Windows and L
 | [Install](docs/install.md) | setup wizard, uninstaller, scripted install, Windows 7 to 10, Linux |
 | [User guide](docs/user-guide.md) | set up the rig, map it, play, force feedback, troubleshoot |
 | [Capabilities](docs/capabilities.md) | everything WheelBri can do, on one page |
-| [Targets](docs/targets.md) | which wheel to pick: [G920](docs/target-g920.md), [G923](docs/target-g923.md), [G25](docs/target-g25.md), [G27](docs/target-g27.md), [RGT](docs/target-rgt.md) |
+| [Targets](docs/targets.md) | which wheel to pick: [G920](docs/target-g920.md), [G923](docs/target-g923.md), [G25](docs/target-g25.md), [G27](docs/target-g27.md), [RGT](docs/target-rgt.md), [TMX](docs/target-tmx.md) |
 | [Games](docs/games.md) | what was tested and what each game needs |
 | [Building](docs/building.md) | build, drivers, packaging, code layout |
 | [Changelog](CHANGELOG.md) | what changed in each release |
 
 ## How it works
 
-1. **Rig tab**: touch each control and say what it is (Steering, Throttle, A, Left paddle...).
+1. **Rig tab**: touch each control and say what it is (Steering, Throttle, A, Left paddle...). A rig is up to 16
+   devices: the wheel and 15 accessories (pedals, shifters, handbrake, button boxes), each with its own USB id.
 2. **Mapping tab**: pick the **Target** (the wheel games see) and the **Mode**, check the mapping.
 3. **Start**, then start the game and pick the Target's wheel.
 
@@ -46,6 +47,7 @@ Two Modes:
 | Windows 7 SP1, Mode Shim | **works** in NFS Underground, Underground 2, Most Wanted (2005) and Carbon (G25) |
 | Windows 8, 8.1 and 10 (Mode Shim only) | built, **not yet tried** |
 | Target RGT (Thrustmaster), Windows 11 | **works** in Race Driver: GRID, Mode Virtual: a lap driven, force feedback as with the G25 once the Games tab put the G25's friction in GRID's file (GRID's own RGT preset swings a low-friction wheel lock to lock); Mode Shim, its levers and other games **not yet tried** |
+| Target TMX (Thrustmaster), Windows 11 | **works** in DiRT Rally 2.0, GRID (2019) and ACC, Mode Virtual, with its TH8A shifter and TSS Handbrake in DiRT Rally 2.0 and GRID; NFS Heat in Mode Virtual and Mode Shim; with Thrustmaster's own driver (manual steps) its force feedback plays at about half strength; Linux **not yet tried** |
 | Button orders | from public sources; **not yet checked on real wheels** (the RGT's rim buttons: not known) |
 
 ## What's new in 1.0.5
@@ -157,14 +159,16 @@ of merchantability or fitness for a particular purpose. See [LICENSE](LICENSE) f
 Parts come from other projects under their own licences: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 Security problems: please report them privately ([security policy](https://github.com/grusnac/WheelBri/security/policy)).
 Nothing is copied from GIMX (GPLv3). `tools/uhid` is written from the kernel's `linux/uhid.h`, the HID descriptor
-comes from HIDMaestro's builder (MIT), HID++ from its public description. WheelBri never ships Logitech's files.
+comes from HIDMaestro's builder (MIT), HID++ from its public description.
+WheelBri never ships Logitech's or Thrustmaster's files.
 
 ### Trademarks
 
 WheelBri is an independent project, **not affiliated with, endorsed or sponsored by any wheel maker**, Logitech
-included. Logitech, G HUB, G25, G27, G920, G923 and TrueForce are trademarks of Logitech; Moza is a trademark of its
-owner; other wheel and brand names are trademarks of their owners. The names are used only to say which wheels
-WheelBri presents your rig as, and which it was tested with.
+and Thrustmaster included. Logitech, G HUB, G25, G27, G920, G923 and TrueForce are trademarks of Logitech;
+Thrustmaster is a registered trademark of Guillemot Corporation S.A., and RGT, TMX, TH8A and TSS are its product
+names; Moza is a trademark of its owner; other wheel and brand names are trademarks of their owners. The names are
+used only to say which wheels WheelBri presents your rig as, and which it was tested with.
 
 ### Safety
 

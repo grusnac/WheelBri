@@ -241,10 +241,14 @@ EmulatorConfigResult loadEmulatorConfig(const IniDocument& ini, const std::span<
         // Nothing is mapped unless a line or the Rig says so (applyRig, AutoMap.hpp).
         config.mapper.steering.sourceAxis = kUnmapped;
         config.mapper.buttonMap.fill(kUnmapped);
-        static constexpr std::array<const char*, 4> kAxisSections = {"steering", "throttle", "brake", "clutch"};
+        static constexpr std::array<const char*, 5> kAxisSections = {"steering", "throttle", "brake", "clutch",
+                                                                     "handbrake"};
         static constexpr std::array<const char*, 4> kHatKeys = {"up", "right", "down", "left"};
+        static_assert(kAxisSections.size() == AutoInputs{}.axes.size(), "one section per auto axis");
         for (std::size_t i = 0; i < kAxisSections.size(); ++i) {
             config.autoInputs.axes[i] = !ini.get(kAxisSections[i], "axis").has_value();
+        }
+        for (std::size_t i = 0; i < kHatKeys.size(); ++i) {
             config.autoInputs.hat[i] = !ini.get("hat", kHatKeys[i]).has_value();
         }
         for (std::size_t t = 0; t < config.autoInputs.buttons.size(); ++t) {
@@ -270,6 +274,7 @@ EmulatorConfigResult loadEmulatorConfig(const IniDocument& ini, const std::span<
     readPedal(ini, "clutch", config.mapper.clutch, config.mapper, errors);
     readPedal(ini, "left_lever", config.mapper.leftLever, config.mapper, errors);
     readPedal(ini, "right_lever", config.mapper.rightLever, config.mapper, errors);
+    readPedal(ini, "handbrake", config.mapper.handbrake, config.mapper, errors);
     {
         // [buttons] target_N = source button (or -1 to unmap).
         SectionReader reader(ini, "buttons", errors);
@@ -324,6 +329,17 @@ EmulatorConfigResult loadEmulatorConfig(const IniDocument& ini, const std::span<
             config.rgt.pedalSet = RgtPedalSet::Levers;
         } else {
             errors.push_back("[tm_rgt] pedal_set = '" + pedalSet + "': expected levers or clutch");
+        }
+        reader.reportUnknownKeys();
+    }
+    {
+        SectionReader reader(ini, "tm_tmx", errors);
+        std::string pedals = config.tmxPedalsSwapped ? "swapped" : "normal";
+        reader.readString("pedals", pedals);
+        if (pedals == "normal" || pedals == "swapped") {
+            config.tmxPedalsSwapped = pedals == "swapped";
+        } else {
+            errors.push_back("[tm_tmx] pedals = '" + pedals + "': expected normal or swapped");
         }
         reader.reportUnknownKeys();
     }
@@ -480,8 +496,8 @@ EmulatorConfigResult loadEmulatorConfig(const IniDocument& ini, const std::span<
     static const std::set<std::string> kKnownSections = {"",         "emulator",      "steering",    "throttle",
                                                          "brake",    "clutch",        "buttons",     "button_labels",
                                                          "axis_labels", "hat",        "pedals",      "ffb",
-                                                         "tm_rgt",   "left_lever",    "right_lever",
-                                                         "logging",
+                                                         "tm_rgt",   "left_lever",    "right_lever", "tm_tmx",
+                                                         "handbrake", "logging",
                                                          "telemetry", "retention",    "game_rotation",
                                                          "game_settings", "game_ffb_gain", "game_tuning"};
     for (const auto& [section, keys] : ini.sections()) {

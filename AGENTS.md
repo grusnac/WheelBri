@@ -12,8 +12,8 @@ Short rules for local agents. Full detail is in `CLAUDE.md`: list its headings f
 ## Build, then test (two steps)
 
 - First time only: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`
-- Build: `cmake --build build 2>&1 | grep -E 'error|FAILED' | head -20` (no output = built)
-- Test: `ctest --test-dir build 2>&1 | grep -E 'tests passed|FAILED|Failed' | head -20`
+- Build: `cmake --build build 2>&1 | grep -E 'error|warning:|FAILED' | head -20` (no output = built, no new warnings)
+- Test: `ctest --test-dir build 2>&1 | grep -E 'tests passed|\((Failed|Timeout|SEGFAULT|Subprocess aborted)\)' | head -20`
 - Never tail or print full build or test logs.
 
 ## Ask first

@@ -9,6 +9,8 @@ UMDF 2, VS + WDK. Loaded when working in `driver/`; the root CLAUDE.md still app
   own force feedback driver: its output and feature reports are logged raw (`logRawReport`, "rgt-tm"); its force
   report 0x40 is played (`MakerFfb.hpp`); a feature read gives back what was written, else what a real RGT answered at
   plug-in (`MakerFeatures`, `makerFeature`).
+  `wheelbri\TM_TMX_TM` = the TMX with Thrustmaster's own HID PID layout (`makerPid`: tmhidusb.sys's block 1) for its
+  tmpid.dll: reports logged raw ("tmx-tm") and played, translated to WheelBri's layout for `HidPid` (`MakerPid`).
 - `hide/` (`wheelbri-hide`) = upper filter hiding the rig from all but the service's `AllowedPid`, fails open.
 - Both share core's `HidWheelDevice`, `HidPid`, `HidPp`, `StatePacket`.
 - Both links (wheel state on 41329, TrueForce on 41331) take datagrams only from WheelBri's programs

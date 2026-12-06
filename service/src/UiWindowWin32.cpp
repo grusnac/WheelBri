@@ -22,6 +22,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <shobjidl.h>
+#include <wincodec.h>
 
 #include <algorithm>
 #include <chrono>
@@ -64,6 +65,76 @@ void copyCut(WCHAR (&out)[N], const std::wstring_view text) {
         n = N - 1;
     }
     out[n] = L'\0';
+}
+
+// Writes 24-bit BGR rows (top first, `stride` bytes apart) as a PNG with WIC, Windows' own imaging (Windows 7's
+// factory, made at run time: no import the program would need to start).
+bool writePng(const std::filesystem::path& png, const UINT width, const UINT height, const UINT stride,
+              std::vector<BYTE>& pixels, std::string& error) {
+    const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    const bool uninit = SUCCEEDED(init);   // S_FALSE too: already initialised on this thread, still balanced
+    IWICImagingFactory* factory = nullptr;
+    IWICStream* stream = nullptr;
+    IWICBitmapEncoder* encoder = nullptr;
+    IWICBitmapFrameEncode* frame = nullptr;
+    const char* step = "CoCreateInstance(WICImagingFactory)";
+    HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory1, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
+    if (SUCCEEDED(hr)) {
+        step = "CreateStream";
+        hr = factory->CreateStream(&stream);
+    }
+    if (SUCCEEDED(hr)) {
+        step = "InitializeFromFilename";
+        hr = stream->InitializeFromFilename(png.wstring().c_str(), GENERIC_WRITE);
+    }
+    if (SUCCEEDED(hr)) {
+        step = "CreateEncoder(PNG)";
+        hr = factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder);
+    }
+    if (SUCCEEDED(hr)) {
+        step = "Encoder Initialize";
+        hr = encoder->Initialize(stream, WICBitmapEncoderNoCache);
+    }
+    if (SUCCEEDED(hr)) {
+        step = "CreateNewFrame";
+        hr = encoder->CreateNewFrame(&frame, nullptr);
+    }
+    if (SUCCEEDED(hr)) {
+        step = "Frame Initialize";
+        hr = frame->Initialize(nullptr);
+    }
+    if (SUCCEEDED(hr)) {
+        step = "SetSize";
+        hr = frame->SetSize(width, height);
+    }
+    WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;
+    if (SUCCEEDED(hr)) {
+        step = "SetPixelFormat";
+        hr = frame->SetPixelFormat(&format);
+        if (SUCCEEDED(hr) && format != GUID_WICPixelFormat24bppBGR) hr = E_FAIL;   // the PNG encoder takes it as is
+    }
+    if (SUCCEEDED(hr)) {
+        step = "WritePixels";
+        hr = frame->WritePixels(height, stride, static_cast<UINT>(pixels.size()), pixels.data());
+    }
+    if (SUCCEEDED(hr)) {
+        step = "Frame Commit";
+        hr = frame->Commit();
+    }
+    if (SUCCEEDED(hr)) {
+        step = "Encoder Commit";
+        hr = encoder->Commit();
+    }
+    if (frame != nullptr) frame->Release();
+    if (encoder != nullptr) encoder->Release();
+    if (stream != nullptr) stream->Release();
+    if (factory != nullptr) factory->Release();
+    if (uninit) CoUninitialize();
+    if (FAILED(hr)) {
+        error = std::string("capture: ") + step + " failed, HRESULT 0x" + hex(hr);
+        return false;
+    }
+    return true;
 }
 
 constexpr UINT kTrayId = 1;   // WheelBri's one icon in the notification area (notify)
@@ -209,8 +280,9 @@ public:
         return window_ != nullptr && IsWindowVisible(window_) != FALSE && IsIconic(window_) == FALSE;
     }
 
-    // A frame is recorded (core DrawList) and drawn in present() only when it differs from the one on screen, or the
-    // window's size or scale changed: an unchanged window costs no GDI work.
+    // A frame is recorded (core DrawList) and drawn in present() only where it differs from the one on screen
+    // (DrawList::changedArea), or whole when the window's size or scale changed: an unchanged window costs no GDI work,
+    // a changing number only its own few pixels.
     void begin(const Colour background) override {
         refit();
         frame_.begin(rgbOf(background));
@@ -250,7 +322,9 @@ public:
 
     void present() override {
         const bool sameSize = buffer_ != nullptr && frameWidth_ == bufferWidth_ && frameHeight_ == bufferHeight_;
-        if (sameSize && frame_.sameAs(shown_)) {
+        const DrawList::Change change =
+            sameSize ? frame_.changedAreas(shown_, kCharWidth, kCharHeight, areas_) : DrawList::Change::Whole;
+        if (change == DrawList::Change::None) {
             return;   // what is on screen already (WM_PAINT repaints it from the buffer when needed)
         }
         if (!sameSize) {
@@ -260,22 +334,104 @@ public:
             return;   // Windows is out of drawing memory: nothing this frame, again next frame
         }
         updateFont();
+        // The window pixels to draw again: the changed boxes, or all of it.
+        dirty_.clear();
+        if (change == DrawList::Change::Area) {
+            for (const DrawList::Box& area : areas_) {
+                const RECT box = pixelsOf(area);
+                const RECT clipped{std::max(box.left, 0L), std::max(box.top, 0L),
+                                   std::min(box.right, static_cast<LONG>(bufferWidth_)),
+                                   std::min(box.bottom, static_cast<LONG>(bufferHeight_))};
+                if (clipped.right > clipped.left && clipped.bottom > clipped.top) dirty_.push_back(clipped);
+            }
+            if (dirty_.empty()) {
+                frame_.swap(shown_);   // changed only off the canvas
+                return;
+            }
+        } else {
+            dirty_.push_back({0, 0, bufferWidth_, bufferHeight_});
+        }
+        const bool part = change == DrawList::Change::Area;
+        HRGN clip = nullptr;
+        if (part) {
+            clip = CreateRectRgnIndirect(&dirty_[0]);
+            for (std::size_t i = 1; i < dirty_.size() && clip != nullptr; ++i) {
+                const HRGN more = CreateRectRgnIndirect(&dirty_[i]);
+                if (more != nullptr) {
+                    CombineRgn(clip, clip, more, RGN_OR);
+                    DeleteObject(more);
+                }
+            }
+            if (clip == nullptr) {   // no region (out of GDI memory): draw it all
+                dirty_.assign(1, RECT{0, 0, bufferWidth_, bufferHeight_});
+            } else {
+                SelectClipRgn(buffer_, clip);
+            }
+        }
+        const bool clipped = clip != nullptr;
         SetDCBrushColor(buffer_, rgbRef(frame_.background()));
-        const RECT all{0, 0, bufferWidth_, bufferHeight_};
-        FillRect(buffer_, &all, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        for (const RECT& rect : dirty_) FillRect(buffer_, &rect, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
         for (const DrawList::Command& command : frame_.commands()) {
+            if (clipped && !touchesDirty(pixelsOf(DrawList::boxOf(command, kCharWidth, kCharHeight)))) {
+                continue;   // in none of the boxes: its pixels there are already right
+            }
             if (command.kind == DrawList::Command::Kind::Fill) {
                 drawFill(command);
             } else {
                 drawText(command);
             }
         }
+        if (clipped) {
+            SelectClipRgn(buffer_, nullptr);
+            DeleteObject(clip);
+        }
         const HDC screen = GetDC(window_);
         if (screen != nullptr) {
-            BitBlt(screen, 0, 0, bufferWidth_, bufferHeight_, buffer_, 0, 0, SRCCOPY);
+            for (const RECT& rect : dirty_) {
+                BitBlt(screen, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, buffer_, rect.left,
+                       rect.top, SRCCOPY);
+            }
             ReleaseDC(window_, screen);
         }
         frame_.swap(shown_);
+    }
+
+    [[nodiscard]] bool touchesDirty(const RECT& box) const {
+        for (const RECT& rect : dirty_) {
+            if (box.right > rect.left && box.left < rect.right && box.bottom > rect.top && box.top < rect.bottom) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The buffer as it is on screen (present() drew into it last), at the window's pixels.
+    bool capture(const std::filesystem::path& png, std::string& error) override {
+        if (buffer_ == nullptr || bitmap_ == nullptr) {
+            error = "capture: nothing drawn yet";
+            return false;
+        }
+        const auto width = static_cast<UINT>(bufferWidth_);
+        const auto height = static_cast<UINT>(bufferHeight_);
+        const UINT stride = (width * 3 + 3) & ~3U;   // DIB rows are DWORD aligned
+        std::vector<BYTE> pixels(static_cast<std::size_t>(stride) * height);
+        BITMAPINFO info{};
+        info.bmiHeader.biSize = sizeof(info.bmiHeader);
+        info.bmiHeader.biWidth = bufferWidth_;
+        info.bmiHeader.biHeight = -bufferHeight_;   // top-down, as the PNG's rows
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 24;
+        info.bmiHeader.biCompression = BI_RGB;
+        // GetDIBits wants the bitmap out of every DC while it reads it.
+        SelectObject(buffer_, previousBitmap_);
+        const int rows = GetDIBits(buffer_, bitmap_, 0, height, pixels.data(), &info, DIB_RGB_COLORS);
+        SelectObject(buffer_, bitmap_);
+        if (rows != bufferHeight_) {
+            error = "capture: GetDIBits read " + std::to_string(rows) + " of " + std::to_string(bufferHeight_) +
+                    " rows";
+            return false;
+        }
+        return writePng(png, width, height, stride, pixels, error);
     }
 
     bool openFolder(const std::filesystem::path& folder, std::string& error) override {
@@ -560,6 +716,15 @@ private:
     [[nodiscard]] int canvasX(const float x) const { return static_cast<int>(std::lround(box_.offsetX + x * box_.scale)); }
     [[nodiscard]] int canvasY(const float y) const { return static_cast<int>(std::lround(box_.offsetY + y * box_.scale)); }
 
+    // A canvas box -> the window pixels it may touch: rounded outwards, 2 more on every side (drawFill's 1-pixel
+    // minimum, ClearType's fringe).
+    [[nodiscard]] RECT pixelsOf(const DrawList::Box& box) const {
+        const auto down = [](const float v) { return static_cast<LONG>(std::floor(v)) - 2; };
+        const auto up = [](const float v) { return static_cast<LONG>(std::ceil(v)) + 2; };
+        return {down(box_.offsetX + box.left * box_.scale), down(box_.offsetY + box.top * box_.scale),
+                up(box_.offsetX + box.right * box_.scale), up(box_.offsetY + box.bottom * box_.scale)};
+    }
+
     static DrawList::Rgb rgbOf(const Colour c) { return {c.r, c.g, c.b}; }
     static COLORREF rgbRef(const DrawList::Rgb c) { return RGB(c[0], c[1], c[2]); }
 
@@ -690,6 +855,8 @@ private:
     int frameHeight_ = 1;
     DrawList frame_;   // being recorded
     DrawList shown_;   // in the buffer and on screen
+    std::vector<DrawList::Box> areas_;   // present(): what changed (canvas), kept from frame to frame
+    std::vector<RECT> dirty_;            // present(): the window pixels drawn again
     std::vector<INT> advances_;
     bool closed_ = false;
     std::string keys_;

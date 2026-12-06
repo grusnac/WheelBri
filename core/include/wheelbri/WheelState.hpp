@@ -23,9 +23,10 @@ struct RawInputState {
     friend bool operator==(const RawInputState&, const RawInputState&) = default;
 };
 
-// Devices one session reads: the wheel (0, which also plays force feedback) and up to three accessories (1..3:
-// pedals, a shifter, a button box) that the mapping takes inputs from.
-inline constexpr std::size_t kMaxInputDevices = 4;
+// Devices one session reads: the wheel (0, which also plays force feedback) and accessories (1 on: pedals, a shifter,
+// a button box) that the mapping takes inputs from. The rig's size: Rig::kMaxDevices and MapperConfig::kMaxAccessories
+// follow it, and every message that says the limit takes it from them. A fixed size: the loop never allocates.
+inline constexpr std::size_t kMaxInputDevices = 16;
 
 // Every device's snapshot, indexed by device number (0 = the wheel). Devices the mapping does not use stay at rest.
 struct RawInputs {
@@ -42,6 +43,7 @@ struct WheelState {
     float clutch = 0.0F;
     float leftLever = 0.0F;             // the RGT's progressive levers behind the rim, as the pedals (0 .. 1)
     float rightLever = 0.0F;
+    float handbrake = 0.0F;             // the TMX's TSS Handbrake lever, as the pedals (0 released .. 1 pulled)
     std::uint32_t buttons = 0;          // bit n = target button n pressed
     std::int8_t hat = kHatCentered;
 };

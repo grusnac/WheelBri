@@ -9,6 +9,8 @@
 // force feedback and when, the window's copy, and how the loop ended.
 
 #include "ServiceLoop.hpp"
+#include "TeePublisher.hpp"
+#include "TargetOptions.hpp"
 
 #include "wheelbri/Devices.hpp"
 #include "wheelbri/EventLoopControl.hpp"
@@ -18,6 +20,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -64,6 +67,8 @@ public:
     // Schedules a change (in time order): an axis to `value`, or button `button` pressed or released.
     void moveAxis(std::uint64_t atNs, int axis, float value);
     void setButton(std::uint64_t atNs, int button, bool pressed);
+    // The whole state at once (a rig device's: EmulatedRigDevice::toPushDevice).
+    void setState(std::uint64_t atNs, const RawInputState& state);
     // A change every `everyNs` from `fromNs` to `toNs` (the axis sweeps back and forth): a wheel being turned.
     void sweep(std::uint64_t fromNs, std::uint64_t toNs, std::uint64_t everyNs, int axis = 0);
 
@@ -123,7 +128,7 @@ private:
 class RecordingFfbSink final : public IFfbSink {
 public:
     struct Call {
-        enum class Kind { Play, Stop, StopAll } kind = Kind::Play;
+        enum class Kind { Play, Stop, StopAll, Renew } kind = Kind::Play;
         std::uint64_t atNs = 0;
         std::size_t slot = 0;
         FfbEffect effect;
@@ -132,7 +137,16 @@ public:
     bool play(std::size_t slot, const FfbEffect& effect) override;
     void stop(std::size_t slot) override;
     void stopAll() override;
+    void renew(std::size_t slot) override;
     [[nodiscard]] const std::vector<Call>& calls() const { return calls_; }
+    // The wheel's side of the lease (ffbLeaseFor) for `slot`, as a DirectInput wheel keeps it: an effect plays from
+    // its start or last renewal for its lease's duration, then ends by itself.
+    struct Lease {
+        std::uint64_t longestNs = 0;              // the longest it played without a start or renewal
+        std::uint32_t shortestDurationMs = 0;     // the shortest lease it was given (0: never played)
+        std::optional<std::uint64_t> endsAtNs;    // still playing after the last call: when the wheel ends it alone
+    };
+    [[nodiscard]] Lease lease(std::size_t slot = 0) const;
     // The force the wheel pushes with at `atNs` from `slot` (a constant's level as played; 0 once stopped).
     [[nodiscard]] float levelAt(std::uint64_t atNs, std::size_t slot = 0) const;
     // When the wheel's force in `slot` last went to nothing (a stop, or a level of 0) after `fromNs`.
@@ -176,10 +190,33 @@ public:
         EventLoopControl::Settings settings;
         MapperConfig mapper;                   // the mapping (default: nothing mapped but the wheel's own axes)
         std::uint64_t closeWindowAtNs = kNever;   // the window side ends the loop then (LoopShared::stop)
-        // The RGT as the target (default: the G920), with its centring spring at this strength (main.cpp's
-        // runLoop: FfbController::setCentringSpring at Start, the Force button switching it).
-        bool rgt = false;
+        // The target (target_profile: makeProfile's names) and its options, set on the pipeline as runLoop does at
+        // Start; on a target whose own software had a centring spring (identity().centringSpring), the spring at this
+        // strength (runLoop: FfbController::setCentringSpring at Start, the RGT's Force button switching it).
+        std::string targetProfile = "g920";
+        TargetOptions target;
         float centringSpringPercent = 0.0F;
+        // The window side's live changes (Session.cpp's WindowSide::followConfig), each at its time: what it sets on
+        // the pipeline and LoopShared from its own thread, here played when the loop's wait or sleep reaches that time.
+        struct LiveChange {
+            std::uint64_t atNs = 0;
+            std::function<void(Pipeline&, service::LoopShared&)> apply;
+        };
+        std::vector<LiveChange> liveChanges;
+        // The window side's rotation changes (WindowSide::followRotation: TeePublisher::setRotation, a running game's
+        // own or the mapping's), each at its time as the live changes: what the virtual wheel reports from then on.
+        struct RotationChange {
+            std::uint64_t atNs = 0;
+            float rotationDeg = 900.0F;
+        };
+        std::vector<RotationChange> rotationChanges;
+    };
+    // A published state: when, and what the game got: the report and the rotation the virtual wheel reports
+    // (StatePacket::rotationDeg: the mapping's [steering] target_rotation_deg at the start, as runLoop's TeePublisher).
+    struct Published {
+        std::uint64_t atNs = 0;
+        TargetReport report;
+        std::uint16_t rotationDeg = 0;
     };
 
     PushLoopRig(VirtualClock& clock, EmulatedPushDevice& wheel, const Options& options);
@@ -217,6 +254,13 @@ public:
     [[nodiscard]] const service::UiFrame& frame() const { return shared_.frame; }
     // What the game's force feedback did on the wheel (with a game's socket added).
     [[nodiscard]] const RecordingFfbSink& ffbSink() const { return sink_; }
+    // Every state the loop published, in order.
+    [[nodiscard]] const std::vector<Published>& published() const { return published_; }
+    // Every state the loop sent to the TrueForce interface (kTrueForceStatePort), in order: none unless
+    // Options::target.trueForce and the target has one, as runLoop.
+    [[nodiscard]] const std::vector<Published>& trueForceStates() const { return trueForceStates_; }
+    // The last state published at or before `atNs` (nullptr: none yet).
+    [[nodiscard]] const Published* publishedAt(std::uint64_t atNs) const;
     // When the loop sent the app's log level to the state's reader.
     [[nodiscard]] const std::vector<std::uint64_t>& logLevelTimes() const { return logLevelTimes_; }
 
@@ -224,6 +268,7 @@ private:
     class System;
     class GameFfb;
     class CountingPublisher;
+    class RecordingPublisher;
 
     VirtualClock& clock_;
     EmulatedPushDevice& wheel_;
@@ -238,6 +283,12 @@ private:
     std::vector<std::uint64_t> passTimes_;
     std::array<std::uint64_t, static_cast<std::size_t>(WakeReason::kCount)> wokenBy_{};
     std::vector<std::uint64_t> logLevelTimes_;
+    std::vector<Published> published_;
+    std::vector<Published> trueForceStates_;
+    Pipeline* pipeline_ = nullptr;   // during run()
+    service::TeePublisher* tee_ = nullptr;   // during run()
+    std::size_t liveChangesDone_ = 0;
+    std::size_t rotationChangesDone_ = 0;
     std::optional<std::uint64_t> lostAtNs_;
     int result_ = 0;
     std::uint64_t endedAtNs_ = 0;

@@ -40,8 +40,11 @@ namespace wheelbri {
 // deadzone, deadzone_low and saturation_high lines are dropped by writeMapping).
 struct MappingModel {
     static constexpr std::size_t kSteering = 0, kThrottle = 1, kBrake = 2, kClutch = 3;
-    static constexpr std::size_t kLeftLever = 4, kRightLever = 5;   // the RGT's levers (no other target has them)
-    static constexpr std::size_t kAxisCount = 6;
+    // The TMX's TSS Handbrake lever (its accessory; no other target has one), then the RGT's levers (likewise).
+    // The handbrake comes first: the inputs that may follow the Rig (AutoInputs::axes) are the first ones.
+    static constexpr std::size_t kHandbrake = 4;
+    static constexpr std::size_t kLeftLever = 5, kRightLever = 6;
+    static constexpr std::size_t kAxisCount = 7;
 
     std::string sourceDevice;                 // [emulator] source_device: the wheel (it plays force feedback)
     // [emulator] from_rig (EmulatorConfig::fromRig) and the inputs that follow the Rig (AutoMap.hpp): their sources
@@ -49,8 +52,8 @@ struct MappingModel {
     // it the user's (its flag goes).
     bool fromRig = false;
     AutoInputs autoInputs;
-    // Steering, throttle, brake, clutch, left lever, right lever. The levers never follow the Rig (AutoInputs has the
-    // first four only).
+    // Steering, throttle, brake, clutch, handbrake, left lever, right lever. Only those AutoInputs::axes has may follow
+    // the Rig (the first four); the levers never do.
     std::array<SourceRef, kAxisCount> axes;
     std::array<bool, kAxisCount> invert{};    // the same order
     std::array<SourceRef, MapperConfig::kMaxTargetButtons> buttons;
@@ -71,6 +74,9 @@ struct MappingModel {
     // [tm_rgt] axes, pedal_set: the RGT's axis mode and pedal set (EmulatorConfig::rgt); the Mapping tab shows it only
     // for the RGT.
     RgtMode rgt;
+    // [tm_tmx] pedals: the TMX's throttle and clutch swapped (EmulatorConfig::tmxPedalsSwapped); the Mapping tab shows
+    // it only for the TMX.
+    bool tmxPedalsSwapped = false;
     // [steering] anti_deadzone: the anti-dead zone for every game, 0 to 50 percent, 0 = off (AntiDeadZone.hpp).
     float antiDeadZonePercent = 0.0F;
     // [game_rotation]: the user's own rotation per game profile (GameRotation.hpp); a game left out uses its profile's.

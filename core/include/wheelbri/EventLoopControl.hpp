@@ -29,7 +29,7 @@ enum class PollReason : std::uint8_t {
 // can tell it about new input (platform::WaitSet: the devices' notifications, the game's force feedback and the test
 // clutch sockets) and wakes by itself for what must run on time. Anything that cannot notify it, or notifications
 // that miss input, make it also wake every pollNs (1 ms, the rate the loop ran at before it waited for events) for the
-// rest of the session, so input never waits for idleNs. main.cpp's runLoop calls it around each pass and each wait;
+// rest of the session, so input never waits for idleNs. Session.cpp's runLoop calls it around each pass and each wait;
 // the tests run it against emulated devices (tests/emulators).
 class EventLoopControl {
 public:

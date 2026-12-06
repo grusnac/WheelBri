@@ -49,6 +49,21 @@ float ffbStrength(const FfbEffect& e) {
     return e.periodic.magnitude * e.gain;
 }
 
+FfbLease ffbLeaseFor(const FfbEffect& effect) {
+    std::uint64_t renewNs = kFfbRenewAfterNs;
+    const bool periodic = effect.type != FfbEffectType::Constant && !isConditionEffect(effect.type);
+    const float periodMs = effect.periodic.periodMs;
+    // Longer periods (and none, or a broken one) cannot fit: renewed as the others, the phase starting again.
+    if (periodic && periodMs > 0.0F && periodMs * 1e6F <= static_cast<float>(kFfbPeriodicRenewMaxNs)) {
+        const auto periodNs = static_cast<std::uint64_t>(static_cast<double>(periodMs) * 1e6);
+        if (periodNs > 0) {
+            const std::uint64_t whole = (kFfbRenewAfterNs + periodNs - 1) / periodNs * periodNs;
+            if (whole <= kFfbPeriodicRenewMaxNs) renewNs = whole;
+        }
+    }
+    return {renewNs, static_cast<std::uint32_t>(renewNs / 1'000'000) + kFfbLeaseMarginMs};
+}
+
 namespace {
 
 // A force from a game (or from a bug) that is not a number becomes no force.

@@ -2,13 +2,16 @@
 # Build everything (core, app, service, helper, shim, tests, and on Windows wheelbri-logi.dll; configures the build tree
 # the first time; on Windows also the 32-bit shim, into build-x86, when MSYS2's 32-bit compiler is installed) and start
 # the app (wheelbri.exe: a window with tabs and Start / Stop; the O key opens the logs folder). --test runs the whole
-# unit test suite between the two, and starts nothing when a test fails. A development build starts as Administrator
+# unit test suite between the two, and starts nothing when a test fails; --test-failed runs only the tests that failed
+# in the previous run (CTest's list in <build dir>/Testing/Temporary/LastTestsFailed.log), so a fix can be checked
+# quickly; that list then holds only the ones still failing. A development build starts as Administrator
 # (through PowerShell, which asks), so it does the privileged steps itself; --as-user starts it as you, as an installed
 # WheelBri runs: then the WheelBri Helper must run (wheelbri-helper.exe --console from an Administrator shell, for this
 # build folder).
 #
 #   scripts/make/app.sh                               build everything, start as Administrator
 #   scripts/make/app.sh --test                        build everything, run all tests, then start
+#   scripts/make/app.sh --test-failed                 build everything, run the last run's failed tests, then start
 #   scripts/make/app.sh --as-user                     build and start as you (needs the helper)
 #   scripts/make/app.sh --no-start                    only build (with --test: build and test)
 #   scripts/make/app.sh --config my.ini               start with another config
@@ -25,6 +28,9 @@ while [ $# -gt 0 ]; do
         --no-start) start=0; shift ;;
         --as-user) as_user=1; shift ;;
         --test) tests=1; shift ;;
+        --test-failed) tests=2; shift ;;
+        # A misspelled option of this script would otherwise go to the app, which does not start on it.
+        --test*|--no-start*|--as-user*) fail "unknown option $1 (this script takes --test, --test-failed, --no-start, --as-user)" ;;
         *) break ;;
     esac
 done
@@ -35,6 +41,16 @@ if [ $tests -eq 1 ]; then
     say "running all unit tests..."
     ctest --test-dir "$build_dir" --output-on-failure || fail "tests failed: the app is not started"
     ok "tests passed"
+elif [ $tests -eq 2 ]; then
+    failed_list="$build_dir/Testing/Temporary/LastTestsFailed.log"
+    if [ -s "$failed_list" ]; then
+        say "running the $(wc -l < "$failed_list") tests that failed last time..."
+        ctest --test-dir "$build_dir" --rerun-failed --output-on-failure \
+            || fail "tests still fail: the app is not started"
+        ok "the tests that failed last time pass now (--test runs the whole suite)"
+    else
+        warn "no failed tests from the last run (or no run yet): no tests run (--test runs the whole suite)"
+    fi
 fi
 if on_windows; then
     app="$build_dir/service/wheelbri.exe"

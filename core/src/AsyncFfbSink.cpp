@@ -47,7 +47,9 @@ AsyncFfbSink::~AsyncFfbSink() {
 void AsyncFfbSink::queue(const std::size_t slot, const Command command, const FfbEffect& effect) {
     Pending& pending = pending_[slot];
     const Clock::time_point since = pending.command == Command::None ? Clock::now() : pending.since;
-    pending = Pending{command, effect, since};
+    // A renewal waiting goes with the newer play (made after it), and with a stop.
+    const bool renew = command == Command::Play && (pending.command == Command::Renew || pending.renew);
+    pending = Pending{command, effect, since, renew};
 }
 
 bool AsyncFfbSink::play(const std::size_t slot, const FfbEffect& effect) {
@@ -90,6 +92,25 @@ void AsyncFfbSink::stopAll() {
         refused_.fill(false);
         if (!stopAllPending_) stopAllSince_ = Clock::now();
         stopAllPending_ = true;
+    }
+    wake_.notify_one();
+}
+
+void AsyncFfbSink::renew(const std::size_t slot) {
+    if (slot >= kWheelSlots) {
+        return;
+    }
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        Pending& pending = pending_[slot];
+        if (pending.command == Command::Play) {
+            pending.renew = true;
+        } else if (pending.command == Command::None) {
+            // Its effect left as made: a Constant, so it ranks with the constant forces (pickNext).
+            pending = Pending{Command::Renew, {}, Clock::now(), false};
+        } else {
+            return;   // a stop (nothing to keep) or a renewal already waits
+        }
     }
     wake_.notify_one();
 }
@@ -189,12 +210,16 @@ void AsyncFfbSink::run() {
         bool ok = true;
         if (pending.command == Command::Play) {
             ok = inner_->play(slot, pending.effect);
+            if (ok && pending.renew) inner_->renew(slot);
+        } else if (pending.command == Command::Renew) {
+            inner_->renew(slot);
         } else {
             inner_->stop(slot);
         }
         const Clock::time_point end = Clock::now();
         lock.lock();
         updateLongest(microseconds(end - start));
+        if (pending.command == Command::Renew) continue;
         record(Applied{pending.command == Command::Play ? Applied::Kind::Play : Applied::Kind::Stop,
                        static_cast<std::uint8_t>(slot), pending.effect.type, ok, microseconds(start - pending.since),
                        microseconds(end - start)});

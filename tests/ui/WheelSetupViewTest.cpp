@@ -502,7 +502,7 @@ TEST_F(RigTab, DeviceNameIsTyped) {
     EXPECT_EQ(savedRig().devices.at(0).name, "Moza R3 Rim");
 }
 
-// A rig holds at most four devices: naming a control of a fifth says so and adds nothing.
+// A rig holds at most Rig::kMaxDevices devices: naming a control of one more says so and adds nothing.
 TEST_F(RigTab, RigIsFull) {
     Rig rig;
     for (std::uint16_t i = 1; i <= Rig::kMaxDevices; ++i) {
@@ -510,15 +510,16 @@ TEST_F(RigTab, RigIsFull) {
         rig.devices.back().buttons[0].label = "X";
     }
     writeRig(rig);
-    const auto fifth = FakeDevices::shared().add("Fifth", 0x5555, 0x0005, 0, 4);
+    const auto oneMore = FakeDevices::shared().add("One more", 0x5555, 0x0005, 0, 4);
     WheelSetupView view(window_, settings());
     settle(view);
-    press(fifth, 1);
+    press(oneMore, 1);
     frame(view);
     ASSERT_TRUE(view.editingText());
     view.onText("Nope" + std::string(1, ui::kEnter));
     frame(view);
-    EXPECT_TRUE(window_.has("A rig has at most 4 devices: Forget one first", true)) << window_.dump();
+    const std::string full = "A rig has at most " + std::to_string(Rig::kMaxDevices) + " devices: Forget one first";
+    EXPECT_TRUE(window_.has(full, true)) << window_.dump();
     EXPECT_EQ(savedRig().devices.size(), Rig::kMaxDevices);
 }
 

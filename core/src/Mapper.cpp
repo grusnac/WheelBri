@@ -62,6 +62,7 @@ Mapper::Mapper(const MapperConfig& config) : config_(config) {
     logPedal("clutch", config_.clutch);
     logPedal("left lever", config_.leftLever);
     logPedal("right lever", config_.rightLever);
+    logPedal("handbrake", config_.handbrake);
     for (std::size_t target = 0; target < config_.buttonMap.size(); ++target) {
         if (config_.buttonMap[target] != static_cast<int>(target)) {
             WE_LOG_DEBUG(log(), "mapper: button target {} <- source {}", target, config_.buttonMap[target]);
@@ -107,6 +108,7 @@ WheelState Mapper::map(const RawInputs& inputs) const {
     state.clutch = mapPedal(config_.clutch, inputs);
     state.leftLever = mapPedal(config_.leftLever, inputs);
     state.rightLever = mapPedal(config_.rightLever, inputs);
+    state.handbrake = mapPedal(config_.handbrake, inputs);
     state.buttons = mapButtons(inputs);
     state.hat = mapHat(inputs);
     return state;
@@ -210,6 +212,7 @@ std::vector<std::string> missingMappedAxes(const MapperConfig& config,
     check("clutch", config.clutch.sourceAxis, config.clutch.sourceDevice);
     check("left lever", config.leftLever.sourceAxis, config.leftLever.sourceDevice);
     check("right lever", config.rightLever.sourceAxis, config.rightLever.sourceDevice);
+    check("handbrake", config.handbrake.sourceAxis, config.handbrake.sourceDevice);
     return problems;
 }
 

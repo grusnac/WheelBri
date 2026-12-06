@@ -6,6 +6,7 @@
 #include "wheelbri/DeviceProfile.hpp"
 #include "wheelbri/ShimGames.hpp"
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -33,15 +34,23 @@ struct AppSettings {
     // (blocking); returns its exit code. `virtualDevice`: the virtual wheel (rig hidden) rather than the in-game shim.
     // `order`: the Mapping tab's button order (ConfigPicker::buttonOrder), used instead of the file's [buttons] order.
     // `trueForce`: the Mapping tab's TrueForce (ConfigPicker::trueForceAtStart), used instead of the file's
-    // [emulator] trueforce. Called on the app's session thread.
-    std::function<int(UiHost& host, const std::string& configPath, bool virtualDevice, ButtonOrder order,
-                      bool trueForce)>
+    // [emulator] trueforce. `followPath`: started on WheelBri's default mapping, the user's own mapping file
+    // (ConfigPicker::ownPath), which the session follows once the Mapping tab makes it; "" otherwise. Called on the
+    // app's session thread.
+    std::function<int(UiHost& host, const std::string& configPath, const std::string& followPath, bool virtualDevice,
+                      ButtonOrder order, bool trueForce)>
         runSession;
     // Where Logitech's TrueForce SDK is installed ("" = not): the Mapping tab's TrueForce switch is greyed without it.
     std::function<std::string()> trueForceSdk;
     // Whether the target's maker's force feedback driver is installed, by target profile (ConfigPicker::Settings):
     // the Mapping tab's gear after the Mode buttons.
     std::function<bool(std::string_view)> makerFfbDriver;
+    // Whether a session could get its privileged steps now (Mode Virtual; else "HELPER NOT INSTALLED" and no Start).
+    // Null: PrivilegedSteps::available(). The UI tests running the real session set their stand-in's answer.
+    std::function<bool()> privilegedAvailable;
+    // The Windows build (0: not Windows): whether the Mapping tab offers Mode Virtual (Windows 11). Null:
+    // platform::windowsBuild(). The UI tests set one so they run the same on any Windows (and under Wine).
+    std::function<std::uint32_t()> windowsBuild;
     // Asks the running session to stop (from the window's thread).
     std::function<void()> requestStop;
     // Clears that request before the next Start.

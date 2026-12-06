@@ -236,6 +236,31 @@ TEST(HelperProtocol, KnownTypesAreExactlyHelloToTakeHideFilterOff) {
     EXPECT_EQ(requestProblem(Request{static_cast<RequestType>(0), 1, {}}), "unknown request 0");
 }
 
+// After the wheel: trueforce-probe (first), then that wheel's accessories, each once; nothing else.
+TEST(HelperProtocol, CreateVirtualWheelMayAskForTheWheelsAccessories) {
+    using R = Request;
+    const auto create = [](std::vector<std::string> strings) {
+        return R{RequestType::CreateVirtualWheel, 1, std::move(strings)};
+    };
+    EXPECT_EQ(requestProblem(create({"tm_tmx", "TH8A", "TSS"})), "");
+    EXPECT_EQ(requestAccessories(create({"tm_tmx", "TH8A", "TSS"})), (std::vector<std::string>{"TH8A", "TSS"}));
+    EXPECT_EQ(requestAccessories(create({"tm_tmx", "TSS"})), std::vector<std::string>{"TSS"});
+    EXPECT_FALSE(requestTrueForceProbe(create({"tm_tmx", "TSS"})));
+    EXPECT_TRUE(requestAccessories(create({"tm_tmx"})).empty());
+    EXPECT_TRUE(requestAccessories(create({})).empty());
+    EXPECT_EQ(requestProblem(create({"tm_tmx", std::string(kTrueForceProbe), "TH8A"})), "");
+    EXPECT_TRUE(requestTrueForceProbe(create({"tm_tmx", std::string(kTrueForceProbe), "TH8A"})));
+    EXPECT_EQ(requestAccessories(create({"tm_tmx", std::string(kTrueForceProbe), "TH8A"})),
+              std::vector<std::string>{"TH8A"});
+
+    EXPECT_NE(requestProblem(create({"g920", "TH8A"})), "");                   // not the G920's
+    EXPECT_NE(requestProblem(create({"tm_tmx", "TH8A", "TH8A"})), "");         // twice
+    EXPECT_NE(requestProblem(create({"tm_tmx", "th8a"})), "");                 // names as given, case and all
+    EXPECT_NE(requestProblem(create({"tm_tmx", "TSS", std::string(kTrueForceProbe)})), "");   // the probe first
+    EXPECT_NE(requestProblem(create({"tm_tmx", "C:\\x"})), "");
+    EXPECT_TRUE(requestAccessories(create({"tm_tmx", "TH8A", "bad"})).empty());
+}
+
 TEST(HelperProtocol, CreateVirtualWheelMayNameTheWheel) {
     EXPECT_EQ(requestProblem(Request{RequestType::CreateVirtualWheel, 1, {}}), "");   // an older app: the G920
     EXPECT_EQ(requestVirtualWheel(Request{RequestType::CreateVirtualWheel, 1, {}}), "g920");

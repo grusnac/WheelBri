@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+- Force feedback: a WheelBri closed by force or crashed no longer leaves its last force on the wheel (a Moza R3 held
+  it until switched off): on Windows every effect now ends on the wheel within 0.4 s (a slow vibration: 1.2 s)
+  unless WheelBri renews it.
+- TMX: Thrustmaster's package installed on a PC that never had a real TMX left games without force feedback
+  while the gear said its driver was there (its DLL is put in place only for a real TMX). Now the gear stays grey and
+  Start warns, naming the registry keys to remove.
+- Rig: up to 16 devices, the wheel and 15 accessories (was the wheel and 3), so a wheel, pedals, an H-pattern and a
+  sequential shifter, a handbrake and several button boxes fit in one rig. A rig of ten or more devices keeps its
+  order when it is read back. The Live tab's list names each accessory whole ("+3 more" when the line is full).
+- A new Target, the Thrustmaster **TMX** (the TMX PRO: the TMX with the T3PA's three pedals): 900 degrees, its
+  buttons as games' TMX presets name them, PEDAL MODE (Normal / Swapped, as the real wheel's MODE button), centring
+  spring, its picture in the Shadow view. Mode Virtual (Windows, Linux) and Shim. Works in DiRT Rally 2.0, GRID
+  (2019) and ACC (Windows 11, Mode Virtual), and NFS Heat (both Modes). Thrustmaster's own force feedback driver is
+  supported once its files are
+  in place (copied by hand on a PC that never had a real TMX): the virtual TMX then takes Thrustmaster's own HID PID
+  layout, with which its driver no longer crashes the game, and its effects play (at about half Windows' driver's
+  force). Windows' driver stays the recommended one.
+- Mapping tab: every Target's buttons grouped by where they sit on the wheel (Paddles, Wheel, Diamond, Shifter...);
+  groups with nothing mapped are left out, named on one line with **Unhide**.
+- The G920's, G923's and TMX's Xbox button: mappable in its own group (Xbox; never auto-mapped), drawn in the Shadow
+  view.
+- Changes while running, for every Target: a session started on WheelBri's default mapping uses your own mapping from
+  your first change; Combined pedals, Centring spring, the RGT's AXES and PEDAL SET and the TMX's PEDAL MODE are used
+  at once (Order and TrueForce still at the next Start).
+- Centring spring: played as a force from the wheel's position, no longer as a spring effect, which made a Moza
+  wheel drop its rotation limit (Pit House's steering angle) so it turned past its lock.
+
 ## 1.0.5 (2026-11-24)
 
 - A new Target, the Thrustmaster **RGT**: its two levers and axis modes (3 or 5 axes), the pedal set (Clutch or

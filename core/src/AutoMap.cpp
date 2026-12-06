@@ -10,7 +10,10 @@ namespace {
 // Calls take(kind, axis, into) for every input the Rig maps, `into` being where its source goes.
 template <typename Take>
 void forEachAutoInput(AutoMapping& out, const IDeviceProfile& profile, const Take& take) {
-    for (std::size_t i = 0; i < kAutoAxisKinds.size(); ++i) take(kAutoAxisKinds[i], true, out.axes[i]);
+    for (std::size_t i = 0; i < kAutoAxisKinds.size(); ++i) {
+        if (i == kAutoHandbrake && !hasHandbrake(profile)) continue;   // a target without one: not its
+        take(kAutoAxisKinds[i], true, out.axes[i]);
+    }
     for (std::size_t i = 0; i < kAutoHatKinds.size(); ++i) take(kAutoHatKinds[i], false, out.hat[i]);
     for (std::size_t c = 0; c < kCoreButtonCount; ++c) {
         const int target = profile.coreButton(static_cast<CoreButton>(c));
@@ -97,6 +100,8 @@ std::vector<std::string> applyRig(EmulatorConfig& config, const Rig& rig) {
     place(autos.axes[1], found.axes[1], mapper.throttle.sourceAxis, mapper.throttle.sourceDevice);
     place(autos.axes[2], found.axes[2], mapper.brake.sourceAxis, mapper.brake.sourceDevice);
     place(autos.axes[3], found.axes[3], mapper.clutch.sourceAxis, mapper.clutch.sourceDevice);
+    place(autos.axes[kAutoHandbrake], found.axes[kAutoHandbrake], mapper.handbrake.sourceAxis,
+          mapper.handbrake.sourceDevice);
     HatButtons& hat = mapper.hatButtons;
     place(autos.hat[0], found.hat[0], hat.up, hat.devices[0]);
     place(autos.hat[1], found.hat[1], hat.right, hat.devices[1]);
@@ -112,7 +117,7 @@ std::vector<std::string> followRig(MappingModel& model, const Rig& rig, const ID
     if (!model.fromRig) return {};
     AutoMapping found = autoMapping(rig, profile, mappingWheel(model.sourceDevice, rig));
     const AutoInputs& autos = model.autoInputs;
-    for (std::size_t i = 0; i < autos.axes.size(); ++i) {   // the levers never follow the Rig
+    for (std::size_t i = 0; i < autos.axes.size(); ++i) {   // the levers never follow the Rig (past autos.axes)
         if (autos.axes[i]) model.axes[i] = found.axes[i];
     }
     for (std::size_t i = 0; i < model.hat.size(); ++i) {

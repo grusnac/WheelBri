@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "wheelbri/MakerFfbDriver.hpp"
+
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace wheelbri {
 struct VirtualWheel;
@@ -34,12 +37,15 @@ public:
     // `wheel`: which one (virtualWheel("g920"), virtualWheel("g25")); it must outlive this (the table is static).
     // `trueForce`: for a wheel that has it (VirtualWheel::trueForce), also its TrueForce interface, a second software
     // device in the wheel's container (TrueForce.hpp); if that fails the wheel is still made, the log says why.
+    // `accessories`: those of the wheel's accessories to present (VirtualAccessory names, "TH8A", "TSS"), each a
+    // software device of its own; one that fails is left out, the log says why.
     // DirectInput's force feedback driver entry for the wheel's model (LogitechFfbDriver.hpp): for the G920 and G923
     // Logitech's stays when its software wrote one, for the G25 and G27 any other program's goes; checked every 2 s.
     [[nodiscard]] static std::unique_ptr<VirtualWheelDevice> create(const VirtualWheel& wheel, std::string& error,
                                                              const std::function<bool()>& cancelled = {},
                                                              bool userHive = true,
-                                                             bool trueForce = false);
+                                                             bool trueForce = false,
+                                                             const std::vector<std::string>& accessories = {});
     ~VirtualWheelDevice();
 
     VirtualWheelDevice(const VirtualWheelDevice&) = delete;
@@ -64,10 +70,16 @@ private:
 [[nodiscard]] bool classicFfbDriverInstalled(const VirtualWheel& wheel);
 
 // Whether the wheel's maker's own force feedback driver is registered for its ids: Thrustmaster's tmffbdrv.dll for the
-// RGT (VirtualWheel::makerDriver), G HUB's hidpp_forcefeedback for the G920 and G923 (VirtualWheel::hidpp): an
-// OEMForceFeedback entry in HKCU or HKLM naming a driver other than Windows' HID PID one, and not WheelBri's own. It
-// then drives the virtual wheel. False for every other wheel, and anywhere but Windows.
-[[nodiscard]] bool makerFfbDriverInstalled(const VirtualWheel& wheel);
+// RGT (VirtualWheel::makerDriver) and tmpid.dll for the TMX (VirtualWheel::makerPidDriver), G HUB's
+// hidpp_forcefeedback for the G920 and G923 (VirtualWheel::hidpp): an OEMForceFeedback entry in HKCU or HKLM naming a
+// driver other than Windows' HID PID one, and not WheelBri's own. For the RGT and the TMX also that class's 64-bit
+// InProcServer32 and the DLL it names (MakerFfbDriver.hpp: the RGT's uninstall leaves the entry, the TMX's package
+// writes it with no DLL in place); such an entry is NotInPlace, and logged once, by its path. Installed: it drives the
+// virtual wheel. None for every other wheel, and anywhere but Windows.
+[[nodiscard]] maker_ffb_driver::State makerFfbDriverState(const VirtualWheel& wheel);
+[[nodiscard]] inline bool makerFfbDriverInstalled(const VirtualWheel& wheel) {
+    return makerFfbDriverState(wheel) == maker_ffb_driver::State::Installed;
+}
 
 // The user's own DirectInput entries for the virtual wheel (HKCU: its name, the "driving" type, no foreign force
 // feedback driver but Logitech's for the G920 and G923, checked every 2 s), for an app whose wheel the WheelBri Helper creates: the helper, as SYSTEM,

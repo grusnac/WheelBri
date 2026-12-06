@@ -21,11 +21,15 @@
 
 #include <gtest/gtest.h>
 
+#include <optional>
+
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 #include <thread>
 
 namespace wheelbri::service {
@@ -246,6 +250,17 @@ bool hasIn(const ScriptedWindow& window, const std::string& value, const ui::Col
     return false;
 }
 
+// A row of the Shadow view's Pressed now: yours (text colour) and the target's (green) on one line.
+bool hasPressedRow(const ScriptedWindow& window, const std::string& yours, const std::string& theirs) {
+    for (const auto& a : window.last.texts) {
+        if (a.value != yours || !sameColour(a.colour, style::kText)) continue;
+        for (const auto& b : window.last.texts) {
+            if (b.value == theirs && b.y == a.y && b.x > a.x && sameColour(b.colour, style::kActive)) return true;
+        }
+    }
+    return false;
+}
+
 // The G25 starts on its Shadow view (the picture), with the Shadow / List switch in the header; the List view is the
 // rig's axes and buttons as before. Clicks and S switch, and the choice holds for the next session's view. Every
 // target has a picture.
@@ -278,7 +293,7 @@ TEST_F(LiveView, ShadowViewIsTheG25sFirstView) {
     ASSERT_TRUE(clickOn(*view, "Shadow"));
     EXPECT_TRUE(view->showingShadow());
 
-    for (const char* target : {"g25", "g27", "g920", "g923", "tm_rgt"}) {
+    for (const char* target : {"g25", "g27", "g920", "g923", "tm_rgt", "tm_tmx"}) {
         EXPECT_TRUE(ShadowView::hasPicture(*makeProfile(target))) << target;
     }
 }
@@ -294,6 +309,7 @@ TEST_F(LiveView, ShadowViewHasEveryG25ButtonByTheGamesNumber) {
         view->setButtonOrder(order);
         draw(*view);
         for (std::size_t b = 0; b < kG25Buttons; ++b) {
+            if (b >= 8 && b <= 14) continue;   // the gears: the gate prints 1.., R, as the TH8A's (their numbers: the list)
             const std::string number = std::to_string(gameButtonNumber(*profile_, order, b));
             int drawn = 0;
             for (const auto& t : window_.last.texts) {
@@ -345,6 +361,155 @@ TEST_F(LiveView, ShadowViewHasEveryRgtButton) {
     EXPECT_EQ(onPicture("?"), 0);
 }
 
+// Every Target's picture keeps its labels inside its half of the window, the longest ones too: every control named
+// with more than the 12 characters a label may have (DeviceLabels::kMaxLabel), every button mapped, the RGT's levers
+// also "off: Clutch" (PEDAL SET Clutch). No text starts left of the window or runs into the list
+// column (columnX: 600 at the design's 960).
+TEST_F(LiveView, ShadowViewLabelsStayInsideThePicture) {
+    constexpr float kListColumnX = 600;
+    constexpr float kWindowWidth = 960;
+    constexpr float kWheelZoneBottom = 400;   // the wheel and its labels; the pedals and units below
+    for (const char* target : {"g920", "g923", "g25", "g27", "tm_rgt", "tm_tmx"}) {
+        for (const bool leversOff : {false, true}) {
+            if (leversOff && std::string(target) != "tm_rgt") continue;
+            std::ifstream in(std::filesystem::path(WHEELBRI_CONFIG_DIR) / (std::string(target) + ".ini"),
+                             std::ios::binary);
+            std::stringstream text;
+            text << in.rdbuf();
+            text << "\n[emulator]\nfrom_rig = false\n[steering]\naxis = 0\n[throttle]\naxis = 2\n[brake]\naxis = 5\n"
+                    "[clutch]\naxis = 6\n[left_lever]\naxis = 3\n[right_lever]\naxis = 4\n[hat]\nup = 36\nright = 37\n"
+                    "down = 38\nleft = 39\n[button_labels]\n";
+            for (int b = 0; b < 40; ++b) {
+                text << "button_" << b << " = Long label button " << (b < 10 ? "0" : "") << b << "\n";
+            }
+            text << "[axis_labels]\n";
+            for (int a = 0; a < 8; ++a) text << "axis_" << a << " = Long label of axis " << a << "\n";
+            text << "[buttons]\n";
+            for (int t = 0; t < 32; ++t) text << "target_" << t << " = " << t << "\n";
+            profile_ = makeProfile(target);
+            auto view = makeView(8, 40, loadEmulatorConfig(IniDocument::parse(text.str()).document).config.mapper);
+            if (std::string(target) == "tm_rgt") {
+                view->setRgtMode(RgtMode{RgtAxes::Five, leversOff ? RgtPedalSet::Clutch : RgtPedalSet::Levers});
+            }
+            view->showShadow(true);
+            draw(*view);
+            ASSERT_TRUE(view->showingShadow()) << target;
+            for (const auto& t : window_.last.texts) {
+                if (t.y <= 60 || t.x >= kListColumnX) continue;   // the header; the list column's own texts
+                const float end = t.x + static_cast<float>(t.value.size()) * ui::kCharWidth;
+                // Beside the list column: the wheel's part; below it the units may use the whole width.
+                const float right = t.y < kWheelZoneBottom ? kListColumnX : kWindowWidth - 4;
+                const std::string where = std::string(target) + (leversOff ? " (levers off)" : "") + ": \"" + t.value +
+                                          "\" at x " + std::to_string(t.x) + ", y " + std::to_string(t.y);
+                EXPECT_GE(t.x, 0.0F) << where;
+                EXPECT_LE(end, right) << where;
+            }
+        }
+    }
+}
+
+// The TMX's picture: the game's number on every one of its 13 buttons (the base's Xbox button too), Y X A B printed
+// over theirs, LB and RB under the lower pods; the rig's labels beside the mapped ones, the TMX's own names beside
+// the rest.
+TEST_F(LiveView, ShadowViewHasEveryTmxButton) {
+    profile_ = makeProfile("tm_tmx");
+    auto view = makeView(8, 40, mozaRimMapping("tm_tmx", {{0, 12}, {1, 13}, {2, 3}, {4, 1}, {8, 0}, {9, 2}}));
+    view->showShadow(true);
+    draw(*view);
+    ASSERT_TRUE(view->showingShadow());
+    const auto onPicture = [&](const std::string& value) {
+        int n = 0;
+        for (const auto& t : window_.last.texts) n += t.value == value && t.y > 60 ? 1 : 0;
+        return n;
+    };
+    for (std::size_t b = 0; b < kTmxButtons; ++b) {
+        const std::string number = std::to_string(gameButtonNumber(*profile_, ButtonOrder::Driver, b));
+        EXPECT_GE(onPicture(number), 1) << "button " << b << " (" << number << ")\n" << window_.dump();
+    }
+    for (const char* print : {"LB", "RB", "TM"}) EXPECT_GE(onPicture(print), 1) << print << "\n" << window_.dump();
+    for (const char* label : {"View", "Menu", "LSB", "RSB", "Xbox"}) {
+        EXPECT_TRUE(hasIn(window_, label, style::kFaint)) << label << "\n" << window_.dump();
+    }
+    EXPECT_TRUE(hasIn(window_, "D-pad", style::kDim));
+}
+
+// The TMX's accessories, devices of their own: the TH8A (its 7+1 gate printed 1..7 and R, its - and +) and the TSS
+// Handbrake (its lever labelled by what drives it, its travel in percent, its - and +) beside the pedals; Pressed now
+// names the TH8A's button by its device and the handbrake as a pedal. The List view: the Handbrake row, the TH8A's
+// buttons by its own name and numbers.
+TEST_F(LiveView, TmxShowsItsTh8aAndTss) {
+    profile_ = makeProfile("tm_tmx");
+    MapperConfig mapper = mozaRimMapping("tm_tmx", {{13, 112}, {20, 119}});   // Gear 1, Reverse
+    mapper.handbrake.sourceAxis = 3;
+    mapper.sourceAxisLabels[3] = "Hand";
+    auto view = makeView(8, 40, mapper);
+    view->showShadow(true);
+    WheelState state;
+    state.handbrake = 0.5F;
+    state.buttons = 1U << kTmxTh8aFirst;
+    TargetReport report;
+    report.buttons = 1U << kTmxTh8aFirst;
+    draw(*view, {}, state, report);
+    ASSERT_TRUE(view->showingShadow());
+    for (const char* text : {"TH8A", "TSS Handbrake", "R", "-", "+", "Hand", "50%"}) {
+        EXPECT_TRUE(window_.has(text)) << text << "\n" << window_.dump();
+    }
+    EXPECT_TRUE(hasPressedRow(window_, "Hand", "Handbrake 50%")) << window_.dump();
+    EXPECT_TRUE(hasPressedRow(window_, "Rig 112", "TH8A 1 Gear 1")) << window_.dump();
+
+    view->setTab(MappingView::Tab::Mapping);
+    view->showShadow(false);
+    draw(*view, {}, state, report);
+    EXPECT_TRUE(window_.has("Handbrake")) << window_.dump();
+    EXPECT_TRUE(window_.has("TH8A  1 Gear 1   <- Rig 112", true)) << window_.dump();
+    EXPECT_TRUE(window_.has("TH8A  8 Reverse  <- Rig 119", true)) << window_.dump();
+}
+
+// An accessory nothing drives is not shown to games: Nothing drives leaves its buttons out (the picture still shows
+// them, the TSS's - and + with their own names, as any button nothing drives).
+TEST_F(LiveView, TmxUnusedAccessoriesAreNotListed) {
+    profile_ = makeProfile("tm_tmx");
+    auto view = makeView(8, 40, mozaRimMapping("tm_tmx", {}));
+    view->showShadow(true);
+    draw(*view);
+    EXPECT_TRUE(window_.has("Nothing drives:")) << window_.dump();
+    EXPECT_TRUE(window_.has("Xbox", true)) << window_.dump();          // the wheel's own still listed
+    for (const char* name : {"Gear 7", "Reverse", "Shifter +", "TSS +,"}) {   // only that list would name them so
+        EXPECT_FALSE(window_.has(name, true)) << name << "\n" << window_.dump();
+    }
+    EXPECT_TRUE(window_.has("TH8A")) << window_.dump();   // the picture is there all the same
+}
+
+// The TSS's lever lights from the pivot up by the handbrake's travel, as the pedals do (no bar beside it): nothing
+// at rest, a part at half, higher up when pulled fully; its percent green on the base.
+TEST_F(LiveView, TssLeverLightsByItsTravel) {
+    profile_ = makeProfile("tm_tmx");
+    MapperConfig mapper = mozaRimMapping("tm_tmx", {});
+    mapper.handbrake.sourceAxis = 3;
+    auto view = makeView(8, 40, mapper);
+    view->showShadow(true);
+    // The highest green row (smallest y) below the title area, or nothing.
+    const auto greenTop = [&](const float handbrake) {
+        WheelState state;
+        state.handbrake = handbrake;
+        draw(*view, {}, state);
+        std::optional<float> top;
+        for (const auto& r : window_.last.rects) {
+            if (!r.filled || r.y <= 40 || !sameColour(r.colour, style::kActive)) continue;
+            top = top ? std::min(*top, r.y) : r.y;
+        }
+        return top;
+    };
+    EXPECT_FALSE(greenTop(0.0F).has_value()) << window_.dump();
+    const std::optional<float> half = greenTop(0.5F);
+    EXPECT_TRUE(hasIn(window_, "50%", style::kActive)) << window_.dump();
+    const std::optional<float> full = greenTop(1.0F);
+    ASSERT_TRUE(half.has_value());
+    ASSERT_TRUE(full.has_value());
+    EXPECT_LT(*full, *half - 30.0F);   // the whole lever is about 160 tall: half lights well short of full
+    EXPECT_TRUE(hasIn(window_, "100%", style::kActive));
+}
+
 // The RGT's levers: with the pedal set at Levers each tab lights from the bottom by its travel and is labelled by what
 // drives it (an unmapped one by its own name, faint); with Clutch the RGT does not report them: both faint, "off: Clutch".
 TEST_F(LiveView, ShadowViewLightsRgtLeversByThePedalSet) {
@@ -367,7 +532,9 @@ TEST_F(LiveView, ShadowViewLightsRgtLeversByThePedalSet) {
     EXPECT_TRUE(hasIn(window_, "Clutch pedal", style::kActive)) << window_.dump();
     EXPECT_TRUE(hasIn(window_, "Right lever", style::kFaint));
     EXPECT_TRUE(anyGreen());   // nothing else pressed: the left lever's fill
-    EXPECT_TRUE(window_.has("Clutch pedal -> Left lever 50%")) << window_.dump();   // in Pressed now
+    EXPECT_TRUE(hasPressedRow(window_, "Clutch pedal", "Left lever 50%")) << window_.dump();   // in Pressed now
+    EXPECT_TRUE(hasIn(window_, "50%", style::kDark));   // its percent on the lever, as the pedals' on their base
+    EXPECT_TRUE(hasIn(window_, "0%", style::kFaint));   // the right lever: nothing drives it
 
     view->setRgtMode(RgtMode{RgtAxes::Five, RgtPedalSet::Clutch});
     draw(*view, {}, state);
@@ -377,6 +544,88 @@ TEST_F(LiveView, ShadowViewLightsRgtLeversByThePedalSet) {
     EXPECT_FALSE(hasIn(window_, "Clutch pedal", style::kActive));
     EXPECT_FALSE(anyGreen());
     EXPECT_FALSE(window_.has("Left lever 50%"));   // not in Pressed now either
+    EXPECT_FALSE(hasIn(window_, "50%", style::kDark));   // no percent on levers the RGT does not report
+}
+
+// Every unit beside the pedals has only its name under it (its buttons' labels inside it), the name just under the
+// pedals' baseline, and every gate prints its gears as 1.., R (the TH8A's).
+TEST_F(LiveView, ShadowViewNamesEachUnitUnderTheBaseline) {
+    const auto nameY = [&](const char* name) {
+        std::optional<float> y;
+        for (const auto& t : window_.last.texts) {
+            if (t.value == name) y = t.y;
+        }
+        return y;
+    };
+    struct Case {
+        const char* target;
+        std::vector<const char*> names;
+    };
+    std::optional<float> first;   // every name at the same height: just under the shared baseline
+    for (const Case& c : {Case{"g25", {"G25 Shifter"}}, Case{"g27", {"G27 Shifter"}}, Case{"g920", {"Driving Force Shifter"}},
+                          Case{"g923", {"Driving Force Shifter"}}, Case{"tm_rgt", {"Shifter"}},
+                          Case{"tm_tmx", {"TH8A", "TSS Handbrake"}}}) {
+        profile_ = makeProfile(c.target);
+        auto view = makeView(8, 40, mozaRimMapping(c.target, {}));
+        view->showShadow(true);
+        draw(*view);
+        for (const char* name : c.names) {
+            const std::optional<float> y = nameY(name);
+            ASSERT_TRUE(y.has_value()) << c.target << " " << name << "\n" << window_.dump();
+            if (!first) first = y;
+            EXPECT_NEAR(*y, *first, 0.5F) << c.target << " " << name;
+        }
+        if (std::string(c.target) != "tm_rgt") {
+            EXPECT_TRUE(window_.has("1") && window_.has("R")) << c.target << "\n" << window_.dump();
+        }
+    }
+}
+
+// Every H gate spaces its prints alike: the engaged gear's print stays clear of the knob (r 11) above a top-row slot
+// (gear 3) and under a bottom-row one (gear 4), on the TH8A, the Driving Force Shifter and the G25's gate.
+TEST_F(LiveView, GatePrintsClearTheKnob) {
+    for (const auto& [target, gear1] : {std::pair{"tm_tmx", 13}, std::pair{"g920", 12}, std::pair{"g25", 8}}) {
+        profile_ = makeProfile(target);
+        auto view = makeView(8, 40, mozaRimMapping(target, {}));
+        view->showShadow(true);
+        for (const auto& [gear, up] : {std::pair{2, true}, std::pair{3, false}}) {
+            TargetReport report;
+            report.buttons = 1U << (gear1 + gear);
+            draw(*view, {}, {}, report);
+            const std::string print = std::to_string(gear + 1);
+            std::vector<float> ys;   // in the gate: the print by the slot and the one on the knob
+            for (const auto& t : window_.last.texts) {
+                if (t.value == print && t.x >= 420 && t.y >= 370 && sameColour(t.colour, style::kActive)) ys.push_back(t.y);
+            }
+            ASSERT_EQ(ys.size(), 2U) << target << " gear " << print << "\n" << window_.dump();
+            const float apart = std::fabs(ys[0] - ys[1]);
+            EXPECT_GE(apart, up ? 17.0F : 18.0F) << target << " gear " << print;
+        }
+    }
+}
+
+// The TSS's lever and what drives it end under the TH8A's top, so the pair reads as one row; its - and + labels sit
+// inside its base, above its name.
+TEST_F(LiveView, TssStaysUnderTheTh8aTop) {
+    profile_ = makeProfile("tm_tmx");
+    MapperConfig mapper = mozaRimMapping("tm_tmx", {});
+    mapper.handbrake.sourceAxis = 3;
+    mapper.sourceAxisLabels[3] = "Moza HB";
+    auto view = makeView(8, 40, mapper);
+    view->showShadow(true);
+    draw(*view);
+    float th8aTop = 0;   // its name sits 8 under its 200-tall box
+    for (const auto& t : window_.last.texts) {
+        if (t.value == "TH8A") th8aTop = t.y - 8.0F - 200.0F;
+    }
+    ASSERT_GT(th8aTop, 0.0F) << window_.dump();
+    bool found = false;
+    for (const auto& t : window_.last.texts) {
+        if (t.value != "Moza HB") continue;
+        found = true;
+        EXPECT_GE(t.y, th8aTop) << window_.dump();
+    }
+    EXPECT_TRUE(found) << window_.dump();
 }
 
 // What the game sees pressed lights up: the button (its number dark on green), the D-pad's arm, the pedals' fill by
@@ -405,7 +654,7 @@ TEST_F(LiveView, ShadowViewLightsWhatTheGameSees) {
 
     EXPECT_TRUE(hasIn(window_, "6", style::kDark)) << window_.dump();    // L Paddle (driver 6) lit
     EXPECT_TRUE(hasIn(window_, "18", style::kDark));                     // Blk bottom (driver 18) lit
-    EXPECT_TRUE(hasIn(window_, "12", style::kActive));                   // Gear 4's number on the knob
+    EXPECT_TRUE(hasIn(window_, "4", style::kActive));                    // Gear 4's print on the knob, as the TH8A's
     EXPECT_TRUE(hasIn(window_, "L paddle", style::kActive));
     EXPECT_TRUE(hasIn(window_, "A", style::kActive));
     EXPECT_TRUE(hasIn(window_, "Right", style::kActive));                // the D-pad's right arm
@@ -414,11 +663,11 @@ TEST_F(LiveView, ShadowViewLightsWhatTheGameSees) {
     EXPECT_TRUE(hasIn(window_, "0%", style::kDim));                      // the throttle at rest
     EXPECT_TRUE(window_.has("Wheel +120 deg")) << window_.dump();
     EXPECT_TRUE(window_.has("Steering +120 deg", true));
-    EXPECT_TRUE(window_.has("L paddle     -> 6 L Paddle")) << window_.dump();
-    EXPECT_TRUE(window_.has("A            -> 18 Blk bottom"));
-    EXPECT_TRUE(window_.has("Shifter 4    -> 12 Gear 4"));   // an unlabelled source: its device and number
-    EXPECT_TRUE(window_.has("Right        -> Hat right"));
-    EXPECT_TRUE(window_.has("Brake pedal  -> Brake 85%"));
+    EXPECT_TRUE(hasPressedRow(window_, "L paddle", "6 L Paddle")) << window_.dump();
+    EXPECT_TRUE(hasPressedRow(window_, "A", "18 Blk bottom"));
+    EXPECT_TRUE(hasPressedRow(window_, "Shifter 4", "12 Gear 4"));   // an unlabelled source: its device and number
+    EXPECT_TRUE(hasPressedRow(window_, "Right", "Hat right"));
+    EXPECT_TRUE(hasPressedRow(window_, "Brake pedal", "Brake 85%"));
     bool green = false;
     for (const auto& r : window_.last.rects) green = green || (r.filled && sameColour(r.colour, style::kActive));
     EXPECT_TRUE(green);
@@ -446,6 +695,7 @@ TEST_F(LiveView, ShadowViewHasEveryG27ButtonByTheGamesNumber) {
         draw(*view);
         ASSERT_TRUE(view->showingShadow());
         for (std::size_t b = 0; b < 23; ++b) {
+            if (b >= 8 && b <= 14) continue;   // the gears: the gate prints 1.., R, as the TH8A's (their numbers: the list)
             const std::string number = std::to_string(gameButtonNumber(*profile_, order, b));
             bool drawn = false;
             for (const auto& t : window_.last.texts) drawn = drawn || (t.value == number && t.y > 60);
@@ -470,7 +720,7 @@ TEST_F(LiveView, ShadowViewHasEveryG27ButtonByTheGamesNumber) {
     report.buttons = 1U << 6;
     draw(*view, {}, {}, report);
     EXPECT_TRUE(hasIn(window_, "7", style::kDark)) << window_.dump();
-    EXPECT_TRUE(window_.has("R            -> 7 R Wheel 1")) << window_.dump();
+    EXPECT_TRUE(hasPressedRow(window_, "R", "7 R Wheel 1")) << window_.dump();
 }
 
 // The G920 has its own picture: on each button what the real one has printed there (A B X Y, LSB / RSB, the gears;
@@ -487,25 +737,26 @@ TEST_F(LiveView, ShadowViewShowsTheG920sOwnPrint) {
     EXPECT_TRUE(window_.has("Driving Force Shifter"));
     const auto onPicture = [&](const std::string& value) {
         int n = 0;
-        for (const auto& t : window_.last.texts) n += (t.value == value && t.y > 60 && t.x < 560) ? 1 : 0;
+        // On the wheel and its labels, not in the Driving Force Shifter (x 426 on, from y 378 down here).
+        for (const auto& t : window_.last.texts) n += (t.value == value && t.y > 60 && !(t.x >= 420 && t.y >= 370)) ? 1 : 0;
         return n;
     };
     for (const char* print : {"LSB", "RSB"}) EXPECT_GE(onPicture(print), 1) << print << "\n" << window_.dump();
     for (const char* letter : {"A", "B", "X", "Y"}) EXPECT_GE(onPicture(letter), 2) << letter;   // on it and beside
     EXPECT_TRUE(hasIn(window_, "Y", style::kLetterY)) << window_.dump();   // black buttons, letters in Xbox's colours
     EXPECT_TRUE(hasIn(window_, "LSB", style::kDark));                      // dark print on the light keycap
-    for (const char* number : {"7", "8", "9", "10", "11"}) {   // Menu, View, RSB, LSB, Xbox: no numbers on them
+    for (const char* number : {"7", "8", "9", "10", "11"}) {   // Menu, View, RSB, LSB: no numbers on them; no 11
         EXPECT_EQ(onPicture(number), 0) << number << "\n" << window_.dump();
     }
     for (const char* gear : {"1", "2", "3", "4", "5", "6", "R"}) {
         int faint = 0;
-        for (const auto& t : window_.last.texts) faint += (t.value == gear && t.x >= 560 && sameColour(t.colour, style::kFaint)) ? 1 : 0;
-        EXPECT_EQ(faint, 1) << gear << "\n" << window_.dump();   // printed in its slot, not repeated beside it
+        for (const auto& t : window_.last.texts) faint += (t.value == gear && t.x >= 420 && t.y >= 370 && sameColour(t.colour, style::kFaint)) ? 1 : 0;
+        EXPECT_EQ(faint, 1) << gear << "\n" << window_.dump();   // printed by its slot, not repeated beside it
     }
     for (const char* label : {"Cam", "R", "Radio", "Start", "L paddle", "R paddle"}) {
         EXPECT_TRUE(hasIn(window_, label, style::kText)) << label << "\n" << window_.dump();
     }
-    EXPECT_TRUE(hasIn(window_, "Xbox", style::kText)) << window_.dump();   // rig 37 drives it, unlabelled
+    EXPECT_TRUE(hasIn(window_, "Xbox", style::kText)) << window_.dump();   // rig 37 drives it, no label: its own
     EXPECT_FALSE(window_.has("Beside a control", true)) << window_.dump();   // no legend under the picture
     EXPECT_FALSE(window_.has("Faint: nothing drives", true));
 
@@ -519,8 +770,8 @@ TEST_F(LiveView, ShadowViewShowsTheG920sOwnPrint) {
     EXPECT_TRUE(hasIn(window_, "3", style::kActive));
     EXPECT_TRUE(hasIn(window_, "D-pad", style::kActive));
     EXPECT_TRUE(hasIn(window_, "Cam", style::kActive));
-    EXPECT_TRUE(window_.has("Cam          -> 10 LSB")) << window_.dump();
-    EXPECT_TRUE(window_.has("A            -> 1 A"));
+    EXPECT_TRUE(hasPressedRow(window_, "Cam", "10 LSB")) << window_.dump();
+    EXPECT_TRUE(hasPressedRow(window_, "A", "1 A"));
 }
 
 // The G923 (Xbox and PC) is the G920's picture with its own: the Plus / Minus rocker (+ and - on it) and the dial
@@ -536,7 +787,7 @@ TEST_F(LiveView, ShadowViewHasTheG923sRockerAndDial) {
     EXPECT_TRUE(window_.has("Driving Force Shifter"));
     for (const char* print : {"+", "-", "LSB", "RSB"}) {
         bool drawn = false;
-        for (const auto& t : window_.last.texts) drawn = drawn || (t.value == print && t.y > 60 && t.x < 560);
+        for (const auto& t : window_.last.texts) drawn = drawn || (t.value == print && t.y > 60 && !(t.x >= 420 && t.y >= 370));
         EXPECT_TRUE(drawn) << print << "\n" << window_.dump();
     }
     for (const char* name : {"Plus", "Minus", "Dial Right", "Dial Left", "Dial Enter"}) {
@@ -586,6 +837,7 @@ TEST_F(LiveView, ShadowViewShortensGearNamesOnTheGate) {
 // The amber mark on the rim follows the steering arc: at full lock left it sits at the arc's left end (150 degrees
 // left of the top), not wherever 450 degrees would put it; centred, at the top.
 TEST_F(LiveView, ShadowViewRimMarkFollowsTheArc) {
+    constexpr float kWheelCx = 276.0F;   // the wheel's centre (ShadowView.cpp kWheelX)
     profile_ = makeProfile("g25");
     MapperConfig mapper = g25Mapping();
     mapper.steering.targetRotationDeg = 900.0F;
@@ -611,10 +863,10 @@ TEST_F(LiveView, ShadowViewRimMarkFollowsTheArc) {
     const auto [cx0, cy0] = markCentre(0.0F);       // the top: straight above the hub
     const auto [lx, ly] = markCentre(-1.0F);        // full lock left: lower left, 150 degrees round
     const auto [hx, hy] = markCentre(-0.5F);        // half way: 75 degrees left
-    EXPECT_NEAR(cx0, 260.0F, 2.0F);
-    EXPECT_LT(lx, 260.0F - 40.0F);
+    EXPECT_NEAR(cx0, kWheelCx, 2.0F);
+    EXPECT_LT(lx, kWheelCx - 40.0F);
     EXPECT_GT(ly, cy0 + 150.0F);                    // below the hub's height
-    EXPECT_LT(hx, 260.0F - 80.0F);
+    EXPECT_LT(hx, kWheelCx - 80.0F);
     EXPECT_LT(hy, ly);                              // half way is higher up than full lock
 }
 
@@ -677,6 +929,31 @@ TEST_F(LiveView, MappingTabShowsEverySource) {
     view->setSessionLine("");
     draw(*view, inputs, state, report);
     EXPECT_TRUE(window_.has("Move every control and check where it lands.", true));
+}
+
+// The accessories' line names each one whole; those past its room are counted, never cut in the middle of a name.
+TEST_F(LiveView, AccessoriesPastTheLinesRoomAreCounted) {
+    auto view = makeView();
+    std::array<DeviceLabels, MapperConfig::kMaxAccessories> accessories{};
+    for (std::size_t i = 0; i < accessories.size(); ++i) {
+        accessories[i].name = "Accessory " + std::to_string(i + 1) + " long name";
+        accessories[i].vendorId = 0x1234;
+        accessories[i].productId = static_cast<std::uint16_t>(i + 1);
+    }
+    view->setAccessories(accessories);
+    draw(*view, {}, {}, {});
+    std::size_t whole = 0;
+    for (std::size_t i = 0; i < accessories.size(); ++i) {
+        const std::string number = "d" + std::to_string(i + 1) + " = ";
+        if (window_.has(number + accessories[i].name, true)) {
+            ++whole;
+        } else {
+            EXPECT_FALSE(window_.has(number, true)) << number << "cut: " << window_.dump();
+        }
+    }
+    ASSERT_GE(whole, 1U) << window_.dump();
+    ASSERT_LT(whole, accessories.size()) << "all fit: the test's names are too short";
+    EXPECT_TRUE(window_.has(" +" + std::to_string(accessories.size() - whole) + " more", true)) << window_.dump();
 }
 
 // Nothing mapped: both button panels say so.
@@ -1150,7 +1427,8 @@ TEST_F(LiveView, ForceFeedbackOnTheLivePage) {
         EXPECT_TRUE(window_.has("FORCE FEEDBACK")) << window_.dump();
         for (const std::string_view kind : kFfbGroupNames) EXPECT_TRUE(window_.has(std::string(kind))) << kind;
         EXPECT_TRUE(window_.has("50% -> 50%")) << window_.dump();
-        EXPECT_TRUE(window_.has("blue: the game asks, green: the wheel gets", true));
+        EXPECT_TRUE(hasIn(window_, "game", style::kHeading)) << window_.dump();   // the legend, in the bars' colours
+        EXPECT_TRUE(hasIn(window_, "wheel", style::kActive));
         const auto* heading = window_.find("FORCE FEEDBACK");
         EXPECT_LT(heading->y + MappingView::kFfbGroupsHeight, window_.height() - 28);   // above the tab bar
         FfbDisplay none;

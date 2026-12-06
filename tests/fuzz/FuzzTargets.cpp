@@ -11,6 +11,7 @@
 #include "wheelbri/AxisTuning.hpp"
 #include "wheelbri/ClassicFfb.hpp"
 #include "wheelbri/MakerFfb.hpp"
+#include "wheelbri/MakerPid.hpp"
 #include "wheelbri/DeviceLabels.hpp"
 #include "wheelbri/DiEffect.hpp"
 #include "wheelbri/EmulatorConfig.hpp"
@@ -105,6 +106,7 @@ void runOne(const std::span<const std::uint8_t> input) {
                 std::string e2;
                 CHECK(helper::decodeRequest(e, e2).has_value());
                 (void)helper::requestProblem(*r);
+                (void)helper::requestAccessories(*r);
             }
             if (auto r = helper::decodeReply(bytes, error)) {
                 const auto e = helper::encode(*r);
@@ -441,6 +443,36 @@ void runOne(const std::span<const std::uint8_t> input) {
                 ffb.tick(now += bytes[i] % 600);
             }
             ffb.stopAll(now);
+            break;
+        }
+        case 24: {   // Thrustmaster's HID PID reports to the TMX's maker's identity (tmpid.dll), translated for HidPid:
+                     // every effect sent on is finite; a feature answer fits its room, a Block Load names a block in
+                     // HidPid's range or none
+            HidPid pid([](const FfbPacket& p) { CHECK(finite(p.effect)); }, [](LogLevel, const std::string&) {});
+            MakerPid maker(pid);
+            std::int64_t now = 0;
+            std::size_t i = 0;
+            while (i + 2 <= bytes.size()) {
+                const std::uint8_t op = bytes[i];
+                const std::uint8_t id = bytes[i + 1];
+                const std::size_t len = std::min<std::size_t>(bytes.size() - i - 2, op >> 3);
+                const auto chunk = bytes.subspan(i + 2, len);
+                switch (op & 3) {
+                    case 0: maker.output(id, chunk, now); break;
+                    case 1: maker.setFeature(id, chunk, now); break;
+                    case 2: {
+                        std::uint8_t out[8] = {};
+                        const std::size_t room = (op >> 3) % 9;
+                        const std::size_t n = maker.getFeature(id, std::span<std::uint8_t>(out, room));
+                        CHECK(n <= room);
+                        if (n == 3 && out[0] == MakerPid::kBlockLoad) CHECK(out[2] <= HidPid::kMaxSlots);
+                        break;
+                    }
+                    case 3: now += (op >> 2) * 7; pid.tick(now); break;
+                }
+                i += 2 + len;
+            }
+            pid.tick(now + 20000);
             break;
         }
     }

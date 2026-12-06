@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// The service's loop (runLoop, main.cpp): on its own thread, reads the wheel and its accessories into the Pipeline
+// The service's loop (runLoop, Session.cpp): on its own thread, reads the wheel and its accessories into the Pipeline
 // (state to the game), plays the game's force feedback, writes telemetry and hands the window its copy; between
 // passes it sleeps until a device or the force feedback socket has news, or until what must run on time is due (core
 // EventLoopControl, WakePlanner). Everything it asks of the system goes through LoopSystem and the game's force
@@ -36,16 +36,20 @@ inline constexpr int kWheelLost = 3;
 
 // What the loop's thread shares with the window's, and nothing else: the window's copy of the state (handed over
 // under `frameMutex`, never waited for by the loop) and the flags that end each side. The pipeline is shared too,
-// through its own thread-safe setters (setMapper, setGameMapper, setPedalRoute, setButtonOrder).
+// through its own thread-safe setters (setMapper, setGameMapper, setPedalRoute, setButtonOrder, setRgtMode, ...).
 struct LoopShared {
+    static constexpr float kNoSpringAsked = -1.0F;
     std::mutex frameMutex;
     UiFrame frame;
     std::atomic<bool> stop{false};   // the window side ended (closed, or failed): the loop ends
     std::atomic<bool> done{false};   // the loop ended: the window side ends
+    // The centring spring's strength as the Mapping tab changed it while running (LiveMapping.hpp), kNoSpringAsked
+    // when there is nothing new: the loop owns the force feedback and takes it at its next pass.
+    std::atomic<float> centringSpringAsked{kNoSpringAsked};
 };
 
 // What the loop asks of the system. The service's: the monotonic clock, platform::WaitSet, the stop signals and the
-// state socket (main.cpp); the tests': a virtual clock and emulated devices (tests/emulators).
+// state socket (Session.cpp); the tests': a virtual clock and emulated devices (tests/emulators).
 class LoopSystem {
 public:
     virtual ~LoopSystem() = default;
@@ -66,7 +70,7 @@ public:
     virtual void passDone(std::uint64_t /*startNs*/, WakeReason /*wokeBy*/) {}
 };
 
-// The game's force feedback as the loop drives it (main.cpp's GameFfb; a fake in the tests).
+// The game's force feedback as the loop drives it (Session.cpp's GameFfb; a fake in the tests).
 class LoopFfb {
 public:
     virtual ~LoopFfb() = default;
@@ -75,6 +79,8 @@ public:
     [[nodiscard]] virtual const FfbController& controller() const = 0;
     // The target's centring spring, 0..100 percent (FfbController::setCentringSpring): the Force button switches it.
     virtual void setCentringSpring(float /*percent*/) {}
+    // The wheel's position now (WheelState::steering), before every pump(): the centring spring follows it.
+    virtual void setSteering(float /*position*/) {}
     // Every 10 s, and at the end: lines for the log.
     virtual void logStatsIfChanged() {}
     virtual void logUsage() {}

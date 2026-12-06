@@ -21,8 +21,8 @@ have a preset for it. All Targets: [targets.md](targets.md).
 ## Set up
 
 1. Mapping tab: **Target G920**, **Mode** Virtual (or Shim for an older DirectInput game).
-2. Check the Rig mapped A, B, X, Y, the paddles and the D-pad; map Menu, View, the stick buttons, Xbox and the
-   shifter gears yourself if the game uses them.
+2. Check the Rig mapped A, B, X, Y, the paddles and the D-pad; map Menu, View, the stick buttons, Xbox and
+   the shifter gears yourself if the game uses them.
 3. **Steering rotation**: the game's full lock; the same in your wheel's software.
 
 ## Axes
@@ -63,6 +63,8 @@ The order is the G920's in PC mode (`joy.cpl` 1-11), then Logitech's Driving For
 
 The G920 as it looks, with the Driving Force Shifter's gate. Buttons carry their printed labels
 (A B X Y, LSB / RSB, View, Menu, Xbox); the paddles carry none.
+
+![The Shadow view with Target G920, running](images/live-shadow-g920.png)
 
 ## Known
 

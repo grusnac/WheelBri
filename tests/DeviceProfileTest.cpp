@@ -5,6 +5,7 @@
 
 #include <string_view>
 
+#include <algorithm>
 #include <limits>
 #include <vector>
 
@@ -63,7 +64,7 @@ TEST(DeviceIdentity, DirectInputProductGuidForG920) {
 TEST(DeviceProfile, G920ButtonNames) {
     const DeviceProfile profile(g920Spec());
     EXPECT_EQ(profile.buttonName(0), "A");
-    EXPECT_EQ(profile.buttonName(10), "Xbox");
+    EXPECT_EQ(profile.buttonName(10), "Xbox");         // joy.cpl 11
     EXPECT_TRUE(profile.buttonName(11).empty());       // joy.cpl 12: there, but nothing presses it
     EXPECT_EQ(profile.buttonName(12), "Gear 1");       // joy.cpl 13, Logitech's shifter FAQ
     EXPECT_EQ(profile.buttonName(17), "Gear 6");
@@ -78,7 +79,7 @@ TEST(DeviceProfile, OnlyTheG920sOwnButtonsReachTheGame) {
     WheelState state;
     state.buttons = 0xFFFFFFFFU;
     const std::uint32_t buttons = profile.encode(state).buttons;
-    EXPECT_EQ(buttons, 0x7F7FFU);            // 0-10 and 12-18
+    EXPECT_EQ(buttons, 0x7F7FFU);            // 0-10 (10: Xbox) and 12-18
     EXPECT_EQ(buttons & (1U << 11), 0U);     // the unused 12th
     EXPECT_EQ(buttons >> 19, 0U);            // nothing above the shifter
 }
@@ -206,7 +207,39 @@ TEST(ButtonLayout, EveryNamedButtonOnceInGroups) {
     }
 }
 
-TEST(ButtonLayout, G920FaceButtonsInOneColumnAndTheShifterBelow) {
+// The cell of target button `b` in `layout`, or column -1.
+static ButtonCell cellOf(const ButtonLayout& layout, const std::size_t b) {
+    for (const ButtonCell& cell : layout.cells) {
+        if (!cell.heading && cell.button == b) return cell;
+    }
+    return ButtonCell{-1, 0.0F, false, {}, 0};
+}
+
+// G25: PADDLES and WHEEL side by side on top, RED under PADDLES, BLACK under WHEEL; the columns as tall.
+TEST(ButtonLayout, G25WheelGroupsSideBySideShifterButtonsUnder) {
+    const DeviceProfile profile(g25Spec());
+    const ButtonLayout layout = layoutButtons(profile);
+    EXPECT_EQ(cellOf(layout, 5).column, 0);   // L Paddle
+    EXPECT_EQ(cellOf(layout, 7).column, 1);   // L Wheel, on the same row
+    EXPECT_FLOAT_EQ(cellOf(layout, 5).y, cellOf(layout, 7).y);
+    EXPECT_EQ(cellOf(layout, 0).column, 0);    // Red 1 under the paddles
+    EXPECT_EQ(cellOf(layout, 15).column, 1);   // Blk top under the wheel's buttons, on Red 1's row
+    EXPECT_FLOAT_EQ(cellOf(layout, 0).y, cellOf(layout, 15).y);
+    EXPECT_FLOAT_EQ(cellOf(layout, 3).y, cellOf(layout, 18).y);   // Red 4 and Blk right: the columns' last
+    EXPECT_FLOAT_EQ(cellOf(layout, 8).y, cellOf(layout, 3).y + kButtonRowH + kButtonHeadingH);   // Gear 1 next
+}
+
+// TMX: XBOX under PADDLES (left), DIAMOND right, WHEEL below right after the taller one.
+TEST(ButtonLayout, TmxXboxUnderThePaddles) {
+    const DeviceProfile profile(tmxSpec());
+    const ButtonLayout layout = layoutButtons(profile);
+    EXPECT_EQ(cellOf(layout, 12).column, 0);   // Xbox
+    EXPECT_GT(cellOf(layout, 12).y, cellOf(layout, 1).y);   // under R Paddle
+    EXPECT_EQ(cellOf(layout, 4).column, 1);    // A, DIAMOND's last
+    EXPECT_FLOAT_EQ(cellOf(layout, 3).y, cellOf(layout, 4).y + kButtonRowH + kButtonHeadingH);   // LB next
+}
+
+TEST(ButtonLayout, G920DiamondOnTheRightAndTheShifterBelow) {
     const DeviceProfile profile(g920Spec());
     const ButtonLayout layout = layoutButtons(profile);
     const auto find = [&](const std::size_t b) {
@@ -215,22 +248,26 @@ TEST(ButtonLayout, G920FaceButtonsInOneColumnAndTheShifterBelow) {
         }
         return ButtonCell{-1, 0.0F, false, {}, 0};
     };
-    // A, B, X, Y: the left column, one under the other, under FACE.
-    ASSERT_EQ(layout.cells.front(), (ButtonCell{0, 0.0F, true, "FACE", 0}));
-    for (std::size_t b = 0; b < 4; ++b) {
-        EXPECT_EQ(find(b).column, 0);
-        EXPECT_FLOAT_EQ(find(b).y, kButtonHeadingH + static_cast<float>(b) * kButtonRowH);
+    // Y, X, B, A (3, 2, 1, 0): the right column, one under the other, under DIAMOND.
+    ASSERT_EQ(layout.cells.front(), (ButtonCell{0, 0.0F, true, "PADDLES", 0}));
+    for (std::size_t row = 0; row < 4; ++row) {
+        const std::size_t b = 3 - row;
+        EXPECT_EQ(find(b).column, 1);
+        EXPECT_FLOAT_EQ(find(b).y, kButtonHeadingH + static_cast<float>(row) * kButtonRowH);
     }
-    EXPECT_EQ(find(9).column, 1);   // LSB, RSB: right
-    EXPECT_EQ(find(8).column, 1);
+    for (const std::size_t b : {7, 6, 9, 8}) {   // View, Menu, LSB, RSB: WHEEL, the left column
+        EXPECT_EQ(find(b).column, 0) << b;
+    }
+    EXPECT_EQ(find(10).column, 1);   // Xbox: XBOX, the right column, under DIAMOND
+    EXPECT_GT(find(10).y, find(0).y);
     // The gears below both columns, two a row: Gear 1 left, Gear 2 right on one row.
     const ButtonCell gear1 = find(kG920FirstGear);
     const ButtonCell gear2 = find(kG920FirstGear + 1);
     EXPECT_EQ(gear1.column, 0);
     EXPECT_EQ(gear2.column, 1);
     EXPECT_FLOAT_EQ(gear1.y, gear2.y);
-    EXPECT_GT(gear1.y, find(5).y);   // below both paddles, the left column's last
-    EXPECT_GT(gear1.y, find(4).y);
+    EXPECT_GT(gear1.y, find(8).y);    // below RSB, the left column's last
+    EXPECT_GT(gear1.y, find(10).y);   // and Xbox, the right column's
     EXPECT_FLOAT_EQ(layout.height, find(kG920FirstGear + 6).y + kButtonRowH);
 }
 
@@ -370,9 +407,9 @@ TEST(ButtonLayout, BadGroupEntriesAreDroppedAndTheRestGoUnderOther) {
     EXPECT_FLOAT_EQ(layout.height, 2.0F * kButtonHeadingH + 2.0F * kButtonRowH);
 }
 
-// A folded group is its heading alone, one button row tall, in its column (a Below group's in column 0); the groups
-// after it move up; a group without a name never folds.
-TEST(ButtonLayout, AFoldedGroupIsOneRow) {
+// A hidden group has no cells and the groups after it move up; its name is in `hidden`; a group without a name never
+// hides.
+TEST(ButtonLayout, AHiddenGroupIsLeftOut) {
     DeviceProfileSpec spec;
     spec.buttonNames = {"A", "B", "C", "D", "E", "F"};
     using Place = ButtonGroup::Place;
@@ -385,15 +422,15 @@ TEST(ButtonLayout, AFoldedGroupIsOneRow) {
     const DeviceProfile profile(spec);
     const ButtonLayout layout = layoutButtons(profile, [](const ButtonGroup& group) { return group.name != "TWO"; });
     const std::vector<ButtonCell> expected = {
-        {0, 0.0F, true, "ONE", 0, true},
-        {0, kButtonRowH, true, "TWO", 0},
-        {0, kButtonRowH + kButtonHeadingH, false, {}, 2},
+        {0, 0.0F, true, "TWO", 0},
+        {0, kButtonHeadingH, false, {}, 2},
         {1, 0.0F, false, {}, 3},
-        {0, 2.0F * kButtonRowH + kButtonHeadingH, true, "LOW", 0, true},
     };
     EXPECT_EQ(layout.cells, expected);
-    EXPECT_FLOAT_EQ(layout.height, 3.0F * kButtonRowH + kButtonHeadingH);
-    EXPECT_EQ(layoutButtons(profile, {}).cells, layoutButtons(profile).cells);   // null: nothing folds
+    EXPECT_FLOAT_EQ(layout.height, kButtonRowH + kButtonHeadingH);
+    EXPECT_EQ(layout.hidden, (std::vector<std::string>{"ONE", "LOW"}));
+    EXPECT_EQ(layoutButtons(profile, {}).cells, layoutButtons(profile).cells);   // null: nothing hides
+    EXPECT_TRUE(layoutButtons(profile).hidden.empty());
 }
 
 // A target without any named button (a bare profile): nothing to lay out.
@@ -423,7 +460,6 @@ TEST(DeviceProfile, ReportsAndCellsCompareEveryField) {
     EXPECT_FALSE(cell == (ButtonCell{1, 2.0F, true, "x", 3}));
     EXPECT_FALSE(cell == (ButtonCell{1, 2.0F, false, "y", 3}));
     EXPECT_FALSE(cell == (ButtonCell{1, 2.0F, false, "x", 4}));
-    EXPECT_FALSE(cell == (ButtonCell{1, 2.0F, false, "x", 3, true}));
 
     const Guid a = DeviceIdentity{"G920", 0x046D, 0xC262, "", 900.0F}.directInputProductGuid();
     EXPECT_EQ(toString(a), "{C262046D-0000-0000-0000-504944564944}");
@@ -468,19 +504,151 @@ TEST(DeviceProfile, RgtIsThrustmastersName) {
     EXPECT_EQ(rgt->coreButton(CoreButton::RPaddle), 1);
 }
 
+// The TH8A (044F:B660): its own device, its buttons the TMX's last ten, numbered from 1 on it as DiRT Rally 2.0's and
+// GRID (2019)'s tm_shifter presets read them (captures/tmx): gears 1-7, reverse, - and +.
+TEST(DeviceProfile, TmxTh8aIsAnAccessory) {
+    const auto tmx = makeProfile("tm_tmx");
+    ASSERT_NE(tmx, nullptr);
+    const std::vector<Accessory> accessories = tmx->accessories();
+    ASSERT_EQ(accessories.size(), 2U);   // the TH8A, the TSS Handbrake
+    const Accessory& th8a = accessories[0];
+    EXPECT_FALSE(th8a.handbrake);
+    EXPECT_EQ(th8a.name, "TH8A");
+    EXPECT_EQ(th8a.vendorId, 0x044F);
+    EXPECT_EQ(th8a.productId, 0xB660);
+    EXPECT_EQ(th8a.productName, "T500 RS Gear Shift");
+    EXPECT_EQ(th8a.firstButton, kTmxButtons);
+    EXPECT_EQ(th8a.buttonCount, kTh8aButtons);
+    for (std::size_t g = 0; g < kGearCount; ++g) {
+        EXPECT_EQ(tmx->gearButton(g), static_cast<int>(kTmxTh8aFirst + g)) << kGearKinds[g];
+        EXPECT_EQ(tmx->buttonName(kTmxTh8aFirst + g), kGearKinds[g]);
+        EXPECT_EQ(gameButtonNumber(*tmx, ButtonOrder::Driver, kTmxTh8aFirst + g), static_cast<int>(g) + 1);
+    }
+    EXPECT_EQ(tmx->buttonName(kTmxTh8aFirst + 8), "Shifter -");
+    EXPECT_EQ(tmx->buttonName(kTmxTh8aFirst + 9), "Shifter +");
+    EXPECT_EQ(gameButtonNumber(*tmx, ButtonOrder::Driver, kTmxTh8aFirst + 9), 10);
+    EXPECT_EQ(gameButtonNumber(*tmx, ButtonOrder::Driver, 12), 13);   // the wheel's own: as before
+    EXPECT_FALSE(accessoryOf(*tmx, 12).has_value());
+    ASSERT_TRUE(accessoryOf(*tmx, kTmxTh8aFirst).has_value());
+    EXPECT_EQ(accessoryOf(*tmx, kTmxTh8aFirst)->name, "TH8A");
+    // The Mapping tab's SHIFTER group: two a row as on the gate, then - and +.
+    const auto groups = tmx->buttonGroups();
+    const auto shifter =
+        std::find_if(groups.begin(), groups.end(), [](const ButtonGroup& g) { return g.name == "SHIFTER"; });
+    ASSERT_NE(shifter, groups.end());
+    EXPECT_EQ(shifter->place, ButtonGroup::Place::Below);
+    EXPECT_EQ(shifter->buttons.size(), kTh8aButtons);
+}
+
+// The TSS Handbrake (044F:B695, "TSS Handbrake"): its own device, its lever the handbrake axis, its two buttons the
+// TMX's last, numbered 1 and 2 on it as the games' tm_tss_hb presets read them (captures/tmx).
+TEST(DeviceProfile, TmxTssIsAnAccessory) {
+    const auto tmx = makeProfile("tm_tmx");
+    ASSERT_NE(tmx, nullptr);
+    EXPECT_TRUE(hasHandbrake(*tmx));
+    EXPECT_FALSE(hasHandbrake(*makeProfile("g920")));
+    const Accessory tss = tmx->accessories().at(1);
+    EXPECT_EQ(tss.name, "TSS");
+    EXPECT_EQ(tss.vendorId, 0x044F);
+    EXPECT_EQ(tss.productId, 0xB695);
+    EXPECT_EQ(tss.productName, "TSS Handbrake");
+    EXPECT_TRUE(tss.handbrake);
+    EXPECT_EQ(tss.firstButton, kTmxTssFirst);
+    EXPECT_EQ(tss.buttonCount, kTssButtons);
+    EXPECT_EQ(tmx->buttonName(kTmxTssFirst), "TSS -");
+    EXPECT_EQ(tmx->buttonName(kTmxTssFirst + 1), "TSS +");
+    EXPECT_EQ(gameButtonNumber(*tmx, ButtonOrder::Driver, kTmxTssFirst), 1);
+    EXPECT_EQ(gameButtonNumber(*tmx, ButtonOrder::Driver, kTmxTssFirst + 1), 2);
+    EXPECT_EQ(tmx->reportedButtonCount(), kTmxButtons);
+    const auto groups = tmx->buttonGroups();
+    const auto handbrake =
+        std::find_if(groups.begin(), groups.end(), [](const ButtonGroup& g) { return g.name == "HANDBRAKE"; });
+    ASSERT_NE(handbrake, groups.end());
+    EXPECT_EQ(handbrake->buttons, (std::vector<std::size_t>{kTmxTssFirst, kTmxTssFirst + 1}));
+    // The lever encoded as the TMX's pedals: released at the top.
+    EXPECT_EQ(tmx->encode(WheelState{}).handbrake, 65535);
+    WheelState pulled;
+    pulled.handbrake = 1.0F;
+    EXPECT_EQ(tmx->encode(pulled).handbrake, 0);
+}
+
+// Only the accessories the mapping gives something to become devices: a button (main source or secondary), or the
+// TSS's lever alone. Nothing mapped, or a target without accessories: none.
+TEST(DeviceProfile, MappedAccessoriesAreThoseWithASource) {
+    const auto tmx = makeProfile("tm_tmx");
+    ASSERT_NE(tmx, nullptr);
+    MapperConfig mapper;
+    mapper.buttonMap.fill(kUnmapped);
+    EXPECT_TRUE(mappedAccessories(*tmx, mapper).empty());
+    mapper.buttonMap[12] = 3;   // the wheel's own last button: no accessory
+    EXPECT_TRUE(mappedAccessories(*tmx, mapper).empty());
+
+    mapper.buttonMap[kTmxTh8aFirst + 7] = 20;   // Reverse
+    std::vector<Accessory> mapped = mappedAccessories(*tmx, mapper);
+    ASSERT_EQ(mapped.size(), 1U);
+    EXPECT_EQ(mapped[0].name, "TH8A");
+
+    mapper.handbrake.sourceAxis = 2;   // the lever alone is enough for the TSS
+    mapped = mappedAccessories(*tmx, mapper);
+    ASSERT_EQ(mapped.size(), 2U);
+    EXPECT_EQ(mapped[1].name, "TSS");
+
+    mapper.buttonMap[kTmxTh8aFirst + 7] = kUnmapped;
+    mapper.handbrake.sourceAxis = kUnmapped;
+    mapper.buttonSecondary[kTmxTssFirst + 1][0].index = 4;   // TSS + from a secondary source only
+    mapped = mappedAccessories(*tmx, mapper);
+    ASSERT_EQ(mapped.size(), 1U);
+    EXPECT_EQ(mapped[0].name, "TSS");
+
+    EXPECT_TRUE(mappedAccessories(*makeProfile("g920"), MapperConfig{}).empty());
+}
+
+// What each device reports: the wheel its 13 (the TH8A's bits stay in TargetReport::buttons for the TH8A), the TH8A
+// its ten from bit 0.
+TEST(DeviceProfile, TmxTh8aButtonsGoToTheTh8a) {
+    const auto tmx = makeProfile("tm_tmx");
+    ASSERT_NE(tmx, nullptr);
+    WheelState state;
+    state.buttons = (1U << 4) | (1U << kTmxTh8aFirst) | (1U << (kTmxTh8aFirst + 7)) | (1U << (kTmxTh8aFirst + 9));
+    const TargetReport report = tmx->encode(state);
+    EXPECT_EQ(report.buttons, state.buttons);   // all named: none dropped
+    const Accessory th8a = tmx->accessories().at(0);
+    EXPECT_EQ(accessoryButtons(th8a, report.buttons), (1U << 0) | (1U << 7) | (1U << 9));   // gear 1, R, +
+    EXPECT_EQ(accessoryButtons(th8a, 1U << 12), 0U);
+    // A bit past the target's buttons never reaches it.
+    state.buttons = 1U << kTmxAllButtons;
+    EXPECT_EQ(tmx->encode(state).buttons, 0U);
+}
+
 TEST(DeviceProfile, TmxIsThrustmastersName) {
-    const auto tmx = makeProfile("tmx");
+    const auto tmx = makeProfile("tm_tmx");
     ASSERT_NE(tmx, nullptr);
     EXPECT_EQ(tmx->identity().vendorId, 0x044F);
     EXPECT_EQ(tmx->identity().productId, 0xB67F);
     EXPECT_EQ(tmx->identity().productName, "Thrustmaster TMX Racing Wheel");
     EXPECT_FLOAT_EQ(tmx->identity().rotationDeg, 900.0F);
-    EXPECT_EQ(tmx->buttonCount(), kTmxButtons);
+    EXPECT_EQ(tmx->buttonCount(), kTmxAllButtons);      // the TH8A's included
+    EXPECT_EQ(tmx->reportedButtonCount(), kTmxButtons);  // the wheel reports its own 13 only
     EXPECT_FALSE(tmx->hasNativeButtonOrder());
-    EXPECT_EQ(tmx->coreButton(CoreButton::A), 4);   // DiRT Rally 2.0's menu select
-    EXPECT_EQ(tmx->coreButton(CoreButton::B), 8);   // and menu back
-    EXPECT_EQ(tmx->coreButton(CoreButton::X), -1);
-    EXPECT_EQ(tmx->coreButton(CoreButton::Y), -1);
+    EXPECT_EQ(tmx->coreButton(CoreButton::A), 4);   // the games' presets: UI_OK, menu select
+    EXPECT_EQ(tmx->coreButton(CoreButton::B), 8);
+    EXPECT_EQ(tmx->coreButton(CoreButton::X), 2);
+    EXPECT_EQ(tmx->coreButton(CoreButton::Y), 9);
+    EXPECT_EQ(tmx->buttonName(3), "LB");
+    EXPECT_EQ(tmx->buttonName(11), "RB");
+    // WHEEL two a row in the wheel's order: LB LSB (the left pod), RSB RB (the right pod), View Menu.
+    const auto groups = tmx->buttonGroups();
+    const auto wheel =
+        std::find_if(groups.begin(), groups.end(), [](const ButtonGroup& g) { return g.name == "WHEEL"; });
+    ASSERT_NE(wheel, groups.end());
+    EXPECT_EQ(wheel->place, ButtonGroup::Place::Below);
+    EXPECT_EQ(wheel->buttons, (std::vector<std::size_t>{3, 5, 10, 11, 6, 7}));
+    // The Xbox button (on the base): its own group, never auto-mapped.
+    EXPECT_EQ(tmx->buttonName(12), "Xbox");
+    const auto xbox =
+        std::find_if(groups.begin(), groups.end(), [](const ButtonGroup& g) { return g.name == "XBOX"; });
+    ASSERT_NE(xbox, groups.end());
+    EXPECT_EQ(xbox->buttons, (std::vector<std::size_t>{12}));
     EXPECT_EQ(tmx->coreButton(CoreButton::LPaddle), 0);
     EXPECT_EQ(tmx->coreButton(CoreButton::RPaddle), 1);
     // Pedals released at the top, as a real TMX's (1023 of 0..1023 at rest).

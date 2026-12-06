@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdlib>
@@ -273,16 +274,16 @@ TEST(UdpLoopback, ShortLongAndForeignDatagramsAreNeverStates) {
     const auto good = encode(withSequence(9));
     const std::vector<std::uint8_t> whole(good.begin(), good.end());
     std::vector<std::uint8_t> shortOne(whole.begin(), whole.end() - 1);
-    std::vector<std::uint8_t> longOne = whole;
-    longOne.push_back(0);
+    std::vector<std::uint8_t> longOne(whole.size() + 1, 0);
+    std::copy(whole.begin(), whole.end(), longOne.begin());
     std::vector<std::uint8_t> wrongMagic = whole;
     wrongMagic[0] = 'X';
-    std::vector<std::uint8_t> huge = whole;
-    huge.resize(1000, 0xAB);                  // the first 37 bytes are a good state: still not one
+    std::vector<std::uint8_t> huge(1000, 0xAB);   // the first bytes are a good state: still not one
+    std::copy(whole.begin(), whole.end(), huge.begin());
     const auto level = encode(LogLevelPacket{LogLevel::Debug});
     std::vector<std::uint8_t> levelShort(level.begin(), level.end() - 1);
-    std::vector<std::uint8_t> levelLong(level.begin(), level.end());
-    levelLong.push_back(0);
+    std::vector<std::uint8_t> levelLong(level.size() + 1, 0);
+    std::copy(level.begin(), level.end(), levelLong.begin());
     std::vector<std::uint8_t> levelWrongMagic(level.begin(), level.end());
     levelWrongMagic[0] = 'X';
     std::vector<std::uint8_t> empty;

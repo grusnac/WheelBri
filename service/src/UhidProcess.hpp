@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace wheelbri::service {
 
@@ -17,9 +18,16 @@ class UhidProcess {
 public:
     // Starts wheelbri-uhid (next to this program, or build/tools/uhid/ in the source tree) with a stop file in
     // `stopFolder`, or finds one already running. Nullptr and `error` when it cannot be found or stopped at once.
-    // `target`: which wheel it presents, the config's target_profile ("g920", "g25").
+    // `target`: which wheel it presents, the config's target_profile ("g920", "g25"); `accessories`: those of its
+    // accessories the mapping uses (mappedAccessories: "TH8A", "TSS"), presented next to it.
     [[nodiscard]] static std::unique_ptr<UhidProcess> start(const std::filesystem::path& stopFolder,
-                                                            const std::string& target, std::string& error);
+                                                            const std::string& target,
+                                                            const std::vector<std::string>& accessories,
+                                                            std::string& error);
+    // Its command line: --accessories only when there are some.
+    [[nodiscard]] static std::vector<std::string> arguments(const std::string& program, const std::string& stopFile,
+                                                            int parentPid, const std::string& target,
+                                                            const std::vector<std::string>& accessories);
     ~UhidProcess();   // stops it (stop file, then SIGKILL after 3 s) unless it was not ours
 
     UhidProcess(const UhidProcess&) = delete;

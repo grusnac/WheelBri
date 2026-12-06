@@ -51,12 +51,18 @@ Numbers as the game and the app count them (from 1).
 | 23 | Wheel's left button 3 | |
 | hat | D-pad | D-pad |
 
-1-19 are the G25's. 20-23, the wheel's lower buttons, come from GIMX (facts only) and users' reports; which of each
-side's lower buttons is which is not confirmed.
+1-19 are the G25's. Gears 9-14 and reverse 15 as G27 owners report them (Live for Speed, BeamNG, F1 2012). 20-23,
+the wheel's lower buttons, as Logitech's Profiler lays out the G27 (right 7, 20, 22 and left 8, 21, 23, top to
+bottom) and owners report (GRID Autosport, AC Rally). Not checked on a real G27.
+
+Sources: [Logitech Profiler's G27 layout](https://www.scribd.com/document/832662039/Logitech-G27-controls),
+[Live for Speed](https://www.lfs.net/forum/post/1680362),
+[BeamNG](https://www.beamng.com/threads/logitech-g27-no-reverse.8483/),
+[GRID Autosport](https://steamcommunity.com/app/255220/discussions/0/616188473089082602/).
 
 ## Buttons, Order Native
 
-Numbers from 0, as the app shows them in this order.
+Numbers from 0, as the app shows them in this order; `joy.cpl` counts from 1, so it shows each one more.
 
 | # | Button |
 |---|---|
@@ -69,6 +75,9 @@ Numbers from 0, as the app shows them in this order.
 | 20, 21 | Wheel's left buttons 2 and 3 |
 | 22 | Reverse |
 
+Not checked on a real G27. Reverse is the least sure: the real G27's own report carries it outside its button
+bytes ([GIMX's G27 notes](https://gimx.fr/wiki/index.php?title=G27_PS3), facts only), so 22 is WheelBri's place for it.
+
 ## Force feedback
 
 As the [G25](target-g25.md#force-feedback): with Order Logitech and G HUB's older-wheel driver installed, Logitech's
@@ -77,6 +86,8 @@ classic driver (checked in ACC); otherwise Windows' or Linux's HID PID driver.
 ## Shadow view
 
 The real G27 with its shifter and button panel; the knob sits in the gear the game sees.
+
+![The Shadow view with Target G27, running](images/live-shadow-g27.png)
 
 ## Known
 

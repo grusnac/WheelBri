@@ -13,6 +13,7 @@ Windows, evdev and X11 on Linux. The Windows drivers need Visual Studio.
 | `WE_BUILD_UHID` | ON on Linux | `wheelbri-uhid`, the Linux virtual wheel |
 | `WE_BUILD_FUZZ` | OFF | `wheelbri_fuzz` (Clang only) |
 | `WE_BUILD_G923CAP` | ON | `wheelbri-g923cap`, the decoder and probe of the G923 capture kit (`tools/g923-capture`) |
+| `WE_BUILD_SETUP` | ON on Windows | `wheelbri-setup.exe`, the installer |
 | `WE_STRICT_TESTS` | OFF | nothing: a `tests/*Test.cpp` no test program builds fails the configure (Linux CI) |
 
 Outputs: `build/service/` (with `wheelbri-setup.exe` on Windows), `build/shim/dinput8.dll`, `build/logi/`,

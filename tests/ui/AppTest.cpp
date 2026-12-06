@@ -4,6 +4,8 @@
 // status next to Start, the session bar, the popups (Before Start, first hide, a game run the wrong way, the shims at
 // Stop), Mode Shim's game folders, and closing while a session runs.
 
+#include "AppHarness.hpp"
+#include "RigFakes.hpp"
 #include "UiFakes.hpp"
 
 #include "App.hpp"
@@ -12,6 +14,7 @@
 #include "PrivilegedSteps.hpp"
 #include "ServiceLogging.hpp"
 #include "UiStyle.hpp"
+#include "emulators/Catalogue.hpp"
 
 #include "wheelbri/ConfigLibrary.hpp"
 #include "wheelbri/DeviceProfile.hpp"
@@ -26,6 +29,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -40,7 +44,7 @@ using uitest::ScriptedWindow;
 using uitest::UserFolders;
 using uitest::WindowFactory;
 
-// A session as main.cpp's runSession runs one, without devices: it says what it does (`step`), shows itself
+// A session as Session.cpp's runSession runs one, without devices: it says what it does (`step`), shows itself
 // (`sessionStarted`) and hands the window frames until it is asked to stop. How it behaves is set by the test.
 class FakeSession {
 public:
@@ -152,38 +156,13 @@ public:
     void stopAll() override {}
 };
 
-ui::WindowInput clickText(ScriptedWindow& window, const std::string& text, const bool part = false) {
-    const auto at = window.clickOn(text, part);
-    if (!at) return {};
-    return uitest::click(at->x, at->y);
-}
-
-class AppRun : public ::testing::Test {
+// The real app with the fake session above (FakeSession): what the window does around a session.
+class AppRun : public AppHarness {
 protected:
     void SetUp() override {
-        const std::string name = ::testing::UnitTest::GetInstance()->current_test_info()->name();
-        folders_ = std::make_unique<UserFolders>("app-" + name);
-        root_ = folders_->root();
-        FakeDevices::shared().clear();
-        // The configs that come with the program.
-        std::filesystem::create_directories(root_ / "builtin");
-        for (const char* file : {"g25.ini", "g27.ini", "g920.ini", "g923.ini", "wheelbri-shim.ini"}) {
-            std::filesystem::copy_file(std::filesystem::path(WHEELBRI_CONFIG_DIR) / file, root_ / "builtin" / file);
-        }
-        // WheelBri's shim, 64- and 32-bit.
-        std::filesystem::create_directories(root_ / "shim" / "x86");
-        std::ofstream(root_ / "shim" / kShimDll, std::ios::binary) << "our 64-bit shim";
-        std::ofstream(root_ / "shim" / "x86" / kShimDll, std::ios::binary) << "our 32-bit shim";
-
-        settings_.builtInConfigFolder = root_ / "builtin";
-        settings_.userConfigFolder = userConfigFolder();
-        settings_.stateFile = appStateFile();
-        settings_.logFolder = root_ / "state" / "wheelbri";   // logsFolder(), XDG_STATE_HOME/wheelbri
-        settings_.devicesFolder = deviceLabelsFolder();
-        settings_.shimDlls = ShimSources{root_ / "shim" / kShimDll, root_ / "shim" / "x86" / kShimDll};
-        settings_.shimSettings = root_ / "builtin" / kShimSettings;
-        settings_.runSession = [this](UiHost& host, const std::string& config, const bool virtualDevice,
-                                      const ButtonOrder order, const bool trueForce) {
+        AppHarness::SetUp();
+        settings_.runSession = [this](UiHost& host, const std::string& config, const std::string& /*follow*/,
+                                      const bool virtualDevice, const ButtonOrder order, const bool trueForce) {
             return session_.run(host, config, virtualDevice, order, trueForce);
         };
         settings_.requestStop = [this] {
@@ -191,88 +170,41 @@ protected:
             session_.stop = true;
         };
         settings_.clearStop = [this] { session_.stop = false; };
-        std::filesystem::create_directories(settings_.logFolder);
-
-        window_.closeAtEnd = true;
-        WindowFactory::shared().make = uitest::proxyOf(window_);
-    }
-    void TearDown() override {
-        WindowFactory::shared().make = nullptr;
-        FakeDevices::shared().clear();
-        folders_.reset();
     }
 
-    // A rig with the wheel (346e:0005), and the app set to `way` (shim / virtual) for the G920.
-    void setUpRig(const std::string& way = "shim") {
-        Rig rig;
-        RigDevice wheel;
-        wheel.name = "Moza R3";
-        wheel.id = {0x346e, 0x0005};
-        wheel.kind = DeviceKind::Wheel;
-        wheel.axes[0].label = "Wheel";
-        wheel.buttons[0].label = "A";
-        rig.devices.push_back(wheel);
-        ASSERT_TRUE(saveRig(rigsFolder(), "My rig", rig));
-        std::filesystem::create_directories(settings_.stateFile.parent_path());
-        std::ofstream(settings_.stateFile) << "[app]\nrig = My rig\nway = " << way << "\ntarget = g920\n";
-    }
-    // A game folder (with its .exe) listed for the shim.
-    std::filesystem::path listGame(const std::string& name = "Need for Speed") {
-        const auto folder = root_ / "games" / name;
-        std::filesystem::create_directories(folder);
-        std::ofstream(folder / "NFS16.exe", std::ios::binary) << "MZ";
-        ShimGameList list = readShimGames(shimGamesFile());
-        addShimGame(list, folder);
-        list.selected = folder;
-        EXPECT_TRUE(writeShimGames(shimGamesFile(), list));
-        return folder;
-    }
-    std::shared_ptr<FakeDevice> plugWheel() { return FakeDevices::shared().add("Moza R3", 0x346e, 0x0005, 8, 32); }
-
-    // Script helpers.
-    void then(const std::string& what, std::function<bool(ScriptedWindow&)> until,
-              std::function<ui::WindowInput(ScriptedWindow&)> input = nullptr, const int maxPumps = 400) {
-        window_.script.push_back({std::move(until), std::move(input), maxPumps, what});
-    }
-    void once(std::function<ui::WindowInput(ScriptedWindow&)> input) {
-        window_.script.push_back({nullptr, std::move(input), 1, "once"});
-    }
-    void waitFor(const std::string& text, const bool part = true, const int maxPumps = 400) {
-        then("wait for " + text, [text, part](ScriptedWindow& w) { return w.has(text, part); }, nullptr, maxPumps);
-    }
-    void clickWhenShown(const std::string& text, const bool part = false) {
-        waitFor(text, part);
-        once([text, part](ScriptedWindow& w) { return clickText(w, text, part); });
-    }
-    void press(const std::string& keys) {
-        once([keys](ScriptedWindow&) { return uitest::keys(keys); });
-    }
-    void pumps(const int count) {
-        for (int i = 0; i < count; ++i) once([](ScriptedWindow&) { return uitest::nothing(); });
-    }
-    void check(std::function<void(ScriptedWindow&)> check) {
-        once([check = std::move(check)](ScriptedWindow& w) {
-            check(w);
-            return uitest::nothing();
-        });
-    }
-    int run() {
-        const int result = runApp(settings_);
-        EXPECT_FALSE(window_.timedOut) << "timed out at: " << window_.timedOutAt << "\n" << window_.dump();
-        return result;
-    }
-    // Start and Stop are one button at the bar's right end: Start while stopped, Stop while a session runs.
-    [[nodiscard]] float startX() const { return window_.width() - 4 - 68; }
-    [[nodiscard]] float barY() const { return window_.height() - 28 + 4 + 8; }
-    ui::WindowInput clickStart() const { return uitest::click(startX() + 10, barY()); }
-    ui::WindowInput clickStop() const { return uitest::click(startX() + 10, barY()); }
-
-    std::unique_ptr<UserFolders> folders_;
-    std::filesystem::path root_;
-    AppSettings settings_;
     FakeSession session_;
-    ScriptedWindow window_;
 };
+
+// A rig device emulator (tests/emulators: the generic wheel persona) as the rig and plugged in: the Rig tab shows
+// it connected, its controls by their names, and what a control is set to by kind reaches it live (the throttle at
+// rest, then pressed). (A real session with it: docs/plans/emulators/40-integration.md.)
+TEST_F(AppRun, RigTabShowsAnEmulatedRigDevice) {
+    const emulators::RigSetup setup{"Generic", {emulators::genericWheel()}};
+    ASSERT_TRUE(setup.writeRigFile(rigsFolder()));
+    std::filesystem::create_directories(settings_.stateFile.parent_path());
+    std::ofstream(settings_.stateFile) << "[app]\nrig = Generic\nway = shim\ntarget = g920\n";
+    emulators::EmulatedRigDevice wheel(emulators::genericWheel());
+    const std::shared_ptr<FakeDevice> fake = plugInto(FakeDevices::shared(), wheel);
+    press("r");
+    waitFor("1 connected", true);
+    check([](ScriptedWindow& w) {
+        const auto* const name = w.find("Generic wheel");
+        ASSERT_NE(name, nullptr) << w.dump();
+        EXPECT_TRUE(w.has("Connected")) << w.dump();
+        const auto* const gas = w.find("Gas");
+        ASSERT_NE(gas, nullptr) << w.dump();
+        const auto* const value = w.find("-1.000");   // the throttle (and brake, clutch) at rest
+        ASSERT_NE(value, nullptr) << w.dump();
+        EXPECT_TRUE(w.has("Clutch")) << w.dump();
+    });
+    once([&wheel, fake](ScriptedWindow&) {
+        wheel.move("Throttle", 1.0F);
+        pushState(FakeDevices::shared(), fake, wheel);
+        return uitest::nothing();
+    });
+    waitFor("+1.000", false);
+    EXPECT_EQ(run(), 0);
+}
 
 // The window cannot be opened: runApp says so and returns 1.
 TEST_F(AppRun, NoWindow) {
@@ -604,10 +536,12 @@ TEST_F(AppRun, RigNotConnected) {
     EXPECT_EQ(run(), 0);
 }
 
-// Mode Shim with no game listed: Start greyed; the session bar says "no game" in amber; Before Start says to add one.
+// Mode Shim with no game listed: Start greyed; the status says so in red, the session bar "no game" in amber; Before
+// Start says to add one.
 TEST_F(AppRun, ShimWithoutGames) {
     setUpRig();
     plugWheel();
+    waitFor("NO GAME: GAMES TAB");
     waitFor("G920 - Shim - no game", true);
     once([this](ScriptedWindow&) { return clickStart(); });
     waitFor("Games: add at least one on the Games tab (G)", true);
@@ -830,6 +764,7 @@ TEST_F(AppRun, SideBySide) {
 // Stopped, the Live tab is greyed: a click (or S) only says it needs Start, and the tab stays as it was.
 TEST_F(AppRun, LiveTabNeedsStart) {
     setUpRig();
+    listGame();   // Mode Shim is Ready only with a game listed
     plugWheel();
     waitFor("Ready", false);
     press("m");
@@ -841,18 +776,6 @@ TEST_F(AppRun, LiveTabNeedsStart) {
         ASSERT_NE(w.find("Live (S)"), nullptr);
         EXPECT_EQ(w.find("Live (S)")->colour.r, style::kFaint.r);
     });
-    EXPECT_EQ(run(), 0);
-}
-
-// Mode Shim on the Mapping tab: the games row's Games button goes to the Games tab (greyed while a session runs).
-TEST_F(AppRun, GamesRowOpensTheGamesTab) {
-    setUpRig();
-    listGame();
-    plugWheel();
-    waitFor("Ready", false);
-    press("m");
-    clickWhenShown("Games");
-    waitFor("GAMES");
     EXPECT_EQ(run(), 0);
 }
 
@@ -934,6 +857,41 @@ TEST_F(AppRun, MappingForAnotherTarget) {
     once([this](ScriptedWindow&) { return clickStart(); });
     waitFor("TO DO Mapping: ", true);
     EXPECT_EQ(run(), 0);
+}
+
+// The RGT with the pedal set Levers and neither lever mapped (leversProblem: the Rig never maps them): the status by
+// Start says so and is not Ready; a click on Start shows Before Start with it and no session runs. Both levers mapped
+// in the mapping (as the Mapping tab saves it): Ready.
+TEST_F(AppRun, RgtLeversNotMapped) {
+    setUpRig();
+    const auto builtin = root_ / "builtin" / "tm_rgt.ini";
+    std::filesystem::copy_file(std::filesystem::path(WHEELBRI_CONFIG_DIR) / "tm_rgt.ini", builtin);
+    std::ofstream(settings_.stateFile) << "[app]\nrig = My rig\nway = shim\ntarget = tm_rgt\n";
+    listGame();
+    plugWheel();
+    std::ifstream in(builtin, std::ios::binary);
+    std::string levers((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string clutch = "\npedal_set = clutch";   // the key's line, not the comment above it
+    ASSERT_NE(levers.find(clutch), std::string::npos);
+    levers.replace(levers.find(clutch), clutch.size(), "\npedal_set = levers");
+    const auto mine = settings_.userConfigFolder / "my-tm_rgt.ini";
+    std::filesystem::create_directories(settings_.userConfigFolder);
+    std::ofstream(mine, std::ios::binary) << levers;
+
+    waitFor("LEFT AND RIGHT LEVER NOT MAPPED", true, 600);
+    check([](ScriptedWindow& w) { EXPECT_FALSE(w.has("Ready")) << w.dump(); });
+    once([this](ScriptedWindow&) { return clickStart(); });
+    waitFor("TO DO Mapping: LEFT AND RIGHT LEVER NOT MAPPED", true);
+    clickWhenShown("OK");
+    pumps(30);
+    check([this](ScriptedWindow&) { EXPECT_EQ(session_.runs, 0) << "Start ran a session"; });
+    once([mine, levers](ScriptedWindow&) {
+        std::ofstream(mine, std::ios::binary) << levers << "\n[left_lever]\naxis = 1\n\n[right_lever]\naxis = 2\n";
+        return uitest::nothing();
+    });
+    waitFor("Ready", false, 600);
+    EXPECT_EQ(run(), 0);
+    EXPECT_EQ(session_.runs, 0);
 }
 
 // The tab a session opens on is the one showing when it showed itself: switched while it was still starting.

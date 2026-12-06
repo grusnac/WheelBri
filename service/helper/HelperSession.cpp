@@ -299,8 +299,10 @@ Reply HelperSession::createVirtualWheel(const Request& request) {
     if (wheel == nullptr) {
         return Reply{seq, Status::Refused, "CreateVirtualWheel takes one wheel: g25, g27, g920 or g923"};
     }
-    // Another wheel than this connection's: the one there goes first (one virtual wheel per session).
-    if (device_ && deviceWheel_ != wheel) {
+    const std::vector<std::string> accessories = requestAccessories(request);
+    // Another wheel, or other accessories, than this connection's: the one there goes first (one virtual wheel per
+    // session).
+    if (device_ && (deviceWheel_ != wheel || deviceAccessories_ != accessories)) {
         device_.reset();
         WE_LOG_INFO(log(), "helper: virtual {} removed for pid {} (it asks for the {} now)",
                     deviceWheel_->instancePrefix, pid_, wheel->instancePrefix);
@@ -308,9 +310,10 @@ Reply HelperSession::createVirtualWheel(const Request& request) {
     if (device_) return Reply{seq, Status::Ok, device_->instanceId()};
     std::string error;
     device_ = service::VirtualWheelDevice::create(*wheel, error, cancelled_, /*userHive=*/false,
-                                                  requestTrueForceProbe(request));
+                                                  requestTrueForceProbe(request), accessories);
     if (!device_) return Reply{seq, Status::Failed, error};
     deviceWheel_ = wheel;
+    deviceAccessories_ = accessories;
     WE_LOG_INFO(log(), "helper: virtual {} {} created for pid {}", wheel->instancePrefix, device_->instanceId(), pid_);
     return Reply{seq, Status::Ok, device_->instanceId()};
 }

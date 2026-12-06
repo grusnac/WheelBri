@@ -66,19 +66,20 @@ EmulatorConfigResult load(const std::string& text) { return loadEmulatorConfig(I
 
 }  // namespace
 
-// A spring around the centre: no dead band, both sides the same, full saturation; 0..100 percent, NaN is off.
-TEST(CentringSpring, TheEffectIsASpringAroundTheCentre) {
-    const FfbEffect e = centringSpringEffect(25.0F);
-    EXPECT_EQ(e.type, FfbEffectType::Spring);
-    EXPECT_FLOAT_EQ(e.condition.center, 0.0F);
-    EXPECT_FLOAT_EQ(e.condition.deadband, 0.0F);
-    EXPECT_FLOAT_EQ(e.condition.positiveCoefficient, 0.25F);
-    EXPECT_FLOAT_EQ(e.condition.negativeCoefficient, 0.25F);
-    EXPECT_FLOAT_EQ(e.condition.positiveSaturation, 1.0F);
-    EXPECT_FLOAT_EQ(e.condition.negativeSaturation, 1.0F);
-    EXPECT_FLOAT_EQ(centringSpringEffect(150.0F).condition.positiveCoefficient, 1.0F);
-    EXPECT_FLOAT_EQ(centringSpringEffect(-5.0F).condition.positiveCoefficient, 0.0F);
-    EXPECT_FLOAT_EQ(centringSpringEffect(std::numeric_limits<float>::quiet_NaN()).condition.positiveCoefficient, 0.0F);
+// A force from the wheel's position, never the wheel's own spring effect (a Moza R3 drops its rotation limit while one
+// plays): percent / 100 times the position, with the position's sign; 0..100 percent, NaN is none.
+TEST(CentringSpring, TheForceFollowsThePositionWithItsSign) {
+    const FfbEffect e = centringSpringForce(25.0F, 0.8F);
+    EXPECT_EQ(e.type, FfbEffectType::Constant);
+    EXPECT_FLOAT_EQ(e.constantLevel, 0.2F);
+    EXPECT_FLOAT_EQ(centringSpringForce(25.0F, -0.8F).constantLevel, -0.2F);
+    EXPECT_FLOAT_EQ(centringSpringForce(25.0F, 0.0F).constantLevel, 0.0F);
+    EXPECT_FLOAT_EQ(centringSpringForce(150.0F, 1.0F).constantLevel, 1.0F);
+    EXPECT_FLOAT_EQ(centringSpringForce(100.0F, 3.0F).constantLevel, 1.0F);   // past the end: full, no more
+    EXPECT_FLOAT_EQ(centringSpringForce(-5.0F, 1.0F).constantLevel, 0.0F);
+    constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_FLOAT_EQ(centringSpringForce(kNaN, 1.0F).constantLevel, 0.0F);
+    EXPECT_FLOAT_EQ(centringSpringForce(50.0F, kNaN).constantLevel, 0.0F);
 }
 
 // Only the targets whose own software had one: the G25 and G27, not the G920 or G923.
@@ -128,31 +129,35 @@ TEST(CentringSpring, TheMappingWritesAndReadsIt) {
     EXPECT_FALSE(writeMapping(base, model).error.empty());
 }
 
-// Played in its own slot, through the limiter (the cap holds its saturation), once: nothing changed, nothing re-sent.
+// Played in its own slot as a constant force, through the limiter (its cap and slew), re-sent as the wheel moves at
+// most every minUpdateNs; nothing changed, nothing re-sent.
 TEST(CentringSpring, PlaysInItsOwnSlotThroughTheLimiter) {
     RecordingSink sink;
     FfbController controller(sink, limits(0.6F));
     controller.update(0);
     EXPECT_TRUE(sink.plays.empty());   // off until set
-    controller.setCentringSpring(30.0F);
+    controller.setCentringSpring(100.0F);
+    controller.setSteering(0.9F);
     controller.update(1 * kMs);
     ASSERT_EQ(sink.plays.size(), 1U);
     EXPECT_EQ(sink.plays[0].slot, IFfbSink::kCentringSpringSlot);
-    const FfbEffect& sent = sink.plays[0].effect;
-    EXPECT_EQ(sent.type, FfbEffectType::Spring);
-    EXPECT_FLOAT_EQ(sent.condition.positiveCoefficient, 0.3F);
-    EXPECT_FLOAT_EQ(sent.condition.positiveSaturation, 0.6F);   // the cap
+    EXPECT_EQ(sink.plays[0].effect.type, FfbEffectType::Constant);
+    EXPECT_FLOAT_EQ(sink.plays[0].effect.constantLevel, 0.0F);   // starts from none: the slew
     EXPECT_TRUE(controller.centringSpringPlaying());
-    controller.update(100 * kMs);
+    controller.update(2 * kMs);   // within minUpdateNs: held back
     EXPECT_EQ(sink.plays.size(), 1U);
-
-    controller.setCentringSpring(60.0F);   // stronger: sent again
+    for (std::uint64_t t = 5; t <= 100; t += 4) controller.update(t * kMs);
+    EXPECT_FLOAT_EQ(sink.plays.back().effect.constantLevel, 0.6F);   // 0.9 asked, the cap
+    const std::size_t settled = sink.springPlays();
     controller.update(200 * kMs);
-    ASSERT_EQ(sink.springPlays(), 2U);
-    EXPECT_FLOAT_EQ(sink.plays.back().effect.condition.positiveCoefficient, 0.6F);
+    EXPECT_EQ(sink.springPlays(), settled);   // nothing changed
+
+    controller.setSteering(-0.2F);   // turned left: the force follows, towards the centre
+    for (std::uint64_t t = 204; t <= 300; t += 4) controller.update(t * kMs);
+    EXPECT_NEAR(sink.plays.back().effect.constantLevel, -0.2F, 1e-4F);
 
     controller.setCentringSpring(0.0F);    // off: stopped
-    controller.update(300 * kMs);
+    controller.update(400 * kMs);
     ASSERT_EQ(sink.stops.size(), 1U);
     EXPECT_EQ(sink.stops[0], IFfbSink::kCentringSpringSlot);
     EXPECT_FALSE(controller.centringSpringPlaying());

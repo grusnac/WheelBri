@@ -118,6 +118,7 @@ std::vector<std::string> telemetryColumns() {
     for (const char* name : {"raw_buttons", "raw_hat", "steer", "throttle", "brake", "clutch", "buttons", "hat",
                              "out_steer", "out_throttle", "out_brake", "out_clutch", "out_buttons", "out_hat",
                              "out_combined", "pedals", "rgt_mode", "left_lever", "right_lever", "out_right_lever",
+                             "handbrake", "out_handbrake",
                              "ffb_packets", "ffb_age_ms", "ffb_watchdog", "ffb_plays", "ffb_failures"}) {
         columns.emplace_back(name);
     }
@@ -205,6 +206,7 @@ bool TelemetryRecorder::openDay(const std::string& day, const bool continued, st
     const Target targets[] = {
         {&samples_, &samplesPath_, kSamplesComponent,
          {format,
+          // NOLINTNEXTLINE(bugprone-suspicious-missing-comma): each line is one literal split for width
           "keys: t_ms = since the session started; raw_* = the physical wheel as the OS reports it (axes -1..1, "
           "buttons bit n = button n, hex); steer..hat = after mapping; out_* = what the emulated wheel reports to the "
           "game (out_combined = the G25's and G27's Slider 0; pedals = combined: out_throttle carries throttle and "
@@ -212,6 +214,8 @@ bool TelemetryRecorder::openDay(const std::string& day, const bool continued, st
           "keys, the RGT only: rgt_mode = its axes and pedal set as reported (5axes_clutch, 5axes_levers, "
           "3axes_levers, 2axes_levers); left_lever / right_lever = after mapping; out_right_lever = its Slider 1; "
           "out_brake = Y, out_throttle = Rz, out_clutch = Slider 0 (the left lever with 5axes_levers); no pedals key",
+          "keys, the TMX only: handbrake = its TSS Handbrake's lever after mapping (0..1), out_handbrake = what that "
+          "device reports (0..65535, 65535 released)",
           "keys: sN_* = force feedback slot N while it is used: sN_state w = the game wants it playing, p = playing "
           "on the wheel; sN_req = what the game asked for, sN_out = what reached the wheel (signed force for "
           "constant, strength for the others); period_us / work_us = the loop"}},
@@ -355,7 +359,8 @@ bool TelemetryRecorder::changed(const TelemetrySample& sample, const std::string
     const WheelState& s = sample.state;
     if (moved(s.steering, lastState_.steering) || moved(s.throttle, lastState_.throttle) ||
         moved(s.brake, lastState_.brake) || moved(s.clutch, lastState_.clutch) ||
-        moved(s.leftLever, lastState_.leftLever) || moved(s.rightLever, lastState_.rightLever)) {
+        moved(s.leftLever, lastState_.leftLever) || moved(s.rightLever, lastState_.rightLever) ||
+        moved(s.handbrake, lastState_.handbrake)) {
         return true;
     }
     // Emulated wheel units: the same threshold on a 16-bit range, at least one count.
@@ -402,6 +407,10 @@ void TelemetryRecorder::writeSample(const TelemetrySample& sample) {
                 static_cast<long>(sample.report.rightLever));
     } else {
         appendf(k, " pedals=%s", sample.combinedPedals ? "combined" : "separate");
+    }
+    if (sample.handbrake) {
+        appendf(k, " handbrake=%.4f out_handbrake=%ld", static_cast<double>(sample.state.handbrake),
+                static_cast<long>(sample.report.handbrake));
     }
 
     const FfbController* const ffb = sample.ffb;

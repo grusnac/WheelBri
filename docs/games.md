@@ -6,11 +6,12 @@ Using the app: [user-guide.md](user-guide.md); the Targets: [targets.md](targets
 
 | Game | Target | Mode Virtual | Mode Shim | Built-in profile |
 |---|---|---|---|---|
-| [Assetto Corsa Competizione](#assetto-corsa-competizione) | all four | works | not supported | none |
-| [DiRT Rally 2.0](#dirt-rally-20) | all four | works | not supported | none |
+| [Assetto Corsa Competizione](#assetto-corsa-competizione) | all four; TMX | works | not supported | none |
+| [DiRT Rally 2.0](#dirt-rally-20) | all four; TMX | works | not supported | none |
+| [GRID (2019)](#grid-2019) | TMX | works | not tried | none |
 | [NFS 2015](#nfs-2015) | G920 | works | works | pedal remap |
 | [NFS Payback](#nfs-payback) | G920 | works; needs G HUB | not recommended | 180 degrees |
-| [NFS Heat](#nfs-heat) | G920 | works | works | detection only (warns as a G923) |
+| [NFS Heat](#nfs-heat) | G920; TMX | works | works | detection only (warns as a G923) |
 | [NFS Unbound](#nfs-unbound) | G920 | works | works | its hidden settings: force 1.0, spring 0.8, rotation |
 | [Race Driver: GRID](#race-driver-grid) | G25; RGT | works (RGT: a lap and force feedback, with its friction set; buttons not checked) | works (32-bit; RGT not yet tried) | game files: replay controls; the RGT's friction |
 
@@ -22,6 +23,8 @@ G920 only, by themselves while the game runs.
 - **Set up:** pick the Target's preset in the game's controls. For the G25 and G27 use the Mapping tab's **Order:
   Native**: ACC's presets read the wheel's own button numbers.
 - **Mode Shim:** not supported by the game; use Mode Virtual.
+- **Target TMX:** its preset is in the list; the game has no H-pattern shifter or handbrake, so the TH8A and TSS
+  are not used here.
 - **Linux:** runs under Proton with Mode Virtual, all four Targets (Steam Deck, Game Mode too).
 - **TrueForce (Target G923, Windows):** ACC then plays its TrueForce force on your wheel. It sends no damping, as to
   a real G923.
@@ -42,6 +45,16 @@ G920 only, by themselves while the game runs.
 - **Target G923 with TrueForce on:** the game opens the TrueForce interface itself, so its force comes as one
   TrueForce force with a texture (Live tab: Steering force and Vibration). With TrueForce off, or as a G920, it sends
   its effects one by one: steering force and friction.
+- **Target TMX:** the game picks its TMX preset, and its `tm_shifter` and `tm_tss_hb` presets for the TH8A and the
+  TSS Handbrake when they are mapped (H-pattern with clutch, handbrake: nothing set by hand). With Thrustmaster's
+  own driver in place its force is about half and the friction comes as a damper
+  ([target-tmx.md](target-tmx.md#force-feedback)).
+
+## GRID (2019)
+
+- **Set up:** Target TMX; the game picks its TMX preset, and its presets for the TH8A and the TSS Handbrake when
+  they are mapped (gears, sequential on both, handbrake).
+- **Mode Shim:** not tried.
 
 ## NFS 2015
 
@@ -71,9 +84,11 @@ G920 only, by themselves while the game runs.
 - **Set up:** nothing; no Logitech software needed. Played at 360 degrees.
 - **Profile:** no values of its own; it is recognised when it starts, and the Games tab warns when the Target is the
   G923.
-- **Target:** G920. As a G923 the D-pad does nothing (the game predates the G923; real G923 owners report the same).
-- **Known:** light force feedback (rarely over 30%): raise the game's or the wheel's strength. It can stop until you
-  Alt+Tab, as in NFS 2015.
+- **Target:** G920, or TMX (the game lists it; both Modes). As a G923 the D-pad does nothing (the game predates the
+  G923; real G923 owners report the same).
+- **Force feedback:** constant force, spring, damper and two vibrations (sine, square), the same for the G920 and
+  the TMX; as the TMX the game's damper is about twice as strong. The constant force stays modest (up to about 50%):
+  raise the game's or the wheel's strength for more. It can stop until you Alt+Tab, as in NFS 2015.
 
 ## NFS Unbound
 
@@ -108,7 +123,11 @@ G920 only, by themselves while the game runs.
   the primary, where the wheel is listed.
 - **Buttons:** Instant Replay is Red 3. In a replay the wheel and pedals rewind and fast forward; pause, cameras and
   the Flashback are keys only (F1, F7/F8, F12).
-- **Known:** Alt+Tab in fullscreen crashes the game during a race (its own Direct3D 9 bug). Windowed
+- **Force feedback needs 144 Hz or less, and vsync on:** at a 300 Hz refresh rate the game's own force sum breaks
+  (it hands DirectInput -2147483648, not a force), with vsync on or off and with every Target: no force feedback at
+  all, or one stuck full force that WheelBri's guard fades out. 144 Hz with vsync on works.
+- **Known:** Alt+Tab in fullscreen during a race crashes the game (its own Direct3D 9 bug); pause first, then
+  Alt+Tab: no crash, forces off while paused and back on resume. Windowed
   (`fullscreen="false"` in `Documents\Codemasters\GRID\hardwaresettings\hardware_settings_config.xml`) may avoid it.
   For 1440p, delete `system\hardware_settings_restrictions.xml` (editing it crashed the game at start).
 

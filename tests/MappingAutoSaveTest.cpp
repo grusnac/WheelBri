@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Mapping tab saves as you change (service/src/MappingEditView.cpp, autoSave and undo): a change is written at
-// once (WheelBri's default stays as it is: the change goes to the user's own file), Undo goes back one change and
-// saves that, and the list starts again with another Target.
+// The Mapping tab saves as you change (service/src/MappingEditView.cpp, autoSave): a change is written at once
+// (WheelBri's default stays as it is: the change goes to the user's own file).
 
 #include "ConfigPicker.hpp"
 #include "MappingEditView.hpp"
@@ -124,15 +123,14 @@ protected:
     std::filesystem::path dir_;
 };
 
-// A change is saved at the next draw, into the user's own file (the default untouched); Undo goes back and saves that;
-// with nothing left to undo, Undo does nothing.
-TEST_F(MappingAutoSave, AChangeIsSavedAndUndoGoesBack) {
+// A change is saved at the next draw, into the user's own file (the default untouched). No Save, Revert or Undo.
+TEST_F(MappingAutoSave, AChangeIsSaved) {
     ConfigPicker picker(window_, settings());
     MappingEditView view(window_, dir_ / "rigs", dir_ / "app.ini", picker);
     frame(view);
-    ASSERT_NE(window_.find("saved"), nullptr);
-    EXPECT_EQ(window_.find("Save"), nullptr);     // no Save button
-    EXPECT_EQ(window_.find("Revert"), nullptr);   // Undo instead
+    EXPECT_EQ(window_.find("Save"), nullptr);
+    EXPECT_EQ(window_.find("Revert"), nullptr);
+    EXPECT_EQ(window_.find("Undo"), nullptr);
     const std::filesystem::path own = picker.ownPath();
     EXPECT_FALSE(std::filesystem::exists(own));
 
@@ -141,8 +139,6 @@ TEST_F(MappingAutoSave, AChangeIsSavedAndUndoGoesBack) {
     ASSERT_TRUE(std::filesystem::exists(own));
     EXPECT_EQ(read(dir_ / "config" / "g920.ini"), "[emulator]\n");   // WheelBri's default as it was
     EXPECT_TRUE(same(window_.buttonColour("Invert"), kOn));
-    const std::string inverted = read(own);
-    ASSERT_NE(window_.find("saved"), nullptr);
 
     // A new view on the same files sees the change: it was written, not just shown.
     {
@@ -151,39 +147,6 @@ TEST_F(MappingAutoSave, AChangeIsSavedAndUndoGoesBack) {
         frame(fresh);
         EXPECT_TRUE(same(window_.buttonColour("Invert"), kOn));
     }
-
-    ASSERT_TRUE(click(view, "Undo"));
-    frame(view);
-    EXPECT_FALSE(same(window_.buttonColour("Invert"), kOn));
-    EXPECT_NE(read(own), inverted);               // saved back
-    {
-        ConfigPicker again(window_, settings());
-        MappingEditView fresh(window_, dir_ / "rigs", dir_ / "app.ini", again);
-        frame(fresh);
-        EXPECT_FALSE(same(window_.buttonColour("Invert"), kOn));
-    }
-    const std::string undone = read(own);
-    ASSERT_TRUE(click(view, "Undo"));             // nothing left: the button is off, nothing changes
-    frame(view);
-    EXPECT_EQ(read(own), undone);
-}
-
-// Several changes go back one at a time, newest first.
-TEST_F(MappingAutoSave, UndoGoesBackOneChangeAtATime) {
-    ConfigPicker picker(window_, settings());
-    MappingEditView view(window_, dir_ / "rigs", dir_ / "app.ini", picker);
-    frame(view);
-    ASSERT_TRUE(click(view, "Invert"));
-    frame(view);
-    const std::string one = read(picker.ownPath());
-    ASSERT_TRUE(click(view, "Invert"));   // back off: a second change
-    frame(view);
-    const std::string two = read(picker.ownPath());
-    EXPECT_NE(one, two);
-    ASSERT_TRUE(click(view, "Undo"));
-    frame(view);
-    EXPECT_EQ(read(picker.ownPath()), one);
-    EXPECT_TRUE(same(window_.buttonColour("Invert"), kOn));
 }
 
 // The G25 shows its centring spring under the rotation (Logitech's software had one for it); a preset is saved to

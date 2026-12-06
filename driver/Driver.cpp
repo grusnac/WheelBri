@@ -26,6 +26,7 @@
 
 #include "wheelbri/ClassicFfb.hpp"
 #include "wheelbri/MakerFfb.hpp"
+#include "wheelbri/MakerPid.hpp"
 #include "wheelbri/FfbPacket.hpp"
 #include "wheelbri/HidWheelDevice.hpp"
 #include "wheelbri/HidPid.hpp"
@@ -390,9 +391,15 @@ public:
     std::unique_ptr<wheelbri::MakerFfb> makerFfb;
     // A maker's identity's (VirtualWheel::makerIdentity) feature reports, as written to it (MakerFeatures).
     wheelbri::MakerFeatures makerFeatures;
+    // A maker's identity with the maker's HID PID layout (VirtualWheel::makerPid: the TMX's "tmx-tm"): its reports
+    // translated to WheelBri's, for `pid` (MakerPid.hpp); null otherwise.
+    std::unique_ptr<wheelbri::MakerPid> makerPid;
 
     // A HID++ answer: an input report for the next read, before any state (and never dropped).
     void reply(Report report);
+
+    // The input report this device sends for `report`: the wheel's, or on an accessory's device the accessory's.
+    [[nodiscard]] Report reportFor(const wheelbri::TargetReport& report) const;
 
     // The latest input report (neutral until the service sends state).
     Report latestReport() {
@@ -493,7 +500,8 @@ private:
 
 struct DeviceContext {
     WDFDEVICE device;
-    const wheelbri::VirtualWheel* wheel;   // which wheel this device is (by its hardware id)
+    const wheelbri::VirtualWheel* wheel;   // which wheel this device is (by its hardware id); an accessory's: its target
+    const wheelbri::VirtualAccessory* accessory;   // an accessory's device (wheelbri\TM_TH8A, TM_TSS); null otherwise
     WCHAR product[64];               // the wheel's HID product string, 0-terminated
     WDFQUEUE readQueue;              // manual: IOCTL_HID_READ_REPORT waits here for the next state
     WDFQUEUE writeQueue;             // manual, TrueForce interface only: writes wait for their millisecond
@@ -510,9 +518,9 @@ namespace {
 // Answers `request` with `report` (HID input report).
 void completeRead(WDFREQUEST request, const Report& report);
 
-Link::Link(DeviceContext* device)
-    : device_(device), report_(wheelReport(wheelbri::neutralReport(), *device->wheel)) {
-    const wheelbri::VirtualWheel* wheel = device->wheel;
+Link::Link(DeviceContext* device) : device_(device), report_(reportFor(wheelbri::neutralReport())) {
+    // An accessory has no force feedback, HID++ or maker's reports: none of these.
+    const wheelbri::VirtualWheel* wheel = device->accessory != nullptr ? nullptr : device->wheel;
     if (wheel != nullptr && wheel->hidpp) {
         wheelbri::HidPp::Identity identity;
         identity.name = std::string(wheel->product);
@@ -535,6 +543,15 @@ Link::Link(DeviceContext* device)
             [this](const wheelbri::FfbPacket& p) { sendFfb(p); },
             [](const Level level, const std::string& line) { logLine(level, line); });
     }
+    if (wheel != nullptr && wheel->makerPid) makerPid = std::make_unique<wheelbri::MakerPid>(pid);
+}
+
+Report Link::reportFor(const wheelbri::TargetReport& report) const {
+    if (device_->accessory != nullptr) {
+        const auto packed = wheelbri::packAccessoryInput(*device_->accessory, report);
+        return Report(packed.begin(), packed.end());
+    }
+    return wheelReport(report, *device_->wheel);
 }
 
 void Link::reply(Report report) {
@@ -601,15 +618,21 @@ bool Link::start() {
         closeSockets();
         return false;
     }
+    // The wheel's state on 41329; an accessory takes the same StatePacket on a port of its own (41332, 41333), since
+    // the wheel's takes one reader.
+    const USHORT statePort = device_->accessory != nullptr ? device_->accessory->statePort : kStatePort;
     sockaddr_in local{};
     local.sin_family = AF_INET;
-    local.sin_port = htons(kStatePort);
+    local.sin_port = htons(statePort);
     local.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     // Exclusive: no other program can bind the same port beside it (SO_REUSEADDR) and read or steal the states.
     exclusivePort(stateSocket_);
     if (bind(stateSocket_, reinterpret_cast<sockaddr*>(&local), sizeof(local)) != 0) {
-        logLine(Level::Error, "cannot listen on 127.0.0.1:41329 (" + std::to_string(WSAGetLastError()) +
-                "): is the shim's game still running? Only one of them may run.");
+        logLine(Level::Error, "cannot listen on 127.0.0.1:" + std::to_string(statePort) + " (" +
+                                  std::to_string(WSAGetLastError()) +
+                                  (device_->accessory != nullptr
+                                       ? "): is another virtual " + std::string(device_->accessory->name) + " there?"
+                                       : "): is the shim's game still running? Only one of them may run."));
         closeSockets();
         return false;
     }
@@ -625,7 +648,8 @@ bool Link::start() {
     service.sin_family = AF_INET;
     service.sin_port = htons(kFfbPort);
     service.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    if (connect(ffbSocket_, reinterpret_cast<sockaddr*>(&service), sizeof(service)) != 0) {
+    if (device_->accessory == nullptr &&
+        connect(ffbSocket_, reinterpret_cast<sockaddr*>(&service), sizeof(service)) != 0) {
         logLine(Level::Warn, "cannot address the service's force feedback port 127.0.0.1:41330 (" +
                 std::to_string(WSAGetLastError()) + "): the game's force feedback will not reach the wheel");
     }
@@ -796,7 +820,7 @@ void Link::run(const SOCKET sock) {
                 lastState = now;
                 neutralSent = false;
                 if (hidpp) hidpp->setWheelRotation(packet->rotationDeg);
-                publish(wheelReport(packet->report, *device_->wheel));
+                publish(reportFor(packet->report));
             }
         } else if (now - lastState > kStaleMs && !neutralSent) {
             if (receiving) {
@@ -805,7 +829,7 @@ void Link::run(const SOCKET sock) {
             }
             receiving = false;
             neutralSent = true;
-            publish(wheelReport(wheelbri::neutralReport(), *device_->wheel));
+            publish(reportFor(wheelbri::neutralReport()));
         }
         if (now - lastTick >= 10) {
             lastTick = now;
@@ -863,6 +887,28 @@ void logRawReport(const char* who, const char* kind, const std::uint8_t reportId
         line += two;
     }
     logLine(n <= kRawShown ? Level::Info : Level::Debug, line);
+}
+
+// Every report request from the host, at trace only, whatever route its ID takes (one it does not know too): the ID,
+// its bytes, the room the caller gave, the status; for a feature read, what was answered. What a maker's own force
+// feedback driver asks of a virtual wheel: Thrustmaster's tmpid.dll crashed DiRT Rally 2.0 during its setup with the
+// virtual TMX (2026-12-06), whose HID PID reports are not Thrustmaster's.
+void traceRequest(const std::string_view wheel, const char* kind, const std::uint8_t reportId,
+                  const std::span<const std::uint8_t> data, const std::size_t room, const NTSTATUS status) {
+    if (!wheelbri::logLevelAllows(currentLevel(), Level::Trace)) return;
+    char head[160];
+    std::snprintf(head, sizeof(head), "%.*s %s id 0x%02x, %zu bytes, room %zu, status 0x%08lx:",
+                  static_cast<int>(wheel.size()), wheel.data(), kind, static_cast<unsigned>(reportId), data.size() + 1,
+                  room, static_cast<unsigned long>(status));
+    std::string line = head;
+    constexpr std::size_t kShown = 64;
+    for (std::size_t i = 0; i < data.size() && i < kShown; ++i) {
+        char two[4];
+        std::snprintf(two, sizeof(two), " %02x", static_cast<unsigned>(data[i]));
+        line += two;
+    }
+    if (data.size() > kShown) line += " ...";
+    logLine(Level::Trace, line);
 }
 
 // Output / feature reports written by the host: the input buffer holds [report ID, data...].
@@ -1116,10 +1162,56 @@ void trueForceControl(DeviceContext* ctx, WDFREQUEST request, const ULONG code) 
     WdfRequestComplete(request, status);
 }
 
+// An accessory's device (VirtualAccessory: the TMX's TH8A, TSS Handbrake): its descriptor, attributes and strings, its
+// input reports from its Link. It has no output or feature reports: writes and feature requests are refused.
+void accessoryControl(DeviceContext* ctx, WDFREQUEST request, const ULONG code) {
+    NTSTATUS status = STATUS_NOT_SUPPORTED;
+    switch (code) {
+        case IOCTL_HID_GET_DEVICE_DESCRIPTOR:
+            status = copyToRequest(request, &ctx->hidDescriptor, ctx->hidDescriptor.bLength);
+            break;
+        case IOCTL_HID_GET_DEVICE_ATTRIBUTES:
+            status = copyToRequest(request, &ctx->attributes, sizeof(HID_DEVICE_ATTRIBUTES));
+            break;
+        case IOCTL_HID_GET_REPORT_DESCRIPTOR: {
+            const auto descriptor = wheelbri::accessoryReportDescriptor(*ctx->accessory);
+            status = copyToRequest(request, descriptor.data(), descriptor.size());
+            break;
+        }
+        case IOCTL_HID_READ_REPORT:
+            if (ctx->link == nullptr) {   // being removed
+                status = STATUS_DEVICE_NOT_READY;
+                break;
+            }
+            ctx->link->answerRead(request);   // completes it now or when the next state arrives
+            return;
+        case IOCTL_UMDF_HID_GET_INPUT_REPORT:
+            if (ctx->link == nullptr) {
+                status = STATUS_DEVICE_NOT_READY;
+                break;
+            }
+            {
+                const auto report = ctx->link->latestReport();
+                status = copyToRequest(request, report.data(), report.size());
+            }
+            break;
+        case IOCTL_HID_GET_STRING:
+            status = getString(request, ctx);
+            break;
+        default:
+            break;
+    }
+    WdfRequestComplete(request, status);
+}
+
 VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULONG code) {
     DeviceContext* ctx = GetDeviceContext(WdfIoQueueGetDevice(queue));
     if (ctx->trueForce != nullptr) {
         trueForceControl(ctx, request, code);
+        return;
+    }
+    if (ctx->accessory != nullptr) {
+        accessoryControl(ctx, request, code);
         return;
     }
     NTSTATUS status = STATUS_NOT_IMPLEMENTED;
@@ -1132,6 +1224,8 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
     }
     std::uint8_t reportId = 0;
     std::span<const std::uint8_t> data;
+    const char* traced = nullptr;   // a report request: traceRequest before it completes
+    std::size_t room = 0;
     switch (code) {
         case IOCTL_HID_GET_DEVICE_DESCRIPTOR:
             status = copyToRequest(request, &ctx->hidDescriptor, ctx->hidDescriptor.bLength);
@@ -1154,6 +1248,8 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
         case IOCTL_HID_WRITE_REPORT:
         case IOCTL_UMDF_HID_SET_OUTPUT_REPORT:
             status = readWrittenReport(request, reportId, data);
+            traced = "output";
+            room = data.size() + 1;
             if (NT_SUCCESS(status)) {
                 const wheelbri::ReportRoute route = wheelbri::routeReport(*ctx->wheel, reportId);
                 if (route.to == wheelbri::ReportRoute::To::HidPp && ctx->link->hidpp) {
@@ -1170,26 +1266,35 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
                     std::copy(data.begin(), data.end(), command.begin() + 1);
                     ctx->link->classicFfb->command(command, nowMs());
                 } else if (route.to == wheelbri::ReportRoute::To::Maker) {
-                    logRawReport("rgt-tm", "output", reportId, data);
-                    if (ctx->link->makerFfb) {
+                    logRawReport(std::string(wheelbri::makerLogLabel(*ctx->wheel)).c_str(), "output", reportId, data);
+                    if (ctx->link->makerFfb) {   // the RGT's force report
                         Report report(data.size() + 1);
                         report[0] = reportId;
                         std::copy(data.begin(), data.end(), report.begin() + 1);
                         ctx->link->makerFfb->output(report, nowMs());
                     }
+                    // The TMX's: Thrustmaster's HID PID reports, as WheelBri's for HidPid.
+                    if (ctx->link->makerPid) ctx->link->makerPid->output(reportId, data, nowMs());
                 }
                 WdfRequestSetInformation(request, data.size() + 1);
             }
             break;
         case IOCTL_UMDF_HID_SET_FEATURE:
             status = readWrittenReport(request, reportId, data);
+            traced = "feature";
+            room = data.size() + 1;
             if (NT_SUCCESS(status)) {
                 const wheelbri::ReportRoute route = wheelbri::routeReport(*ctx->wheel, reportId);
                 if (route.to == wheelbri::ReportRoute::To::Pid) ctx->link->pid.setFeature(route.id, data, nowMs());
                 if (route.to == wheelbri::ReportRoute::To::Classic) logRawReport("classic", "feature", reportId, data);
                 if (route.to == wheelbri::ReportRoute::To::Maker) {
-                    ctx->link->makerFeatures.written(reportId, data);   // a read gives it back, as a real device
-                    logRawReport("rgt-tm", "feature", reportId, data);
+                    if (ctx->link->makerPid) {
+                        ctx->link->makerPid->setFeature(reportId, data, nowMs());   // HidPid's effect blocks
+                    } else {
+                        ctx->link->makerFeatures.written(reportId, data);   // a read gives it back, as a real device
+                    }
+                    logRawReport(std::string(wheelbri::makerLogLabel(*ctx->wheel)).c_str(), "feature", reportId,
+                                 data);
                 }
                 WdfRequestSetInformation(request, data.size() + 1);
             }
@@ -1200,8 +1305,10 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
             size_t inSize = 0;
             PVOID out = nullptr;
             size_t outSize = 0;
+            traced = "feature get";
             status = WdfRequestRetrieveOutputBuffer(request, 1, &out, &outSize);
             if (!NT_SUCCESS(status)) break;
+            room = outSize;
             if (NT_SUCCESS(WdfRequestRetrieveInputBuffer(request, 1, &in, &inSize))) {
                 reportId = static_cast<const std::uint8_t*>(in)[0];
             }
@@ -1213,10 +1320,11 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
                 written = ctx->link->pid.getFeature(route.id, answer);
                 if (written > 0) answer[0] = wheelbri::wirePidId(*ctx->wheel, route.id);
             } else if (route.to == wheelbri::ReportRoute::To::Maker) {
-                // What was last written to it, else as the real wheel answered at plug-in; anything else unanswered.
-                // Logged either way (the answer, or just the ID asked for).
-                written = ctx->link->makerFeatures.read(*ctx->wheel, reportId, answer);
-                logRawReport("rgt-tm", "feature get", reportId,
+                // The TMX's: its effect blocks (MakerPid). The RGT's: what was last written to it, else as the real
+                // wheel answered at plug-in. Anything else unanswered. Logged either way (the answer, or just the ID).
+                written = ctx->link->makerPid ? ctx->link->makerPid->getFeature(reportId, answer)
+                                              : ctx->link->makerFeatures.read(*ctx->wheel, reportId, answer);
+                logRawReport(std::string(wheelbri::makerLogLabel(*ctx->wheel)).c_str(), "feature get", reportId,
                              written > 1 ? std::span<const std::uint8_t>(answer.data() + 1, written - 1)
                                          : std::span<const std::uint8_t>());
             }
@@ -1225,6 +1333,7 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
             } else {
                 WdfRequestSetInformation(request, written);
                 status = STATUS_SUCCESS;
+                if (written > 1) data = std::span<const std::uint8_t>(answer.data() + 1, written - 1);
             }
             break;
         }
@@ -1240,6 +1349,7 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
             status = STATUS_NOT_IMPLEMENTED;
             break;
     }
+    if (traced != nullptr) traceRequest(ctx->wheel->instancePrefix, traced, reportId, data, room, status);
     WdfRequestComplete(request, status);
 }
 
@@ -1272,7 +1382,10 @@ VOID EvtDeviceCleanup(WDFOBJECT object) {
         logLine(Level::Info, "virtual TrueForce interface removed");
         return;
     }
-    logLine(Level::Info, "virtual " + (ctx->wheel != nullptr ? std::string(ctx->wheel->instancePrefix) : "wheel") +
+    logLine(Level::Info, "virtual " +
+                             (ctx->accessory != nullptr ? std::string(ctx->accessory->name)
+                              : ctx->wheel != nullptr   ? std::string(ctx->wheel->instancePrefix)
+                                                        : std::string("wheel")) +
                              " removed");
 }
 
@@ -1295,8 +1408,11 @@ NTSTATUS EvtDeviceAdd(WDFDRIVER, PWDFDEVICE_INIT init) {
     const std::string id = hardwareId(init);
     // wheelbri\G923_TF: that wheel's TrueForce interface (TrueForce.hpp), a device of its own.
     const wheelbri::VirtualWheel* trueForceOf = wheelbri::trueForceWheelForHardwareId(id);
-    const wheelbri::VirtualWheel* wheel =
-        trueForceOf != nullptr ? trueForceOf : wheelbri::virtualWheelForHardwareId(id);
+    // wheelbri\TM_TH8A, wheelbri\TM_TSS: a target's accessory (VirtualAccessory), a device of its own.
+    const wheelbri::VirtualAccessory* accessory = wheelbri::virtualAccessoryForHardwareId(id);
+    const wheelbri::VirtualWheel* wheel = accessory != nullptr ? wheelbri::virtualWheel(accessory->profile)
+                                          : trueForceOf != nullptr ? trueForceOf
+                                                                   : wheelbri::virtualWheelForHardwareId(id);
     if (wheel == nullptr) {
         logLine(Level::Warn, "hardware id '" + id + "' is not a known wheel: presenting the G920");
         wheel = wheelbri::virtualWheel("g920");
@@ -1319,17 +1435,19 @@ NTSTATUS EvtDeviceAdd(WDFDRIVER, PWDFDEVICE_INIT init) {
     DeviceContext* ctx = GetDeviceContext(device);
     ctx->device = device;
     ctx->wheel = wheel;
+    ctx->accessory = accessory;
     ctx->link = nullptr;
     ctx->trueForce = nullptr;
+    const std::string_view product = accessory != nullptr ? accessory->product : wheel->product;
     RtlZeroMemory(ctx->product, sizeof(ctx->product));
-    for (std::size_t i = 0; i < wheel->product.size() && i + 1 < std::size(ctx->product); ++i) {
-        ctx->product[i] = static_cast<WCHAR>(wheel->product[i]);
+    for (std::size_t i = 0; i < product.size() && i + 1 < std::size(ctx->product); ++i) {
+        ctx->product[i] = static_cast<WCHAR>(product[i]);
     }
 
     RtlZeroMemory(&ctx->attributes, sizeof(ctx->attributes));
     ctx->attributes.Size = sizeof(HID_DEVICE_ATTRIBUTES);
-    ctx->attributes.VendorID = wheel->vendorId;
-    ctx->attributes.ProductID = wheel->productId;
+    ctx->attributes.VendorID = accessory != nullptr ? accessory->vendorId : wheel->vendorId;
+    ctx->attributes.ProductID = accessory != nullptr ? accessory->productId : wheel->productId;
     ctx->attributes.VersionNumber = 0x0100;
 
     RtlZeroMemory(&ctx->hidDescriptor, sizeof(ctx->hidDescriptor));
@@ -1339,8 +1457,9 @@ NTSTATUS EvtDeviceAdd(WDFDRIVER, PWDFDEVICE_INIT init) {
     ctx->hidDescriptor.bNumDescriptors = 1;
     ctx->hidDescriptor.DescriptorList[0].bReportType = 0x22;
     ctx->hidDescriptor.DescriptorList[0].wReportLength = static_cast<USHORT>(
-        trueForceOf != nullptr ? wheelbri::trueForceReportDescriptor().size()
-                               : wheelbri::reportDescriptorFor(*wheel).size());
+        accessory != nullptr     ? wheelbri::accessoryReportDescriptor(*accessory).size()
+        : trueForceOf != nullptr ? wheelbri::trueForceReportDescriptor().size()
+                                 : wheelbri::reportDescriptorFor(*wheel).size());
 
     WDF_IO_QUEUE_CONFIG queueConfig;
     WDF_IO_QUEUE_CONFIG_INIT_DEFAULT_QUEUE(&queueConfig, WdfIoQueueDispatchParallel);
@@ -1371,8 +1490,11 @@ NTSTATUS EvtDeviceAdd(WDFDRIVER, PWDFDEVICE_INIT init) {
     }
     ctx->link = new Link(ctx);
     char ids[16];
-    std::snprintf(ids, sizeof(ids), "%04X PID %04X", wheel->vendorId, wheel->productId);
-    logLine(Level::Info, "virtual " + std::string(wheel->instancePrefix) + " added (" + id + ": VID " + ids + ")");
+    std::snprintf(ids, sizeof(ids), "%04X PID %04X", ctx->attributes.VendorID, ctx->attributes.ProductID);
+    const std::string name = accessory != nullptr ? std::string(accessory->name) + " (the " +
+                                                        std::string(wheel->instancePrefix) + "'s)"
+                                                  : std::string(wheel->instancePrefix);
+    logLine(Level::Info, "virtual " + name + " added (" + id + ": VID " + ids + ")");
     return STATUS_SUCCESS;
 }
 

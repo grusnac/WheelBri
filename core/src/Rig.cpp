@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <map>
 #include <set>
 #include <span>
 #include <sstream>
@@ -102,6 +103,36 @@ std::string controlText(const RigControl& control) {
 
 std::optional<std::string> readFile(const std::filesystem::path& path) { return readFileText(path); }
 
+// The device_N number of a section name; nullopt for anything else ("device_x", "device_", too many digits).
+std::optional<unsigned> deviceNumberOf(const std::string& section) {
+    constexpr std::string_view kPrefix = "device_";
+    if (section.rfind(kPrefix, 0) != 0 || section.size() == kPrefix.size() || section.size() > kPrefix.size() + 6) {
+        return std::nullopt;
+    }
+    unsigned number = 0;
+    for (std::size_t i = kPrefix.size(); i < section.size(); ++i) {
+        if (std::isdigit(static_cast<unsigned char>(section[i])) == 0) return std::nullopt;
+        number = number * 10 + static_cast<unsigned>(section[i] - '0');
+    }
+    return number;
+}
+
+// The sections in the rig's order: device_1, device_2, ... device_10 by number (the ini's own order is by text, which
+// puts device_10 before device_2), then any other section by name.
+using Section = std::map<std::string, std::map<std::string, std::string>>::value_type;
+
+std::vector<const Section*> rigOrder(const IniDocument& ini) {
+    std::vector<const Section*> order;
+    for (const auto& entry : ini.sections()) order.push_back(&entry);
+    std::stable_sort(order.begin(), order.end(), [](const Section* a, const Section* b) {
+        const std::optional<unsigned> na = deviceNumberOf(a->first);
+        const std::optional<unsigned> nb = deviceNumberOf(b->first);
+        if (na.has_value() != nb.has_value()) return na.has_value();
+        return na && *na < *nb;   // equal numbers and other sections keep their order (by text)
+    });
+    return order;
+}
+
 }  // namespace
 
 const RigDevice* Rig::find(const DeviceId& id) const {
@@ -127,7 +158,9 @@ const RigDevice* Rig::wheel() const {
 
 RigResult loadRig(const IniDocument& ini) {
     RigResult result;
-    for (const auto& [section, keys] : ini.sections()) {
+    for (const Section* const entry : rigOrder(ini)) {
+        const std::string& section = entry->first;
+        const auto& keys = entry->second;
         if (section.rfind("device_", 0) != 0) {
             result.errors.push_back("unknown section [" + section + "]");
             continue;

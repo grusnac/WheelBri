@@ -144,6 +144,32 @@ TEST(UhidWheel, CreatesAThrustmasterRgtOnTheVirtualBusWithTheProtonDescriptor) {
     EXPECT_NE(packed.bytes[9] | (packed.bytes[10] << 8), atRest.bytes[9] | (atRest.bytes[10] << 8));   // Slider 1
 }
 
+// The TMX on the virtual bus too (the out-of-tree hid-t150 matches 044F:B67F on USB only), with its own descriptor
+// (four axes: brake Y, throttle Rz, clutch Slider) and report.
+TEST(UhidWheel, CreatesAThrustmasterTmxOnTheVirtualBus) {
+    const VirtualWheel& wheel = *virtualWheel("tm_tmx");
+    Kernel k(wheel);
+    ASSERT_TRUE(k.device.create());
+    ASSERT_EQ(k.written.size(), 2U);
+    const auto& create = k.written[0].u.create2;
+    EXPECT_EQ(create.vendor, 0x044FU);
+    EXPECT_EQ(create.product, 0xB67FU);
+    EXPECT_EQ(create.bus, 0x06);   // BUS_VIRTUAL
+    EXPECT_STREQ(reinterpret_cast<const char*>(create.name), "Thrustmaster TMX Racing Wheel");
+    const auto descriptor = protonReportDescriptor(wheel);
+    ASSERT_EQ(create.rd_size, descriptor.size());
+    EXPECT_EQ(std::memcmp(create.rd_data, descriptor.data(), descriptor.size()), 0);
+
+    k.written.clear();
+    TargetReport report = neutralReport();
+    report.brake = 1000;
+    ASSERT_TRUE(k.device.submit(report, false));
+    ASSERT_EQ(k.written.size(), 1U);
+    const InputReport packed = packInputFor(wheel, report);
+    ASSERT_EQ(k.written[0].u.input2.size, packed.size);
+    EXPECT_EQ(std::memcmp(k.written[0].u.input2.data, packed.bytes.data(), packed.size), 0);
+}
+
 TEST(UhidWheel, CreatesALogitechG920WithTheProtonDescriptor) {
     Kernel k;
     ASSERT_TRUE(k.device.create());

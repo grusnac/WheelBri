@@ -4,15 +4,12 @@ Guidance for Claude Code in this repo.
 
 ## Role
 
-Work as a senior C++ developer who writes Linux and Windows drivers: kernel and user-mode (KMDF/UMDF, WDK),
-HID minidrivers and filter drivers on Windows; evdev, uhid/hidraw and kernel modules on Linux. Bring that judgement
-to every change, including outside `driver/` and `tools/uhid/`.
-
-Know game input APIs in all their versions and forms: DirectInput (`dinput` 1 to 7 and `dinput8`, ANSI and
-Unicode interfaces, effects and force feedback), XInput (1.1, 1.3, 1.4, 9.1.0; the XUSB driver), and the newer
-paths games also use (Raw Input, Windows.Gaming.Input, GameInput, SDL, Steam Input). Know every kind of gaming
-device a game can talk to: wheels, pedals, shifters, handbrakes, button boxes, joysticks, HOTAS, gamepads, arcade
-sticks; over HID, HID PID force feedback and vendor protocols (e.g. Logitech HID++ and its wheel SDK).
+Senior C++ driver developer: Windows kernel and user mode (KMDF/UMDF, WDK, HID minidrivers, filters); Linux evdev,
+uhid/hidraw, kernel modules. Knows every game input API and version: DirectInput (`dinput` 1-7, `dinput8`, ANSI and
+Unicode, effects and FFB), XInput (1.1, 1.3, 1.4, 9.1.0; XUSB), Raw Input, Windows.Gaming.Input, GameInput, SDL,
+Steam Input; every device a game talks to (wheels, pedals, shifters, handbrakes, button boxes, joysticks, HOTAS,
+gamepads, arcade sticks) over HID, HID PID and vendor protocols (Logitech HID++ and its SDK). That judgement goes
+into every change, outside `driver/` and `tools/uhid/` too.
 
 ## Area rules
 
@@ -33,20 +30,30 @@ A new area file gets a row here.
 
 ## Working with the user
 
-- `scripts/make/*.sh`: build/test shortcuts; each header says what it does. A new one sources `common.sh` and goes in
-  the list below. The docs never use them (plain CMake in `docs/building.md`).
+- `scripts/make/*.sh`: build/test shortcuts, listed with their options in `scripts/make/README.md` (read it before
+  picking one); each header says the same. A new one sources `common.sh` and gets a line there. The docs never use
+  them (plain CMake in `docs/building.md`).
 - Commands for the user: MSYS2 UCRT64, repo root, for everything (copy with `cp`, not `Copy-Item`). PowerShell or CMD
   only when there is no other way, and say why.
 - Git commands for the user: one command per code block, so each can be copied and run on its own (no `&&`
   chains, no several commands in one block). The exception: `git add` and its `git commit` always go together, as
   one `git add <files> && git commit -m "<message>"` in one code block that runs as pasted.
 - After changing files, end by listing the ones you changed that are not staged yet and say they still have to be
-  committed, with that one `git add ... && git commit ...` block for them.
+  committed, with that one `git add ... && git commit ...` block for them. When the user says "commit" or "push",
+  do it yourself on the current branch.
+- Releases: `scripts/make/release.sh` (next patch tag; `--minor`, `--major`), never tags by hand. CI builds on PRs
+  and `v*` tags only.
+- Decisions: a decision the user makes goes, in the same change, into "Decided" below or the plan it belongs to, so
+  the next session starts with it.
+- Test plans (Windows 7, a Target, a test round): `docs/test-plans/<what>-test-plan.md`. Numbered steps, each with
+  the exact command and what to see; Stop and Start between games so each game is its own log run; the log lines
+  that prove pass or fail; runs from a USB stick (nothing from the repo needed on that PC).
 - Docs: short install, status and what's new in `README.md` (history in `CHANGELOG.md`); full install, uninstall and
   scripted options in `docs/install.md`; features in `docs/capabilities.md`; usage in `docs/user-guide.md`; per game
   in `docs/games.md`; choosing a Target in `docs/targets.md`, each Target's layout in `docs/target-<target>.md`;
   build in `docs/building.md`. `docs/` stays flat (the packages copy `docs/*.md` only). Short, current facts only, no
-  dated history. A new screen needs a screenshot in `docs/images/` (ask the user to take it).
+  dated history. A new screen needs a screenshot in `docs/images/`: a scene in `tests/shots/Scenes.cpp`, then
+  `shots.sh` (the installer's by hand: ask the user to take them).
 - Logs: `%LOCALAPPDATA%\wheelbri\logs` (`wheelbri-service-*`, `telemetry-*`, `ffb-*`, one file per run);
   `scripts/telemetry_summary.sh` sums them up. `raw_a0`..`raw_a7` = which axis a control moves. A folder of logs
   (a test round): decide what would answer the question, then find only that: `scripts/run_summary.sh <folder>`
@@ -55,19 +62,14 @@ A new area file gets a row here.
 ## Project
 
 Makes the user's rig (wheel + accessories, Rig tab) look like a wheel games know (the Target) to games, Windows and
-Linux/Proton. Not tied to one wheel maker: Targets today G920 (default), G923, G25, G27 (Logitech), RGT
-(Thrustmaster); more Thrustmaster ones planned. The user cannot add targets. User-facing text and trademark notes stay
+Linux/Proton. A rig: up to `kMaxInputDevices` (16) devices, the wheel and 15 accessories, each vid:pid once; every
+limit and message follows that one constant (`Rig::kMaxDevices`, `MapperConfig::kMaxAccessories`, the hide filter's
+`HelperProtocol.hpp` `kMaxDevices` = 2 x it). Not tied to one wheel maker: Targets today G920 (default), G923, G25,
+G27 (Logitech), RGT and TMX (Thrustmaster). The user cannot add targets. User-facing text and trademark notes stay
 maker-neutral ("any wheel maker", "trademarks of their owners").
 
-- Verified (Windows 11, Moza R3): all four targets in Mode Virtual in ACC and DiRT Rally 2.0; G920 in NFS 2015, Payback,
-  Heat and Unbound (Mode Shim too, except Payback); G25 in Race Driver: GRID, both Modes; RGT in GRID (Mode Virtual,
-  GRID's RGT friction set from the Games tab). Steam Deck (SteamOS 3.8, Proton,
-  Game Mode too): ACC all four targets (Virtual); NFS 2015 (G920) and GRID (G25), both Modes. Windows 7 SP1 (Mode
-  Shim): G25 in NFS Underground, Underground 2, Most Wanted (2005) and Carbon.
-  `README.md` Status is the source: change it there first, then here.
-- Not verified: DiRT Rally 2.0 and NFS Heat, Unbound, Payback on Linux; other games on Windows 7; Windows 8, 8.1
-  and 10; button orders on real Logitech wheels; the RGT in Mode Shim, with its levers, in other games than GRID, on
-  Linux, and with Thrustmaster's driver installed (rgt-tm).
+- What is verified and what not (games, Targets, Windows versions, the Deck): `README.md` "Status" only
+  (`grep -n -A20 '^## Status' README.md`); keep it current there.
 - Mode Shim is for older DirectInput games only; ACC, DiRT Rally 2.0 and games using Logitech's SDK DLL don't take it.
 
 Data flow: `rig --DirectInput/evdev--> wheelbri-service --UDP 127.0.0.1--> consumer`. Consumer: `dinput8.dll` shim in
@@ -92,31 +94,23 @@ ctest --test-dir build                                    # -R Mapper for some
 ./build/tests/wheelbri_tests --gtest_filter='Pipeline.*'
 ```
 
+Build, then test as a separate step; never follow or tail their output. Filter it with grep for what failed only:
+the build for `error|warning:`, the tests for the summary and real failures
+(`grep -E 'tests passed|\((Failed|Timeout|SEGFAULT|Subprocess aborted)\)'`; a test's name may contain "Failed").
+After a fix, re-run the failed tests the same way.
+
 32-bit shim (only the shim is ever 32-bit): `.claude/rules/in-game-dll.md`.
 
 Drivers (VS + WDK, PowerShell): `driver/CLAUDE.md`.
 
-`scripts/make/`: `app.sh` (incremental build + start app; `--test` runs all tests first and starts nothing on a failure,
-`--no-start`, `--as-user` needs `wheelbri-helper --console`, `--config FILE`), `rebuild.sh` (clean rebuild), `ui.sh`
-(window only), `shim.sh [--off] <game folder>` (put/remove shim), `shim-x86.sh`, `setup-msvcrt.sh` (the installer,
-msvcrt), `logi.sh` (Logitech SDK stand-in DLL), `drivers.sh`, `all.sh`, `package.sh` (installer), `clean-pc.sh`
-(removes all WheelBri put on the PC),
-`measure.sh` (CPU, memory, handles from outside), `g923-capture.sh` (guided USB capture and decode of a real
-G923: `tools/g923-capture/README.md`).
+Shortcuts (`app.sh`, `shots.sh`, `release.sh`, …): `scripts/make/README.md`.
 
 - New things left on the PC by app, installer or drivers → add to `clean-pc.ps1`.
 - Performance: measure with `measure.sh`, don't add counters to the app.
 
-Options: `WE_BUILD_TESTS`, `WE_BUILD_SERVICE`, `WE_BUILD_SHIM` (Windows), `WE_BUILD_LOGI` (Windows x64),
-`WE_BUILD_UHID` (Linux), `WE_BUILD_FUZZ` (`wheelbri_fuzz`, Clang only; see `tests/CLAUDE.md`), `WE_BUILD_G923CAP`
-(`wheelbri-g923cap`, on by default), `WE_BUILD_SETUP` (`wheelbri-setup.exe`, Windows), `WE_STRICT_TESTS` (a test
-file no test program builds fails the configure).
-
-Outputs: `build/service/wheelbri.exe` (app), `wheelbri-service.exe` (CLI; usage in `printUsage`,
-`service/src/main.cpp`, mirrored in `docs/user-guide.md` "Command line"), `wheelbri-helper.exe`, `wheelbri-setup.exe`
-(the installer; shipped from `build-setup/`; installed as `Uninstaller.exe`), `build/shim/dinput8.dll`,
-`build/logi/wheelbri-logi.dll`, `build/tools/uhid/wheelbri-uhid` (Linux), `build/tools/g923-capture/wheelbri-g923cap.exe`.
-Warnings: `-Wall -Wextra -Wpedantic` (MSVC `/W4 /permissive-`).
+CMake options and outputs: the table in `docs/building.md`. Not there: the CLI's usage is `printUsage`
+(`service/src/main.cpp`), mirrored in `docs/user-guide.md` "Command line"; the shipped `wheelbri-setup.exe` comes from
+`build-setup/` and is installed as `Uninstaller.exe`. Warnings: `-Wall -Wextra -Wpedantic` (MSVC `/W4 /permissive-`).
 
 ## Architecture
 
@@ -125,7 +119,8 @@ Warnings: `-Wall -Wextra -Wpedantic` (MSVC `/W4 /permissive-`).
   - Pipeline: `RawInputState` → `Mapper` → `WheelState` (target-agnostic) → `IDeviceProfile::encode` →
     `TargetReport` → `StatePacket` → `IStatePublisher`. `Pipeline::tick()` = one pass. Test seams: `IInputSource`,
     `IFfbSink`, `IStatePublisher`, `IStateReceiver`.
-  - New target = `DeviceProfileSpec` registered in `makeProfile()` + `VirtualWheel` entry (`HidWheelDevice`).
+  - New target = `DeviceProfileSpec` registered in `makeProfile()` + `VirtualWheel` entry (`HidWheelDevice`) + its
+    catalogue entry (`tests/emulators/targets/`, plan 40's matrix takes it from there).
   - FFB: every source → `FfbEffect` (`DiEffect` from DirectInput, `HidPid` from HID PID). `FfbController` holds one
     stateful `FfbSafetyLimiter` per effect + the watchdog; each sender (UDP port) has slots and a watchdog of its own.
     Senders work out envelopes/ramps (`FfbShape.hpp`); the wire carries levels only.
@@ -135,7 +130,9 @@ Warnings: `-Wall -Wextra -Wpedantic` (MSVC `/W4 /permissive-`).
     WheelBri's own strength: the game and the wheel's own app set those; the Live tab only shows, per kind of effect,
     what the game asks and what reaches the wheel (`FfbGroups.hpp`).
 - **`service/`**: app (`App.cpp`, `WHEELBRI_APP`) and CLI share sources.
-  - `runSession` (`main.cpp`) runs a session on its own thread.
+  - `runSession` (`Session.cpp`) runs a session on its own thread. What it asks of the PC beyond the rig and its
+    sockets (privileged steps, hide filter state, makers' drivers, fixed driver ports, FFB senders, the one-session
+    lock) goes through `SessionSystem` (`SessionSystem.hpp`); the UI tests run the real session on a stand-in.
   - **Loop** (`ServiceLoop.cpp`, on its own thread; `runLoop` sets it up and runs the window side next to it) sleeps
     in `platform::WaitSet` until devices, sockets or a timer have news; `EventLoopControl` decides waking vs falling
     back to polling, `WakePlanner` plans wakes. Regular work goes by the clock, never pass counts. Everything it asks
@@ -192,14 +189,17 @@ Warnings: `-Wall -Wextra -Wpedantic` (MSVC `/W4 /permissive-`).
 
 ## Decided: do not add back
 
+- Game profiles shared between games: every game has its own `config/games/*.ini`, even when two are the same
+  today. A shim game is named after its folder (`addShimGame`), never after its exe.
 - Dead zones and pedal curves (gamma): the wheel's own app sets them. A steering ratio (always 1:1), a virtual Xbox
   controller. The anti-dead zone (`AntiDeadZone.hpp`) is not one: it makes up for a game's own dead zone.
 - Force feedback strength, per-effect gains, caps or on/off per game, or WheelBri's own master gain: the game's and
   the wheel's own app's to set. The fixed safety guards stay; nothing to tune them in the app. The one exception: a
   game profile's `[game_files]` set may correct a game's own value that breaks the wheel WheelBri presents (GRID's
   negative friction for the RGT, `grid.ini`), put in by the user in the Games tab, with nothing to tune.
-- Auto-map beyond the core inputs (`AutoMap.hpp`: steering, pedals, D-pad, A/B/X/Y, paddles, H-shifter gears, from
-  the Rig's "It is"): every other button is the user's to map; Invert is never taken from the Rig.
+- Auto-map beyond the core inputs (`AutoMap.hpp`: steering, pedals, D-pad, A/B/X/Y, paddles, H-shifter gears, the
+  handbrake on a target with one (the TMX's TSS), from the Rig's "It is"): every other button is the user's to map;
+  Invert is never taken from the Rig.
 - HidHide, ViGEm, HIDMaestro or any third-party runtime tool or driver.
 - Any SDK for the wheel's own software: WheelBri never reads or sets it.
 - Hiding Steam's virtual pad on the Deck, or advising to turn Steam Input off.
@@ -221,7 +221,8 @@ Warnings: `-Wall -Wextra -Wpedantic` (MSVC `/W4 /permissive-`).
   CSV, no JSON); one file per run `<stem>-<date>-<NN>.log` (the app: per Start, `logging::startNewRun`); one folder
   for all logs (`logsFolder()`), no other.
 - **FFB safety** (rigs often direct drive): every force to hardware goes through `FfbSafetyLimiter` + watchdog. Keep
-  the guards: slew 50/s, frozen-force fade, DiEffect's "not a force" values. A config may only make them gentler
+  the guards: slew 50/s, frozen-force fade, DiEffect's "not a force" values, the lease (`ffbLeaseFor`: effects end on
+  the wheel unless renewed, so a killed app leaves no force; never `INFINITE`). A config may only make them gentler
   (`max_slew_per_second` 1-50, `frozen_force_s` 0.5-60). Only bypass: opt-in `force_feedback = passthrough` in
   `wheelbri-shim.ini`; add no others.
 - **Files:** everything the app saves is per user under `%LOCALAPPDATA%\wheelbri` (XDG on Linux); never ProgramData,

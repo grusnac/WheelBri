@@ -114,12 +114,13 @@ TEST(Equality, DevicesAndReports) {
     eachFieldCounts(TargetReport{}, [](TargetReport& v) { v.steering = 1; }, [](TargetReport& v) { v.throttle = 1; },
                     [](TargetReport& v) { v.brake = 1; }, [](TargetReport& v) { v.clutch = 1; },
                     [](TargetReport& v) { v.buttons = 1; }, [](TargetReport& v) { v.hat = 2; },
-                    [](TargetReport& v) { v.leftLever = 1; }, [](TargetReport& v) { v.rightLever = 1; });
+                    [](TargetReport& v) { v.leftLever = 1; }, [](TargetReport& v) { v.rightLever = 1; },
+                    [](TargetReport& v) { v.handbrake = 1; });
     eachFieldCounts(Guid{}, [](Guid& v) { v.data1 = 1; }, [](Guid& v) { v.data2 = 1; }, [](Guid& v) { v.data3 = 1; },
                     [](Guid& v) { v.data4[7] = 1; });
     eachFieldCounts(ButtonCell{}, [](ButtonCell& v) { v.column = 1; }, [](ButtonCell& v) { v.y = 1.0F; },
                     [](ButtonCell& v) { v.heading = true; }, [](ButtonCell& v) { v.text = "x"; },
-                    [](ButtonCell& v) { v.button = 1; }, [](ButtonCell& v) { v.folded = true; });
+                    [](ButtonCell& v) { v.button = 1; });
     eachFieldCounts(InputReport{}, [](InputReport& v) { v.bytes[0] = 1; }, [](InputReport& v) { v.size = 1; });
     eachFieldCounts(DeviceLabels{}, [](DeviceLabels& v) { v.name = "x"; }, [](DeviceLabels& v) { v.vendorId = 1; },
                     [](DeviceLabels& v) { v.productId = 1; }, [](DeviceLabels& v) { v.kind = DeviceKind::Wheel; },

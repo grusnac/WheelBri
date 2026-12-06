@@ -20,6 +20,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace wheelbri::service {
 
@@ -331,7 +332,12 @@ float MappingView::drawFfbGroups(const FfbDisplay& ffb, const float x, float y, 
     style::headingBand(window_, x, y, width);
     style::heading(window_, x + 6, y, "FORCE FEEDBACK");
     const bool live = ffb.controller != nullptr;
-    text(window_, x + 128, y, live ? "blue: the game asks, green: the wheel gets" : "", kDim);
+    if (live) {   // the legend, each word in its bars' colour: what the game asks (blue) -> what the wheel gets (green)
+        const float cw = ui::kCharWidth;
+        text(window_, x + 128, y, "game", kHeading);
+        text(window_, x + 128 + 5 * cw, y, "->", kDim);
+        text(window_, x + 128 + 8 * cw, y, "wheel", kActive);
+    }
     y += 16;
     if (!live) {
         // No game force feedback in this session: why (game_effects off, the port taken, the wheel has none).
@@ -389,8 +395,7 @@ void MappingView::drawHeader() {
                   profile_.identity().productName.c_str());
     if (livePage()) {
         // The app's controls are at the top right of this tab: what is left of them (more in a wider window).
-        // (With the shim its games row is right of the title: that stays as it is.)
-        line[std::min(headerChars_ + (shimMode_ ? 0 : extraChars()), sizeof(line) - 1)] = '\0';
+        line[std::min(headerChars_ + extraChars(), sizeof(line) - 1)] = '\0';
     }
     text(window_, 4, 4, line, kHeading);
     // The second line: the devices (or the hint), and on the Mapping tab what the session runs as at its right end.
@@ -464,12 +469,19 @@ void MappingView::drawAxes(const RawInputs& inputs, const WheelState& state, con
         float mapped;
         std::int32_t target;
     };
-    const std::array<Row, 4> rows = {{
+    std::vector<Row> rows = {
         {"Steering", mapper_.steering.sourceAxis, mapper_.steering.sourceDevice, true, state.steering, report.steering},
         {"Throttle", mapper_.throttle.sourceAxis, mapper_.throttle.sourceDevice, false, state.throttle, report.throttle},
         {"Brake", mapper_.brake.sourceAxis, mapper_.brake.sourceDevice, false, state.brake, report.brake},
         {"Clutch", mapper_.clutch.sourceAxis, mapper_.clutch.sourceDevice, false, state.clutch, report.clutch},
-    }};
+    };
+    // A target with a handbrake (the TMX's TSS Handbrake): its lever too, its value what that device reports.
+    if (hasHandbrake(profile_)) {
+        rows.push_back({"Handbrake", mapper_.handbrake.sourceAxis, mapper_.handbrake.sourceDevice, false,
+                        state.handbrake, report.handbrake});
+    }
+    // Four rows 16 apart; five closer, so the note under them stays where it is.
+    const float rowStep = rows.size() > 4 ? 13.0F : 16.0F;
 
     const float kTop = top;
     // The three bars share what a wider window adds (a quarter, a quarter, and the target's a bit more).
@@ -489,7 +501,7 @@ void MappingView::drawAxes(const RawInputs& inputs, const WheelState& state, con
     char value[32];
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const Row& row = rows[i];
-        const float y = kTop + 12 + static_cast<float>(i) * 16;
+        const float y = kTop + 12 + static_cast<float>(i) * rowStep;
         const bool valid = isValidAxis(row.sourceAxis) && row.sourceDevice >= 0 &&
                            static_cast<std::size_t>(row.sourceDevice) < kMaxInputDevices;
         text(window_, 4, y + 1, row.name, kText);
@@ -523,14 +535,27 @@ void MappingView::drawAxes(const RawInputs& inputs, const WheelState& state, con
         std::snprintf(value, sizeof(value), "%5d", row.target);
         text(window_, targetX + targetW + 6, y + 1, value, kText);
     }
-    std::string accessories;
+    // The accessories after the pedal note, each name whole: those past the line's room are counted ("+3 more").
+    constexpr std::size_t kMoreRoom = 10;   // " +15 more"
+    const std::size_t room = 118 + extraChars();
+    std::string line = pedalNote_;
+    bool listed = false;
+    std::size_t more = 0;
     for (std::size_t i = 0; i < accessories_.size(); ++i) {
         if (accessories_[i].vendorId == 0 && accessories_[i].productId == 0) continue;
-        accessories += (accessories.empty() ? "  d" : ", d") + std::to_string(i + 1) + " = " +
-                       (accessories_[i].name.empty() ? deviceId(accessories_[i].vendorId, accessories_[i].productId)
-                                                     : accessories_[i].name);
+        const std::string entry =
+            (listed ? ", d" : "  d") + std::to_string(i + 1) + " = " +
+            (accessories_[i].name.empty() ? deviceId(accessories_[i].vendorId, accessories_[i].productId)
+                                          : accessories_[i].name);
+        if (more == 0 && line.size() + entry.size() + kMoreRoom <= room) {
+            line += entry;
+            listed = true;
+        } else {
+            ++more;
+        }
     }
-    text(window_, 4, kTop + 78, (pedalNote_ + accessories).substr(0, 118 + extraChars()).c_str(), kDim);
+    if (more > 0) line += " +" + std::to_string(more) + " more";
+    text(window_, 4, kTop + 78, line.substr(0, room).c_str(), kDim);
 }
 
 void MappingView::drawRawAxes(const RawInputState& raw, const float top) {
@@ -599,6 +624,11 @@ const std::string& MappingView::sourceLabel(const int source) const {
                : kNone;
 }
 
+std::string MappingView::deviceOf(const std::size_t target) const {
+    if (const std::optional<Accessory> accessory = accessoryOf(profile_, target)) return std::string(accessory->name);
+    return target_;
+}
+
 void MappingView::drawTargetButtons(const std::uint32_t targetButtons, const float top) {
     const float kTop = top;
     const std::string heading = target_ + " BUTTONS";
@@ -632,19 +662,23 @@ void MappingView::drawTargetButtons(const std::uint32_t targetButtons, const flo
         const bool pressed = ((targetButtons >> target) & 1U) != 0;
         const int source = mapper_.buttonMap[target];
 
-        const std::string label(name.substr(0, 8));
+        // Cut to 8; a longer name first loses its spaces ("Shifter -" as "Shifter-", not "Shifter ").
+        std::string label(name);
+        if (label.size() > 8) std::erase(label, ' ');
+        label.resize(std::min<std::size_t>(label.size(), 8));
+        const std::string device = deviceOf(target);   // "TMX", or its accessory's "TH8A", "TSS"
         // As the game numbers it; the Force button (the RGT's) none, the game never seeing it.
         const int n = gameButtonNumber(profile_, buttonOrder_, target);
         char number[4];
         std::snprintf(number, sizeof(number), "%2s",
                       profile_.forceButton() == target || n < 0 ? "" : std::to_string(n).c_str());
         if (source < 0) {
-            std::snprintf(cellText, sizeof(cellText), "%s %s %-8s <- --", target_.c_str(), number, label.c_str());
+            std::snprintf(cellText, sizeof(cellText), "%s %s %-8s <- --", device.c_str(), number, label.c_str());
         } else if (mapper_.buttonDevice[target] == 0) {
-            std::snprintf(cellText, sizeof(cellText), "%s %s %-8s <- Rig %2d %s", target_.c_str(), number,
+            std::snprintf(cellText, sizeof(cellText), "%s %s %-8s <- Rig %2d %s", device.c_str(), number,
                           label.c_str(), source, sourceLabel(source).c_str());
         } else {
-            std::snprintf(cellText, sizeof(cellText), "%s %s %-8s <- %s", target_.c_str(), number, label.c_str(),
+            std::snprintf(cellText, sizeof(cellText), "%s %s %-8s <- %s", device.c_str(), number, label.c_str(),
                           sourceText(mapper_.buttonDevice[target], source, false, 20 + (chars - 39)).c_str());
         }
 
@@ -728,7 +762,8 @@ void MappingView::drawFooter(const float top) {
             text(window_, 4, kTop, line, target >= 0 ? kUnlabelled : kText);
         } else if (target >= 0) {
             const std::string_view targetName = profile_.buttonName(static_cast<std::size_t>(target));
-            std::snprintf(line, sizeof(line), "Last pressed: %s %d %.*s <- %s%s", target_.c_str(),
+            std::snprintf(line, sizeof(line), "Last pressed: %s %d %.*s <- %s%s",
+                          deviceOf(static_cast<std::size_t>(target)).c_str(),
                           gameButtonNumber(profile_, buttonOrder_, static_cast<std::size_t>(target)),
                           static_cast<int>(targetName.size()), targetName.empty() ? "" : targetName.data(), button,
                           sourceTargetCount_[index] > 1 ? "  (and others)" : "");

@@ -178,6 +178,31 @@ TEST(Pipeline, TheRgtModeDecidesItsPedals) {
     EXPECT_EQ(publisher.packets.back().report.throttle, kPedalMiddle);   // combined pedals again
 }
 
+// The TMX's MODE button (setPedalsSwapped): the published throttle is the clutch pedal and the clutch the throttle;
+// lastReport() as mapped. Back with false.
+TEST(Pipeline, SwappedPedalsTradeThrottleAndClutch) {
+    FakeSource source;
+    RecordingPublisher publisher;
+    MapperConfig config;
+    config.throttle.sourceAxis = 1;
+    config.clutch.sourceAxis = 3;
+    const Mapper mapper(config);
+    const DeviceProfile profile(tmxSpec());
+    Pipeline pipeline(source, mapper, profile, publisher);
+    EXPECT_FALSE(pipeline.pedalsSwapped());
+    source.next.axes[1] = 1.0F;    // throttle fully pressed
+    source.next.axes[3] = -1.0F;   // clutch released
+    pipeline.setPedalsSwapped(true);
+    ASSERT_TRUE(pipeline.tick());
+    EXPECT_EQ(publisher.packets.back().report.throttle, 65535);   // released: the clutch pedal's
+    EXPECT_EQ(publisher.packets.back().report.clutch, 0);         // pressed: the throttle pedal's
+    EXPECT_EQ(pipeline.lastReport().throttle, 0);                 // as mapped
+    pipeline.setPedalsSwapped(false);
+    ASSERT_TRUE(pipeline.tick());
+    EXPECT_EQ(publisher.packets.back().report.throttle, 0);
+    EXPECT_EQ(publisher.packets.back().report.clutch, 65535);
+}
+
 TEST(Pipeline, CombinedPedalsPutThemOnTheThrottleAndCentreTheBrake) {
     FakeSource source;
     RecordingPublisher publisher;

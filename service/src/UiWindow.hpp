@@ -179,6 +179,14 @@ public:
     // it in the window too either way.
     virtual bool notify(const std::string& /*title*/, const std::string& /*text*/) { return false; }
 
+    // Writes what the window shows now (the last present()) to `png`, at the window's pixels: the docs' screenshots
+    // (tests/shots). False and `error` set when it failed or this window has no pixels to give (X11, the tests'
+    // windows: the docs' screenshots are Windows').
+    virtual bool capture(const std::filesystem::path& /*png*/, std::string& error) {
+        error = "capture: not supported here";
+        return false;
+    }
+
     // For the log: "Win32 GDI", "X11 (font ...)".
     [[nodiscard]] virtual std::string describe() const = 0;
 

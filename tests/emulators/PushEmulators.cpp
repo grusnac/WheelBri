@@ -3,14 +3,23 @@
 
 #include "wheelbri/DeviceProfile.hpp"
 #include "wheelbri/FfbController.hpp"
+#include "wheelbri/HidWheelDevice.hpp"
 #include "wheelbri/Mapper.hpp"
 
 #include <algorithm>
 #include <stdexcept>
+#include <string>
+#include <utility>
 
 namespace wheelbri::emulators {
 
 // --- EmulatedPushDevice ---
+
+void EmulatedPushDevice::setState(const std::uint64_t atNs, const RawInputState& state) {
+    if (!times_.empty() && atNs < times_.back()) throw std::invalid_argument("changes must be scheduled in time order");
+    times_.push_back(atNs);
+    states_.push_back(state);
+}
 
 void EmulatedPushDevice::moveAxis(const std::uint64_t atNs, const int axis, const float value) {
     if (!times_.empty() && atNs < times_.back()) throw std::invalid_argument("changes must be scheduled in time order");
@@ -129,6 +138,40 @@ void RecordingFfbSink::stop(const std::size_t slot) { calls_.push_back({Call::Ki
 
 void RecordingFfbSink::stopAll() { calls_.push_back({Call::Kind::StopAll, clock_.now(), 0, {}}); }
 
+void RecordingFfbSink::renew(const std::size_t slot) { calls_.push_back({Call::Kind::Renew, clock_.now(), slot, {}}); }
+
+RecordingFfbSink::Lease RecordingFfbSink::lease(const std::size_t slot) const {
+    Lease out;
+    bool running = false;
+    FfbEffectType type = FfbEffectType::Constant;
+    std::uint64_t sinceNs = 0;   // its start or last renewal
+    std::uint32_t durationMs = 0;
+    const auto playedUntil = [&](const std::uint64_t atNs) { out.longestNs = std::max(out.longestNs, atNs - sinceNs); };
+    for (const Call& call : calls_) {
+        const bool mine = call.slot == slot;
+        if (call.kind == Call::Kind::StopAll || (call.kind == Call::Kind::Stop && mine)) {
+            if (running) playedUntil(call.atNs);
+            running = false;
+        } else if (call.kind == Call::Kind::Play && mine) {
+            // As DinputFfbSink: started when it was not playing or is of another kind; an update leaves it running.
+            if (!running || call.effect.type != type) {
+                if (running) playedUntil(call.atNs);
+                running = true;
+                sinceNs = call.atNs;
+                type = call.effect.type;
+            }
+            durationMs = ffbLeaseFor(call.effect).durationMs;
+            out.shortestDurationMs =
+                out.shortestDurationMs == 0 ? durationMs : std::min(out.shortestDurationMs, durationMs);
+        } else if (call.kind == Call::Kind::Renew && mine && running) {
+            playedUntil(call.atNs);
+            sinceNs = call.atNs;
+        }
+    }
+    if (running) out.endsAtNs = sinceNs + std::uint64_t{durationMs} * 1'000'000;
+    return out;
+}
+
 float RecordingFfbSink::levelAt(const std::uint64_t atNs, const std::size_t slot) const {
     float level = 0.0F;
     for (const Call& call : calls_) {
@@ -200,11 +243,30 @@ int EmulatedWaitSet::waitUntil(const std::uint64_t deadlineNs) {
 
 class PushLoopRig::CountingPublisher final : public IStatePublisher {
 public:
-    bool publish(const StatePacket& /*packet*/) override {
+    explicit CountingPublisher(PushLoopRig& rig) : rig_(rig) {}
+    bool publish(const StatePacket& packet) override {
         ++published;
+        rig_.published_.push_back({rig_.clock_.now(), packet.report, packet.rotationDeg});
         return true;
     }
     std::uint64_t published = 0;
+
+private:
+    PushLoopRig& rig_;
+};
+
+// A state the loop sent to one of TeePublisher's others (runLoop: the TrueForce interface's port), recorded.
+class PushLoopRig::RecordingPublisher final : public IStatePublisher {
+public:
+    RecordingPublisher(VirtualClock& clock, std::vector<Published>& into) : clock_(clock), into_(into) {}
+    bool publish(const StatePacket& packet) override {
+        into_.push_back({clock_.now(), packet.report, packet.rotationDeg});
+        return true;
+    }
+
+private:
+    VirtualClock& clock_;
+    std::vector<Published>& into_;
 };
 
 // What the loop asks of the system, on the virtual clock: EmulatedWaitSet for the wait, each pass costing
@@ -241,9 +303,19 @@ private:
         workDue_ = false;
         rig_.clock_.advanceBy(rig_.options_.passWorkNs);
     }
-    // The window's own thread would set it whenever the window closed; the loop sees it after its wait.
+    // The window's own thread would set it whenever the window closed; the loop sees it after its wait. Its live
+    // changes likewise: made while the loop waits (never waking it), seen at its next pass.
     void closeWindowIfDue() {
         if (rig_.clock_.now() >= rig_.options_.closeWindowAtNs) rig_.shared_.stop = true;
+        auto& changes = rig_.options_.liveChanges;
+        while (rig_.liveChangesDone_ < changes.size() && changes[rig_.liveChangesDone_].atNs <= rig_.clock_.now()) {
+            changes[rig_.liveChangesDone_++].apply(*rig_.pipeline_, rig_.shared_);
+        }
+        auto& rotations = rig_.options_.rotationChanges;
+        while (rig_.rotationChangesDone_ < rotations.size() &&
+               rotations[rig_.rotationChangesDone_].atNs <= rig_.clock_.now()) {
+            (void)rig_.tee_->setRotation(rotations[rig_.rotationChangesDone_++].rotationDeg);
+        }
     }
 
     PushLoopRig& rig_;
@@ -262,6 +334,7 @@ public:
     }
     [[nodiscard]] const FfbController& controller() const override { return controller_; }
     void setCentringSpring(const float percent) override { controller_.setCentringSpring(percent); }
+    void setSteering(const float position) override { controller_.setSteering(position); }
 
 private:
     EmulatedSocket& socket_;
@@ -274,7 +347,9 @@ PushLoopRig::PushLoopRig(VirtualClock& clock, EmulatedPushDevice& wheel, const O
 PushLoopRig::~PushLoopRig() = default;
 
 void PushLoopRig::addAccessory(EmulatedPushDevice& accessory) {
-    if (accessoryCount_ >= accessories_.size()) throw std::invalid_argument("at most three accessories");
+    if (accessoryCount_ >= accessories_.size()) {
+        throw std::invalid_argument("at most " + std::to_string(accessories_.size()) + " accessories");
+    }
     accessories_[accessoryCount_++] = &accessory;
 }
 
@@ -286,31 +361,47 @@ void PushLoopRig::addGameFfb(EmulatedSocket& socket) {
 int PushLoopRig::run(const std::uint64_t endNs) {
     if (loop_ != nullptr) throw std::logic_error("run() once per rig");
     const Mapper mapper(options_.mapper);
-    const DeviceProfile profile(options_.rgt ? rgtSpec() : g920Spec());
-    CountingPublisher publisher;
-    Pipeline pipeline(wheel_, mapper, profile, publisher);
+    const std::unique_ptr<IDeviceProfile> target = makeProfile(options_.targetProfile);
+    if (target == nullptr) throw std::invalid_argument("unknown target profile: " + options_.targetProfile);
+    const IDeviceProfile& profile = *target;
+    const std::string shortName = profile.identity().shortName;
+    const bool spring = profile.identity().centringSpring;
+    CountingPublisher publisher(*this);
+    // As runLoop: with trueforce on, on a target that has the interface, the state goes there too.
+    RecordingPublisher trueForceState(clock_, trueForceStates_);
+    std::vector<IStatePublisher*> others;
+    if (const VirtualWheel* wheel = virtualWheel(options_.targetProfile);
+        options_.target.trueForce && wheel != nullptr && wheel->trueForce) {
+        others.push_back(&trueForceState);
+    }
+    service::TeePublisher tee(publisher, std::move(others), options_.mapper.steering.targetRotationDeg);
+    tee_ = &tee;
+    Pipeline pipeline(wheel_, mapper, profile, tee);
     pipeline.setAccessories(accessories_);
+    // As runLoop at Start: the button order, combined pedals, the RGT's mode, the TMX's pedals.
+    pipeline.setButtonOrder(options_.target.buttonOrder);
+    pipeline.setCombinedPedals(options_.target.combinedPedals);
+    if (shortName == "RGT") pipeline.setRgtMode(options_.target.rgt);
+    if (shortName == "TMX") pipeline.setPedalsSwapped(options_.target.tmxPedalsSwapped);
+    pipeline_ = &pipeline;
     System system(*this, endNs);
     std::unique_ptr<GameFfb> ffb = socket_ != nullptr ? std::make_unique<GameFfb>(*socket_, sink_) : nullptr;
-    if (ffb != nullptr && options_.rgt) ffb->setCentringSpring(options_.centringSpringPercent);
+    if (ffb != nullptr && spring) ffb->setCentringSpring(options_.centringSpringPercent);
     std::vector<std::string> names;
     for (std::size_t i = 0; i < accessoryCount_; ++i) names.push_back(accessories_[i]->name());
-    loop_ = std::make_unique<service::ServiceLoop>(service::ServiceLoop::Parts{.pipeline = pipeline,
-                                                                              .system = system,
-                                                                              .shared = shared_,
-                                                                              .targetName = options_.rgt ? "RGT"
-                                                                                                         : "G920",
-                                                                              .accessoryNames = names,
-                                                                              .ffb = ffb.get(),
-                                                                              .forceButton = profile.forceButton(),
-                                                                              .centringSpringPercent =
-                                                                                  options_.rgt
-                                                                                      ? options_.centringSpringPercent
-                                                                                      : 0.0F,
-                                                                              .telemetry = nullptr,
-                                                                              .print = false,
-                                                                              .window = options_.windowOpen,
-                                                                              .settings = options_.settings});
+    loop_ = std::make_unique<service::ServiceLoop>(service::ServiceLoop::Parts{
+        .pipeline = pipeline,
+        .system = system,
+        .shared = shared_,
+        .targetName = shortName,
+        .accessoryNames = names,
+        .ffb = ffb.get(),
+        .forceButton = profile.forceButton(),
+        .centringSpringPercent = spring ? options_.centringSpringPercent : 0.0F,
+        .telemetry = nullptr,
+        .print = false,
+        .window = options_.windowOpen,
+        .settings = options_.settings});
     // As runLoop: the wheel, the accessories, then the game's socket, each in the wait if it can be.
     loop_->addDevice(waitSet_.addDevice(wheel_) >= 0, wheel_.name());
     for (std::size_t i = 0; i < accessoryCount_; ++i) {
@@ -320,9 +411,20 @@ int PushLoopRig::run(const std::uint64_t endNs) {
     if (socket_ != nullptr) loop_->addGameFfbSocket(waitSet_.addSocket(*socket_) >= 0);
 
     result_ = loop_->run();
+    pipeline_ = nullptr;
+    tee_ = nullptr;
     endedAtNs_ = clock_.now();
     if (result_ == service::kWheelLost) lostAtNs_ = endedAtNs_;
     return result_;
+}
+
+const PushLoopRig::Published* PushLoopRig::publishedAt(const std::uint64_t atNs) const {
+    const Published* found = nullptr;
+    for (const Published& p : published_) {
+        if (p.atNs > atNs) break;
+        found = &p;
+    }
+    return found;
 }
 
 const EventLoopControl& PushLoopRig::control() const {

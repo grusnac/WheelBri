@@ -145,12 +145,15 @@ std::vector<std::pair<std::uint8_t, std::uint32_t>> itemsOf(const std::span<cons
 // The TMX: four axes (X, brake Y, throttle Rz, clutch Slider; no Z) and 13 buttons, as DiRT Rally 2.0's TMX preset
 // reads them; Thrustmaster's force feedback driver keeps its entry (makerPidDriver); a car controller for DirectInput.
 TEST(VirtualWheel, TheTmxHasBrakeOnYThrottleOnRzAnd13Buttons) {
-    const VirtualWheel* tmx = virtualWheel("tmx");
+    const VirtualWheel* tmx = virtualWheel("tm_tmx");
     ASSERT_NE(tmx, nullptr);
-    EXPECT_EQ(tmx->hardwareId, "wheelbri\\TMX");
+    EXPECT_EQ(tmx->hardwareId, "wheelbri\\TM_TMX");
     EXPECT_EQ(tmx->buttons, kTmxButtons);
     EXPECT_TRUE(tmx->brakeOnY);
     EXPECT_TRUE(tmx->makerPidDriver);
+    EXPECT_TRUE(sharesMakersOemKey(*tmx));                       // Thrustmaster writes the same OEM key
+    EXPECT_TRUE(sharesMakersOemKey(*virtualWheel("tm_rgt")));
+    EXPECT_FALSE(sharesMakersOemKey(*virtualWheel("g920")));
     EXPECT_FALSE(tmx->hidpp);
     EXPECT_FALSE(tmx->combinedPedals);
     std::vector<std::uint32_t> usages;
@@ -230,9 +233,74 @@ TEST(VirtualWheel, TheRgtHasAMakersIdentity) {
     EXPECT_EQ(virtualWheelForRequestName("tm_rgt-tm"), maker);
     EXPECT_EQ(virtualWheelForRequestName("tm_rgt"), &plain);
     EXPECT_EQ(makerVirtualWheel("g25"), nullptr);
-    EXPECT_EQ(makerVirtualWheel("tmx"), nullptr);
+    EXPECT_EQ(makerVirtualWheel("g920"), nullptr);
     EXPECT_EQ(virtualWheelForRequestName("g920-tm"), nullptr);
     EXPECT_EQ(virtualWheelForRequestName("-tm"), nullptr);
+}
+
+// The TMX's maker's identity, for Thrustmaster's tmpid.dll (it crashed DiRT Rally 2.0 with WheelBri's own HID PID
+// layout, 2026-12-06): the same wheel to games (ids, names, instances, 13 buttons, the same input report), its own
+// hardware id, Thrustmaster's HID PID layout; every output and feature report Maker (logged by the driver).
+TEST(VirtualWheel, TheTmxHasAMakersIdentityWithThrustmastersPidLayout) {
+    const VirtualWheel& plain = *virtualWheel("tm_tmx");
+    const VirtualWheel* maker = makerVirtualWheel("tm_tmx");
+    ASSERT_NE(maker, nullptr);
+    EXPECT_TRUE(maker->makerPid);
+    EXPECT_FALSE(maker->makerIdentity);   // not the RGT's real-wheel identity (its force player, its descriptor)
+    EXPECT_FALSE(plain.makerPid);
+    EXPECT_TRUE(maker->makerPidDriver);   // Thrustmaster's entries stay untouched for it too
+    EXPECT_EQ(maker->vendorId, plain.vendorId);
+    EXPECT_EQ(maker->productId, plain.productId);
+    EXPECT_EQ(maker->oemName, plain.oemName);
+    EXPECT_EQ(maker->buttons, plain.buttons);
+    EXPECT_EQ(maker->instancePrefix, plain.instancePrefix);   // one device to games
+    EXPECT_EQ(maker->hardwareId, "wheelbri\\TM_TMX_TM");
+    EXPECT_EQ(virtualWheelForHardwareId("WHEELBRI\\tm_tmx_tm"), maker);
+    EXPECT_EQ(virtualWheel("tm_tmx"), &plain);
+    EXPECT_EQ(requestNameOf(*maker), "tm_tmx-tm");
+    EXPECT_EQ(virtualWheelForRequestName("tm_tmx-tm"), maker);
+    EXPECT_EQ(makerLogLabel(*maker), "tmx-tm");
+    EXPECT_EQ(makerLogLabel(*makerVirtualWheel("tm_rgt")), "rgt-tm");
+    EXPECT_EQ(makerLogLabel(plain), "");
+
+    // The plain TMX's descriptor up to its HID PID part, then tmhidusb.sys's block 1 (891 bytes) to the end.
+    const std::span<const std::uint8_t> own = reportDescriptorFor(plain);
+    const std::span<const std::uint8_t> theirs = reportDescriptorFor(*maker);
+    std::size_t pidAt = 0;
+    while (pidAt + 3 < own.size() &&
+           !(own[pidAt] == 0x05 && own[pidAt + 1] == 0x0F && own[pidAt + 2] == 0x09 && own[pidAt + 3] == 0x21)) {
+        ++pidAt;
+    }
+    ASSERT_LT(pidAt + 3, own.size());
+    ASSERT_EQ(theirs.size(), pidAt + 891);
+    EXPECT_TRUE(std::equal(own.begin(), own.begin() + static_cast<std::ptrdiff_t>(pidAt), theirs.begin()));
+    const std::array<std::uint8_t, 8> head = {0x05, 0x0F, 0x09, 0x21, 0xA1, 0x02, 0x85, 0x0B};   // Set Effect 0x0B
+    EXPECT_TRUE(std::equal(head.begin(), head.end(), theirs.begin() + static_cast<std::ptrdiff_t>(pidAt)));
+    EXPECT_EQ(theirs.back(), 0xC0);
+    int depth = 0;   // collections balance: block 1 closes the application collection the input part opened
+    for (std::size_t i = 0; i < theirs.size();) {
+        const std::uint8_t item = theirs[i];
+        if (item == 0xA1) ++depth;
+        if (item == 0xC0) --depth;
+        const std::size_t size = (item & 3U) == 3U ? 4 : (item & 3U);
+        i += 1 + size;
+    }
+    EXPECT_EQ(depth, 0);
+
+    // The same input report as the plain TMX.
+    TargetReport report;
+    report.steering = 40000;
+    report.throttle = 1234;
+    report.buttons = 0x1003;
+    const InputReport a = packInputFor(plain, report);
+    const InputReport b = packInputFor(*maker, report);
+    ASSERT_EQ(a.size, b.size);
+    EXPECT_TRUE(std::equal(a.bytes.begin(), a.bytes.begin() + static_cast<std::ptrdiff_t>(a.size), b.bytes.begin()));
+
+    for (const std::uint8_t id : {0x0B, 0x15, 0x16, 0x40, 0x51, 0xEF}) {
+        EXPECT_EQ(routeReport(*maker, id).to, ReportRoute::To::Maker) << int(id);
+    }
+    EXPECT_EQ(routeReport(plain, 0x11).to, ReportRoute::To::Pid);
 }
 
 // The maker's identity is the real RGT to the host: the captured descriptor byte for byte, the real input report 0x01
@@ -391,6 +459,121 @@ TEST(VirtualWheel, AClassicWheelHasNoReportIdsAndOneSevenByteOutput) {
         EXPECT_EQ(routeReport(classic, 0x11).to, ReportRoute::To::Classic);
         EXPECT_EQ(routeReport(plain, 0x11).to, ReportRoute::To::Pid);
     }
+}
+
+// The TMX's TH8A as a virtual device of its own: what the profile says it is (Accessory), its own hardware id and port.
+TEST(VirtualAccessory, Th8aIsTheTmxsAccessory) {
+    const auto tmx = makeProfile("tm_tmx");
+    ASSERT_NE(tmx, nullptr);
+    const std::vector<Accessory> fromProfile = tmx->accessories();
+    const std::vector<const VirtualAccessory*> virtuals = virtualAccessoriesOf("tm_tmx");
+    ASSERT_EQ(virtuals.size(), fromProfile.size());
+    ASSERT_EQ(virtuals.size(), 2U);
+    for (std::size_t i = 0; i < virtuals.size(); ++i) {   // the profile's, in its order
+        EXPECT_EQ(virtuals[i]->name, fromProfile[i].name);
+        EXPECT_EQ(virtuals[i]->vendorId, fromProfile[i].vendorId);
+        EXPECT_EQ(virtuals[i]->productId, fromProfile[i].productId);
+        EXPECT_EQ(virtuals[i]->product, fromProfile[i].productName);
+        EXPECT_EQ(virtuals[i]->firstButton, fromProfile[i].firstButton);
+        EXPECT_EQ(virtuals[i]->buttons, fromProfile[i].buttonCount);
+        EXPECT_EQ(virtuals[i]->handbrake, fromProfile[i].handbrake);
+    }
+    const VirtualAccessory& th8a = *virtuals[0];
+    EXPECT_EQ(th8a.name, fromProfile[0].name);
+    EXPECT_EQ(th8a.vendorId, fromProfile[0].vendorId);
+    EXPECT_EQ(th8a.productId, fromProfile[0].productId);
+    EXPECT_EQ(th8a.product, fromProfile[0].productName);
+    EXPECT_EQ(th8a.firstButton, fromProfile[0].firstButton);
+    EXPECT_EQ(th8a.buttons, fromProfile[0].buttonCount);
+    EXPECT_EQ(th8a.hardwareId, "wheelbri\\TM_TH8A");
+    EXPECT_EQ(th8a.statePort, kTh8aStatePort);
+    EXPECT_EQ(virtualAccessoryForHardwareId("WHEELBRI\\tm_th8a"), &th8a);
+    EXPECT_EQ(virtualAccessoryForHardwareId("wheelbri\\TM_TMX"), nullptr);
+    EXPECT_EQ(virtualWheelForHardwareId(th8a.hardwareId), nullptr);   // never taken for a wheel
+    EXPECT_TRUE(virtualAccessoriesOf("g920").empty());
+    EXPECT_TRUE(isVirtualWheelId(0x044F, 0xB660));   // never hidden
+    // Its own port: neither the wheel's (41329), the game's force feedback (41330) nor TrueForce's (41331).
+    EXPECT_NE(th8a.statePort, 41329);
+    EXPECT_NE(th8a.statePort, 41330);
+    EXPECT_NE(th8a.statePort, 41331);
+    const VirtualAccessory& tss = *virtuals[1];
+    EXPECT_EQ(tss.hardwareId, "wheelbri\\TM_TSS");
+    EXPECT_EQ(tss.statePort, kTssStatePort);
+    EXPECT_NE(tss.statePort, th8a.statePort);
+    EXPECT_EQ(virtualAccessoryForHardwareId("wheelbri\\tm_tss"), &tss);
+    EXPECT_TRUE(isVirtualWheelId(0x044F, 0xB695));
+}
+
+// The TSS's descriptor: as a real one's input (3 buttons, 13 padding bits, X, Y); no force feedback.
+TEST(VirtualAccessory, TssDescriptorHasThreeButtonsAndTheLever) {
+    const VirtualAccessory& tss = *virtualAccessoriesOf("tm_tmx").at(1);
+    const std::span<const std::uint8_t> d = accessoryReportDescriptor(tss);
+    const std::vector<std::uint8_t> bytes(d.begin(), d.end());
+    const auto has = [&](const std::vector<std::uint8_t> item) {
+        return std::search(bytes.begin(), bytes.end(), item.begin(), item.end()) != bytes.end();
+    };
+    EXPECT_TRUE(has({0x29, 0x03, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x03}));   // 3 buttons
+    EXPECT_TRUE(has({0x75, 0x0D, 0x95, 0x01, 0x81, 0x03}));                           // 13 padding bits
+    EXPECT_TRUE(has({0x09, 0x30, 0x09, 0x31}));
+    EXPECT_FALSE(has({0x05, 0x0F}));
+}
+
+// The lever on Y, its top byte: 255 released, 0 pulled fully; TSS - and + on bits 0 and 1.
+TEST(VirtualAccessory, TssReportsItsLeverOnY) {
+    const VirtualAccessory& tss = *virtualAccessoriesOf("tm_tmx").at(1);
+    TargetReport report = neutralReport();
+    report.handbrake = 65535;
+    report.buttons = (1U << kTmxTssFirst) | (1U << (kTmxTssFirst + 1)) | (1U << kTmxTh8aFirst);
+    auto packed = packAccessoryInput(tss, report);
+    EXPECT_EQ(packed[1], 0x03);
+    EXPECT_EQ(packed[2], 0x00);
+    EXPECT_EQ(packed[3], 0x80);
+    EXPECT_EQ(packed[4], 0xFF);
+    report.handbrake = 0;
+    EXPECT_EQ(packAccessoryInput(tss, report)[4], 0x00);
+    report.handbrake = 32768;
+    EXPECT_EQ(packAccessoryInput(tss, report)[4], 0x80);
+    // The TH8A's Y stays centred whatever the handbrake does.
+    EXPECT_EQ(packAccessoryInput(*virtualAccessoriesOf("tm_tmx").at(0), report)[4], 0x80);
+}
+
+// While no state arrives (before Start, or the service gone quiet) the TSS reads released, not pulled.
+TEST(VirtualAccessory, NeutralReportHasTheHandbrakeReleased) {
+    EXPECT_EQ(neutralReport().handbrake, 65535);
+    EXPECT_EQ(packAccessoryInput(*virtualAccessoriesOf("tm_tmx").at(1), neutralReport())[4], 0xFF);
+}
+
+TEST(VirtualAccessory, Th8aDescriptorHasItsButtonsAndStick) {
+    const VirtualAccessory& th8a = *virtualAccessoriesOf("tm_tmx").at(0);
+    const std::span<const std::uint8_t> d = accessoryReportDescriptor(th8a);
+    const std::vector<std::uint8_t> bytes(d.begin(), d.end());
+    const auto has = [&](const std::vector<std::uint8_t> item) {
+        return std::search(bytes.begin(), bytes.end(), item.begin(), item.end()) != bytes.end();
+    };
+    EXPECT_TRUE(has({0x09, 0x04, 0xA1, 0x01}));   // a joystick
+    EXPECT_TRUE(has({0x85, kAccessoryInputReportId}));
+    EXPECT_TRUE(has({0x29, 0x0A}));               // buttons up to 10
+    EXPECT_TRUE(has({0x09, 0x30, 0x09, 0x31}));   // X, Y
+    EXPECT_FALSE(has({0x05, 0x0F}));              // no force feedback (HID PID)
+    EXPECT_EQ(bytes.back(), 0xC0);
+}
+
+// Gear 1, reverse and + pressed: bits 0, 7 and 9 of its report; the wheel's own buttons never reach it.
+TEST(VirtualAccessory, Th8aReportsItsButtonsFromOne) {
+    const VirtualAccessory& th8a = *virtualAccessoriesOf("tm_tmx").at(0);
+    TargetReport report = neutralReport();
+    report.buttons = (1U << 4) | (1U << 12) | (1U << kTmxTh8aFirst) | (1U << (kTmxTh8aFirst + 7)) |
+                     (1U << (kTmxTh8aFirst + 9));
+    const auto packed = packAccessoryInput(th8a, report);
+    EXPECT_EQ(packed[0], kAccessoryInputReportId);
+    EXPECT_EQ(packed[1], 0x81);   // buttons 1 and 8
+    EXPECT_EQ(packed[2], 0x02);   // button 10
+    EXPECT_EQ(packed[3], 0x80);   // the stick centred
+    EXPECT_EQ(packed[4], 0x80);
+    report.buttons = (1U << 12) | (1U << kTmxAllButtons);
+    const auto none = packAccessoryInput(th8a, report);
+    EXPECT_EQ(none[1], 0x00);
+    EXPECT_EQ(none[2], 0x00);
 }
 
 }  // namespace

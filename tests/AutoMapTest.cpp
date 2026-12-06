@@ -124,6 +124,30 @@ TEST(AutoMap, TheShiftersGearsGoOnTheTargetsGears) {
     }
 }
 
+// The TMX: the shifter's gears 1-7 and reverse go on its TH8A (Gear 7 too: the TH8A has one), the Rig's handbrake on
+// its TSS Handbrake's lever. A target without a handbrake (the G920) takes none.
+TEST(AutoMap, TmxTakesTheGearsAndTheHandbrake) {
+    Rig rig = rigWithShifter();
+    rig.devices[0].axes[3] = {"Hand", "Handbrake"};
+    const auto tmx = makeProfile("tm_tmx");
+    const AutoMapping found = autoMapping(rig, *tmx, kWheelId);
+    for (std::size_t g = 0; g < kGearCount; ++g) {
+        EXPECT_EQ(found.buttons[kTmxTh8aFirst + g], (SourceRef{{}, static_cast<int>(112 + g)})) << kGearKinds[g];
+    }
+    EXPECT_EQ(found.axes[MappingModel::kHandbrake], (SourceRef{{}, 3}));
+    EXPECT_FALSE(found.buttons[kTmxTssFirst].mapped());   // TSS - and +: the user's to map
+    EXPECT_TRUE(found.notices.empty());
+    EXPECT_FALSE(autoMapping(rig, *makeProfile("g920"), kWheelId).axes[MappingModel::kHandbrake].mapped());
+
+    EmulatorConfig config = loadConfig("[emulator]\nfrom_rig = true\ntarget_profile = tm_tmx\n");
+    (void)applyRig(config, rig);
+    EXPECT_EQ(config.mapper.handbrake.sourceAxis, 3);
+    EXPECT_EQ(config.mapper.handbrake.sourceDevice, 0);
+    EmulatorConfig own = loadConfig("[emulator]\nfrom_rig = true\ntarget_profile = tm_tmx\n[handbrake]\naxis = 5\n");
+    (void)applyRig(own, rig);
+    EXPECT_EQ(own.mapper.handbrake.sourceAxis, 5);   // a line wins
+}
+
 // A line wins over the Rig for a gear too, as for any button.
 TEST(AutoMap, AGearsLineWins) {
     EmulatorConfig config =
@@ -210,7 +234,9 @@ TEST(AutoMap, AnOlderMappingIsAsItWas) {
     EXPECT_EQ(config.mapper.hatButtons.up, kUnmapped);
 }
 
-TEST(AutoMap, AFourthAccessoryIsLeftOut) {
+// The mapping's own sources hold all accessory slots but three: the pedals and two boxes take them, the third box's
+// D Left gets none.
+TEST(AutoMap, AnAccessoryPastTheLimitIsLeftOut) {
     Rig rig = sampleRig();
     for (std::uint16_t pid = 1; pid <= 3; ++pid) {
         RigDevice box;
@@ -220,10 +246,15 @@ TEST(AutoMap, AFourthAccessoryIsLeftOut) {
         rig.devices[0].buttons[4 + pid] = {};
     }
     EmulatorConfig config = loadConfig("[emulator]\nfrom_rig = true\nsource_device = 346e:0005\n");
+    for (std::size_t i = 0; i + 3 < MapperConfig::kMaxAccessories; ++i) {
+        config.mapper.accessories[i] = {0x4321, static_cast<std::uint16_t>(0x0100 + i)};
+    }
     const std::vector<std::string> notices = applyRig(config, rig);
     ASSERT_EQ(notices.size(), 1U);
-    EXPECT_EQ(notices.front(), "1234:0003/0: at most 3 accessories besides the wheel can be read at once");
+    EXPECT_EQ(notices.front(), "1234:0003/0: at most " + std::to_string(MapperConfig::kMaxAccessories) +
+                                   " accessories besides the wheel can be read at once");
     EXPECT_EQ(config.mapper.hatButtons.left, kUnmapped);
+    EXPECT_NE(config.mapper.hatButtons.down, kUnmapped);
 }
 
 TEST(AutoMap, StartNeedsSeeTheRigsMapping) {
@@ -273,11 +304,11 @@ TEST(AutoMap, TheMappingTabWritesOnlyWhatTheUserPicked) {
 
 // Only the kinds the Rig maps by itself are one control's at most.
 TEST(AutoMap, WhichKindsAreOneControlsOnly) {
-    for (const char* kind : {"Steering", "Throttle", "Brake", "Clutch", "D Up", "D Left", "A", "Y", "R Paddle",
-                             "Gear 1", "Gear 7", "Reverse"}) {
+    for (const char* kind : {"Steering", "Throttle", "Brake", "Clutch", "Handbrake", "D Up", "D Left", "A", "Y",
+                             "R Paddle", "Gear 1", "Gear 7", "Reverse"}) {
         EXPECT_TRUE(isAutoKind(kind)) << kind;
     }
-    for (const char* kind : {"", "Handbrake", "Axis", "Button", "Horn", "throttle", "Shift up", "Gear R"}) {
+    for (const char* kind : {"", "Axis", "Button", "Horn", "throttle", "Shift up", "Gear R"}) {
         EXPECT_FALSE(isAutoKind(kind)) << kind;
     }
 }

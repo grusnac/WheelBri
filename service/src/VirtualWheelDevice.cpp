@@ -7,6 +7,7 @@
 #include "wheelbri/HidWheelDevice.hpp"
 #include "wheelbri/Logging.hpp"
 #include "wheelbri/LogitechFfbDriver.hpp"
+#include "wheelbri/MakerFfbDriver.hpp"
 #include "wheelbri/TrueForce.hpp"
 
 #ifdef _WIN32
@@ -19,6 +20,7 @@
 #include <cwchar>
 #include <cwctype>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdio>
@@ -26,6 +28,7 @@
 #include <filesystem>
 #include <condition_variable>
 #include <mutex>
+#include <optional>
 #include <iterator>
 #include <string>
 #include <string_view>
@@ -87,7 +90,7 @@ VOID WINAPI onCreated(HSWDEVICE_, HRESULT result, PVOID context, PCWSTR instance
 
 // --- Has Windows a driver for it? ---
 
-// What Start says when Windows has no wheelbri-wheel driver (the app tries to install it first, see main.cpp).
+// What Start says when Windows has no wheelbri-wheel driver (the app tries to install it first, see Session.cpp).
 constexpr char kDriverMissing[] =
     "the virtual wheel's driver (wheelbri-wheel) is not installed: install it once from an Administrator PowerShell "
     "(driver\\install-driver.ps1, or scripts/make/drivers.sh -Install); WheelBri's installer does it too";
@@ -223,7 +226,7 @@ void removeClassicEntry(HKEY root, const VirtualWheel& wheel);   // below
 bool setMark(HKEY key);                                          // below
 bool hasMark(HKEY root, const std::wstring& path);               // below
 
-// Whether the OEM key in `root` is the maker's own (VirtualWheel::makerDriver): an OEMName WheelBri did not mark, next
+// Whether the OEM key in `root` is the maker's own (sharesMakersOemKey): an OEMName WheelBri did not mark, next
 // to what only the maker's installer writes there (its OEMForceFeedback entry, its "Thrustmaster" key). An unmarked
 // OEMName alone is WheelBri's, from before it marked them: that one it takes over.
 bool makersOwnOemEntry(HKEY root, const std::wstring& path) {
@@ -248,7 +251,7 @@ void writeDirectInputEntries(const bool on, const std::vector<HKEY>& hives, cons
         const char* hive = root == HKEY_CURRENT_USER ? "HKCU" : "HKLM";
         // A maker's own entry (the same OEMName as WheelBri's) is never written over nor cleared: DirectInput already
         // gives the wheel that name from it.
-        if (wheel.makerDriver && makersOwnOemEntry(root, path)) {
+        if (sharesMakersOemKey(wheel) && makersOwnOemEntry(root, path)) {
             if (on) {
                 WE_LOG_INFO(log(), "DirectInput: the {}'s maker's own entry is in {}: WheelBri leaves it as it is",
                             wheel.instancePrefix, hive);
@@ -265,8 +268,8 @@ void writeDirectInputEntries(const bool on, const std::vector<HKEY>& hives, cons
             RegSetValueExW(key, L"OEMName", 0, REG_SZ, reinterpret_cast<const BYTE*>(name.c_str()),
                            static_cast<DWORD>((name.size() + 1) * sizeof(wchar_t)));
             RegSetValueExW(key, L"OEMData", 0, REG_BINARY, data.data(), static_cast<DWORD>(data.size()));
-            if (wheel.makerDriver) setMark(key);   // these values are WheelBri's (the uninstaller, clean-pc.ps1)
-        } else if (!wheel.makerDriver || hasMark(root, path)) {
+            if (sharesMakersOemKey(wheel)) setMark(key);   // WheelBri's values (the uninstaller, clean-pc.ps1)
+        } else if (!sharesMakersOemKey(wheel) || hasMark(root, path)) {
             RegDeleteValueW(key, L"OEMData");
         }
         RegCloseKey(key);
@@ -457,6 +460,8 @@ void handleForeignForceFeedbackDriver(const std::vector<HKEY>& hives, const Virt
             } else if (logitech_ffb::sameClsid(entry.clsid, logitech_ffb::kPidClsid)) {
                 WE_LOG_INFO(log(), "DirectInput: the virtual {} has Windows' HID PID driver in {}",
                             wheel.instancePrefix, hive);
+            } else if (sharesMakersOemKey(wheel) && !makerFfbDriverInstalled(wheel)) {
+                // A maker's entry with no driver behind it: makerFfbDriverState said so, once.
             } else if (wheel.makerDriver) {
                 // The maker's driver drives the virtual wheel; what it sends is not read yet (rgt-tm, step 7).
                 WE_LOG_WARN(log(), "DirectInput: the maker's force feedback driver {} is installed for the {} ({}): it "
@@ -539,6 +544,48 @@ HSWDEVICE_ createTrueForce(SwDeviceCreateFn swCreate, SwDeviceCloseFn swClose, c
     return nullptr;
 }
 
+// A target's accessory (VirtualAccessory: the TMX's TH8A, TSS Handbrake): its own software device, in a container of its
+// own as a separate USB device on a real PC. Spare identities as for the wheel. Null when it could not be made; the
+// wheel does not depend on it.
+HSWDEVICE_ createAccessory(SwDeviceCreateFn swCreate, SwDeviceCloseFn swClose, const VirtualAccessory& accessory,
+                           std::string& instanceId) {
+    std::wstring hardwareIds = widen(accessory.hardwareId);
+    hardwareIds.push_back(L'\0');
+    const std::wstring description = widen(accessory.product) + L" (wheelbri)";
+    const std::wstring name = widen(accessory.instancePrefix);
+    for (const std::wstring& instance : {name + L"_0", name + L"_1", name + L"_2", name + L"_3"}) {
+        SwDeviceCreateInfo info{};
+        info.cbSize = sizeof(info);
+        info.pszInstanceId = instance.c_str();
+        info.pszzHardwareIds = hardwareIds.c_str();
+        info.CapabilityFlags = kRemovable | kSilentInstall | kDriverRequired;
+        info.pszDeviceDescription = description.c_str();
+        auto* wait = new CreateWait;   // leaked if Windows never answers, as for the wheel
+        HSWDEVICE_ device = nullptr;
+        const HRESULT hr = swCreate(L"wheelbri", L"HTREE\\ROOT\\0", &info, 0, nullptr, onCreated, wait, &device);
+        if (FAILED(hr)) {
+            delete wait;
+            WE_LOG_WARN(log(), "{}: SwDeviceCreate {} failed (0x{:08X})", accessory.name, narrow(instance),
+                        static_cast<unsigned long>(hr));
+            continue;
+        }
+        bool finished = false;
+        HRESULT result = E_PENDING;
+        {
+            std::unique_lock guard(wait->lock);
+            finished = wait->done.wait_for(guard, std::chrono::seconds(15), [wait] { return wait->finished; });
+            result = wait->result;
+            instanceId = narrow(wait->instanceId);
+        }
+        if (finished) delete wait;
+        if (finished && SUCCEEDED(result)) return device;
+        WE_LOG_WARN(log(), "{}: {} was not set up (0x{:08X}): is the driver new enough?", accessory.name,
+                    narrow(instance), static_cast<unsigned long>(result));
+        swClose(device);
+    }
+    return nullptr;
+}
+
 }  // namespace
 
 struct VirtualWheelDevice::Impl {
@@ -549,6 +596,12 @@ struct VirtualWheelDevice::Impl {
     bool userHive = true;
     HSWDEVICE_ trueForceDevice = nullptr;   // its TrueForce interface, when asked for and made
     std::string trueForceId;
+    struct AccessoryDevice {
+        const VirtualAccessory* accessory = nullptr;
+        HSWDEVICE_ device = nullptr;
+        std::string instanceId;
+    };
+    std::vector<AccessoryDevice> accessories;   // those asked for and made
     std::thread watcher;
     std::mutex lock;
     std::condition_variable wake;
@@ -561,6 +614,11 @@ struct VirtualWheelDevice::Impl {
         }
         wake.notify_all();
         if (watcher.joinable()) watcher.join();
+        for (const AccessoryDevice& a : accessories) {
+            if (close == nullptr) break;
+            close(a.device);
+            WE_LOG_INFO(log(), "virtual {} {} removed", a.accessory->name, a.instanceId);
+        }
         if (trueForceDevice != nullptr && close != nullptr) {
             close(trueForceDevice);
             WE_LOG_INFO(log(), "virtual {} TrueForce {} removed", wheel->instancePrefix, trueForceId);
@@ -606,7 +664,8 @@ VirtualWheelDevice::DriverState VirtualWheelDevice::driverState() {
 
 std::unique_ptr<VirtualWheelDevice> VirtualWheelDevice::create(const VirtualWheel& wheel, std::string& error,
                                                  const std::function<bool()>& cancelled, const bool userHive,
-                                                 const bool trueForce) {
+                                                 const bool trueForce,
+                                                 const std::vector<std::string>& accessories) {
     const auto stopNow = [&cancelled] { return cancelled && cancelled(); };
     // Loaded once for the process (it was loaded again at every Start, and never freed), from System32 only.
     static const HMODULE cfg = LoadLibraryExW(L"cfgmgr32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -763,6 +822,20 @@ std::unique_ptr<VirtualWheelDevice> VirtualWheelDevice::create(const VirtualWhee
                 WE_LOG_WARN(log(), "{}: no TrueForce interface, the wheel works without it", label);
             }
         }
+        for (const VirtualAccessory* accessory : virtualAccessoriesOf(wheel.profile)) {
+            if (std::find(accessories.begin(), accessories.end(), accessory->name) == accessories.end()) continue;
+            Impl::AccessoryDevice made{accessory, nullptr, {}};
+            made.device = createAccessory(swCreate, swClose, *accessory, made.instanceId);
+            if (made.device != nullptr) {
+                WE_LOG_INFO(log(), "virtual {} {} created next to the {} (\"{}\", its state on 127.0.0.1:{})",
+                            accessory->name, made.instanceId, wheel.instancePrefix, accessory->product,
+                            accessory->statePort);
+                impl->accessories.push_back(std::move(made));
+            } else {
+                WE_LOG_WARN(log(), "virtual {}: not made, games will not see it; the {} works without it",
+                            accessory->name, wheel.instancePrefix);
+            }
+        }
         Impl* raw = impl.get();
         impl->watcher = std::thread([raw] {
             platform::nameThisThread("wheelbri g920 watch");
@@ -827,14 +900,98 @@ DirectInputUserEntries::~DirectInputUserEntries() {
     writeDirectInputEntries(false, {HKEY_CURRENT_USER}, *impl_->wheel);
 }
 
-bool makerFfbDriverInstalled(const VirtualWheel& wheel) {
-    if (!wheel.makerDriver && !wheel.hidpp) return false;
+namespace {
+
+HKEY rootOf(const maker_ffb_driver::Hive hive) {
+    return hive == maker_ffb_driver::Hive::CurrentUser ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE;
+}
+
+// The registry and disk as maker_ffb_driver::check reads them (64-bit view: the service is 64-bit).
+class WinMakerRegistry final : public maker_ffb_driver::Registry {
+public:
+    std::optional<std::wstring> text(const maker_ffb_driver::Hive hive, const std::wstring& key,
+                                     const std::wstring& value) override {
+        const wchar_t* name = value.empty() ? nullptr : value.c_str();
+        std::wstring text(MAX_PATH, L'\0');
+        for (int tries = 0; tries < 4; ++tries) {
+            DWORD size = static_cast<DWORD>(text.size() * sizeof(wchar_t));
+            const LSTATUS status = RegGetValueW(rootOf(hive), key.c_str(), name, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ,
+                                                nullptr, text.data(), &size);
+            if (status == ERROR_MORE_DATA) {
+                text.assign(std::max<std::size_t>(size / sizeof(wchar_t) + 1, text.size() * 2), L'\0');
+                continue;
+            }
+            if (status != ERROR_SUCCESS) return std::nullopt;
+            text.resize(wcsnlen(text.c_str(), text.size()));
+            return text;
+        }
+        return std::nullopt;
+    }
+    bool hasValue(const maker_ffb_driver::Hive hive, const std::wstring& key, const std::wstring& value) override {
+        return RegGetValueW(rootOf(hive), key.c_str(), value.c_str(), RRF_RT_ANY, nullptr, nullptr, nullptr) ==
+               ERROR_SUCCESS;
+    }
+    bool isFile(const std::wstring& path) override {
+        const DWORD attributes = GetFileAttributesW(path.c_str());
+        return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+    }
+    std::wstring systemFolder() override {
+        wchar_t folder[MAX_PATH] = {};
+        const UINT n = GetSystemDirectoryW(folder, MAX_PATH);
+        return n > 0 && n < MAX_PATH ? std::wstring(folder, n) : std::wstring();
+    }
+};
+
+// One warning whenever what a maker's entry with no driver behind it says changes (Start asks, and the Mapping tab's
+// driver gear), naming it so the user can remove it: the RGT's, left by an uninstall; the TMX's, written by
+// Thrustmaster's package, which puts tmpid.dll in place only for a real TMX (2026-12-05: no force feedback at all).
+void sayStaleEntry(const maker_ffb_driver::Check& c, const VirtualWheel& wheel) {
+    static std::mutex lock;
+    static std::wstring said;
+    const bool stale = c.found == maker_ffb_driver::Found::NotRegistered ||
+                       c.found == maker_ffb_driver::Found::DllMissing;
+    const std::wstring path = maker_ffb_driver::entryPath(c, oemKey(wheel));
+    const std::wstring now = stale ? path + L"|" + c.clsid + L"|" + c.dll : std::wstring();
+    const std::lock_guard guard(lock);
+    if (now == said) return;
+    said = now;
+    if (!stale) return;
+    const std::string why = c.found == maker_ffb_driver::Found::NotRegistered
+                                ? "its class is not registered"
+                                : "its DLL " + narrow(c.dll.c_str()) + " is not there";
+    if (wheel.makerPidDriver) {
+        WE_LOG_WARN(log(), "DirectInput: the maker's force feedback driver is registered for the {} but not in place "
+                           "({}; its package puts it there only for a real wheel plugged in), and {} names its class "
+                           "{}, so games get no force feedback on the virtual {}. To use Windows' driver, remove the "
+                           "OEMForceFeedback key under {} in HKCU and HKLM (in HKCU reg.exe is refused; PowerShell's "
+                           "Remove-Item -Recurse works)",
+                    wheel.instancePrefix, why, narrow(path.c_str()), narrow(c.clsid.c_str()), wheel.instancePrefix,
+                    narrow(oemKey(wheel).c_str()));
+        return;
+    }
+    WE_LOG_WARN(log(), "DirectInput: the maker's force feedback driver is not installed for the {} ({}), but {} still "
+                       "names its class {}: left behind by an uninstall. WheelBri uses Windows' driver; remove that "
+                       "key if you no longer use the maker's driver",
+                wheel.instancePrefix, why, narrow(path.c_str()), narrow(c.clsid.c_str()));
+}
+
+}  // namespace
+
+maker_ffb_driver::State makerFfbDriverState(const VirtualWheel& wheel) {
+    if (sharesMakersOemKey(wheel)) {
+        // The RGT and the TMX: the entry, its class and its DLL (MakerFfbDriver.hpp).
+        WinMakerRegistry registry;
+        const maker_ffb_driver::Check c = maker_ffb_driver::check(registry, oemKey(wheel));
+        sayStaleEntry(c, wheel);
+        return maker_ffb_driver::stateOf(c);
+    }
+    if (!wheel.hidpp) return maker_ffb_driver::State::None;
     const std::wstring path = oemKey(wheel) + L"\\OEMForceFeedback";
     for (HKEY root : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {
         const FfbEntry entry = readFfbEntry(root, path);
-        if (logitech_ffb::isOtherDriver(entry.clsid, entry.wheelBris)) return true;
+        if (logitech_ffb::isOtherDriver(entry.clsid, entry.wheelBris)) return maker_ffb_driver::State::Installed;
     }
-    return false;
+    return maker_ffb_driver::State::None;
 }
 
 bool classicFfbDriverInstalled(const VirtualWheel& wheel) {
@@ -888,7 +1045,8 @@ DirectInputUserEntries::DirectInputUserEntries(const VirtualWheel&) {}
 DirectInputUserEntries::~DirectInputUserEntries() = default;
 
 std::unique_ptr<VirtualWheelDevice> VirtualWheelDevice::create(const VirtualWheel&, std::string& error,
-                                                 const std::function<bool()>&, bool, bool) {
+                                                 const std::function<bool()>&, bool, bool,
+                                                 const std::vector<std::string>&) {
     error = "the virtual wheel exists on Windows only";
     return nullptr;
 }
@@ -897,7 +1055,7 @@ std::string trueForceSdkPath() { return {}; }
 
 bool classicFfbDriverInstalled(const VirtualWheel&) { return false; }
 
-bool makerFfbDriverInstalled(const VirtualWheel&) { return false; }
+maker_ffb_driver::State makerFfbDriverState(const VirtualWheel&) { return maker_ffb_driver::State::None; }
 
 }  // namespace wheelbri::service
 

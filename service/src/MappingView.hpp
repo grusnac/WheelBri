@@ -178,7 +178,8 @@ public:
         buttonOrder_ = order;
         if (shadow_) shadow_->setButtonOrder(order);
     }
-    // The RGT's axis mode and pedal set at Start (SessionInfo::rgtMode), for the Shadow view's levers.
+    // The RGT's axis mode and pedal set (SessionInfo::rgtMode at Start, then UiFrame::rgtMode), for the Shadow view's
+    // levers.
     void setRgtMode(const std::optional<RgtMode> mode) {
         if (shadow_) shadow_->setRgtMode(mode);
     }
@@ -243,6 +244,9 @@ private:
     void trackLastPressed(const SourceButtons& sourceButtons);
     // The name of source button `source` from [button_labels], or an empty string.
     [[nodiscard]] const std::string& sourceLabel(int source) const;
+    // The device a target button is on, as the cells name it: an accessory's name ("TH8A": the TMX's TH8A), else the
+    // target's short name.
+    [[nodiscard]] std::string deviceOf(std::size_t target) const;
 
     ui::UiWindow& window_;
     std::unique_ptr<ShadowView> shadow_;   // null: no picture for this target

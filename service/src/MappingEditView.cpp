@@ -35,6 +35,7 @@
 #include <cstdlib>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace wheelbri::service {
 
@@ -112,13 +113,7 @@ void MappingEditView::refreshDevices() {
 }
 
 void MappingEditView::load() {
-    // Another Target: its own mapping, its own undo list.
-    if (const int target = static_cast<int>(picker_.target()); target != undoTarget_) {
-        undo_.clear();
-        undoTarget_ = target;
-    }
     notSaved_.reset();
-    undoing_ = false;
     mode_ = Mode::Idle;
     field_ = Field::None;
     dragging_ = false;
@@ -208,8 +203,11 @@ void MappingEditView::save() {
     }
     WE_LOG_INFO(log(), "mapping: saved {}", pathToUtf8(target));
     if (builtIn_) {
-        picker_.refresh();   // Start uses the own file from now on
+        // Start uses the own file from now on; a session that started on the default follows it too (runLoop).
+        const bool followed = inUseNow();
+        picker_.refresh();
         update();
+        if (followed) sessionPath_ = path_;
     } else {
         fileText_ = written.text;
         dropChangedRenumbered(saved_, edit_);
@@ -224,8 +222,6 @@ void MappingEditView::autoSave() {
     if (!loaded_ || !dirty()) return;   // while a session runs too: it takes the mapping at once (LiveMapping.hpp)
     if (field_ != Field::None || dragging_ || thresholdDragging_ || mode_ != Mode::Idle) return;   // not done yet
     if (notSaved_ && *notSaved_ == edit_) return;                           // said why already: not again
-    const MappingModel before = saved_;
-    const bool undoing = std::exchange(undoing_, false);
     save();
     if (statusError_ || dirty()) {   // not saved (or read back differently): not tried again until the next change
         notSaved_ = edit_;
@@ -233,31 +229,17 @@ void MappingEditView::autoSave() {
     }
     notSaved_.reset();
     toast_.clear();   // every change saves: no message for each
-    status_ = undoing        ? (inUseNow() ? "Undone and saved: in use now." : "Undone and saved.")
-              : inUseNow()   ? "Saved: in use now."
-              : locked_      ? "Saved. The next Start uses it."
-                             : "Saved. Start uses it.";
-    if (!undoing) {
-        undo_.push_back(before);
-        if (undo_.size() > kMaxUndo) undo_.erase(undo_.begin());
-    }
+    status_ = inUseNow() ? "Saved: in use now." : locked_ ? "Saved. The next Start uses it." : "Saved. Start uses it.";
 }
 
-void MappingEditView::undo() {
-    if (!loaded_) return;
-    field_ = Field::None;
-    if (dirty()) {   // a change that could not be saved: dropped
-        edit_ = saved_;
-        notSaved_.reset();
-        status_ = "Change dropped.";
-        statusError_ = false;
-        return;
+std::string MappingEditView::saveStateText(const std::string& target) const {
+    if (dirty()) {
+        // The status says why ("Not saved: a control is used twice ..."), when it has.
+        return (statusError_ && !status_.empty() ? status_ : std::string("Not saved.")) +
+               " Change it again, or press Default.";
     }
-    if (undo_.empty()) return;
-    edit_ = undo_.back();
-    undo_.pop_back();
-    undoing_ = true;   // autoSave writes it, without putting it on the list again
-    WE_LOG_INFO(log(), "mapping: undo ({} more)", undo_.size());
+    return builtIn_ ? "WheelBri's default mapping for the " + target + ", saved."
+                    : "Your own mapping for the " + target + ", saved. Default goes back to WheelBri's.";
 }
 
 bool MappingEditView::gameValuesChanged() const {
@@ -928,20 +910,13 @@ void MappingEditView::draw() {
                                                    : std::string(ConfigPicker::targetName(picker_.target()));
     // The scrolled part first: the top rows below are drawn over what is scrolled up under them.
     if (page_ == Page::Mapping && loaded_) drawScrolled(28 + picker_.rowsHeight(), target);
-    // The top row: the title left; Default, Save and Revert right, left of the version (Version.hpp). The second row:
-    // Target and Mode left; with Mode Shim, the app draws the shim's game at its right (App: gamesRowX).
-    const float revertX = canvasW() - kVersionReserve - 80;
-    const float saveX = revertX - 8 - 80;
-    const float defaultX = saveX - 8 - 104;
-    // Left of Default: "custom" while the user's own saved mapping is in use, nothing with WheelBri's default.
-    constexpr std::string_view kCustom = "custom";
-    const float customX = defaultX - 10 - static_cast<float>(kCustom.size()) * ui::kCharWidth;
-    if (!builtIn_ && page_ != Page::Games) {
-        window_.text(customX, 6, std::string(kCustom), kMine);
-        tip(customX - 4, 2, defaultX - customX, 16, "Your saved mapping, not the default.");
-    }
-    // The Games page has no Default, Save or Revert: its subtitle reaches the version.
-    const float titleEnd = page_ == Page::Games ? revertX + 80 : builtIn_ ? defaultX : customX;
+    // The top row: the title left; the save state and Default right, Default next to the version (Version.hpp). The
+    // second row: Target and Mode left.
+    const float versionX = canvasW() - kVersionReserve;
+    const float defaultX = versionX - 104;
+    const float stateX = defaultX - 8 - style::kStateBoxWidth;
+    // The Games page has neither: its subtitle reaches the version.
+    const float titleEnd = page_ == Page::Games ? versionX : stateX;
     const auto subtitle = [&](const float x, const std::string& text, const ui::Colour colour = kDim) {
         window_.text(x, 4, fit(text, static_cast<std::size_t>(std::max(0.0F, (titleEnd - 12 - x) / ui::kCharWidth))),
                      colour);
@@ -974,7 +949,7 @@ void MappingEditView::draw() {
         }
     }
 
-    // The target (fixed inputs, picked with < >) and how it runs, "custom", Default, Save and Revert: the Mapping tab's
+    // The target (fixed inputs, picked with < >) and how it runs, the save state and Default: the Mapping tab's
     // alone. The Games page saves its own values as they change (saveGameValues).
     if (page_ == Page::Games) {
         // Which Target and Mode the values below are for (each target keeps its own): shown here, changed on the
@@ -1032,20 +1007,16 @@ void MappingEditView::draw() {
     picker_.draw(4, 18, !locked_, [this](const float x, const float y, const float w, const float h, std::string text) {
         tip(x, y, w, h, std::move(text));
     });
-    // Saved as you change it: where Save was, whether it is ("saved", or "not saved" in red); Undo instead of Revert.
-    // Not while a session runs: it deletes the file the session reads.
+    // Default: not while a session runs (it deletes the file the session reads).
     button(defaultX, 2, "Default", [this] { dropOwnEdits(); }, false, !builtIn_ && !locked_, 104);
-    const bool unsaved = loaded_ && dirty();
-    const std::string saveState = unsaved ? "not saved" : "saved";
-    window_.text(saveX + 80 - static_cast<float>(saveState.size()) * ui::kCharWidth, 6, saveState,
-                 unsaved ? kWarning : kDim);
-    tip(saveX, 2, 80, 16,
-        unsaved ? "This change could not be saved: the red line right of MAPPING says why. Undo drops it."
-                : "Every change is saved at once; Start uses what you see. Accessories it uses must be plugged in to "
-                  "start.");
-    const bool canUndo = loaded_ && (unsaved || !undo_.empty());
-    button(revertX, 2, "Undo", [this] { undo(); }, false, canUndo, 80);
-    tip(revertX, 2, 80, 16, "Goes back one change, as many times as you like (until the Target changes).");
+    // Saved as you change it; the state left of Default: green WheelBri's default, violet the user's own mapping, red
+    // and blinking a change that could not be saved. Its hover text says it in words.
+    if (loaded_) {
+        const bool unsaved = dirty();
+        const bool lit = !unsaved || (nowMs() / kBlinkMs) % 2 == 0;
+        style::stateBox(window_, stateX, 2, unsaved ? kWarning : builtIn_ ? kActive : kMine, lit);
+        tip(stateX, 2, style::kStateBoxWidth, 16, saveStateText(target));
+    }
     tip(defaultX, 2, 104, 16,
         locked_ ? "Deletes your own mapping for this Target: once stopped (the running session reads it)."
                 : "Deletes your own mapping for this Target: WheelBri's default mapping again.");
@@ -1119,13 +1090,29 @@ float MappingEditView::drawMappingBody(const float top, const std::string& targe
     const float half = extraW() / 2;
     window_.text(620 + half, y, "D-PAD", kHeading);
     // The RGT has its levers too, under the clutch: the rows its pedal set does not report greyed (the clutch's with
-    // the levers, the levers' with the clutch). Their names are longer: the sources start further right.
+    // the levers, the levers' with the clutch); the TMX its TSS Handbrake's lever. Their names are longer: the sources
+    // start further right.
     const bool rgt = picker_.target() == ConfigPicker::Target::RGT;
-    const std::size_t axisRows = rgt ? MappingModel::kAxisCount : kHatNames.size();
-    const float labelW = static_cast<float>(rgt ? 11 : 8) * ui::kCharWidth;   // "Right lever", "Steering"
+    const bool tmx = picker_.target() == ConfigPicker::Target::TMX;
+    std::vector<std::size_t> axisList = {MappingModel::kSteering, MappingModel::kThrottle, MappingModel::kBrake,
+                                         MappingModel::kClutch};
+    if (tmx) axisList.push_back(MappingModel::kHandbrake);
+    if (rgt) {
+        axisList.push_back(MappingModel::kLeftLever);
+        axisList.push_back(MappingModel::kRightLever);
+    }
+    const std::size_t axisRows = std::max(axisList.size(), kHatNames.size());
+    // "Right lever", "Handbrake", "Steering"
+    const float labelW = static_cast<float>(rgt ? 11 : tmx ? 9 : 8) * ui::kCharWidth;
     const bool levers = edit_.rgt.pedalSet == RgtPedalSet::Levers;
-    for (std::size_t i = 0; i < axisRows; ++i) {
-        const float row = y + 16 + static_cast<float>(i) * 20;
+    for (std::size_t r = 0; r < axisRows; ++r) {
+        const float row = y + 16 + static_cast<float>(r) * 20;
+        if (r < kHatNames.size()) {
+            window_.text(620 + half, row + 4, kHatNames[r], kText);
+            drawSource(620 + half + 5 * ui::kCharWidth + kLabelGap, row, 284 + half, Slot::Hat, r);   // "Right"
+        }
+        if (r >= axisList.size()) continue;
+        const std::size_t i = axisList[r];
         const bool lever = i >= MappingModel::kLeftLever;
         const bool off = rgt && (i == MappingModel::kClutch ? levers : lever && !levers);
         const bool wanted = rgt && lever && levers && !edit_.axes[i].mapped();   // Start waits for it
@@ -1139,9 +1126,6 @@ float MappingEditView::drawMappingBody(const float top, const std::string& targe
         drawSource(4 + labelW + kLabelGap, row, 420 + half - (labelW - 8 * ui::kCharWidth), Slot::Axis, i, !off);
         button(508 + half, row, "Invert", [this, i] { edit_.invert[i] = !edit_.invert[i]; }, edit_.invert[i], !off, 70);
         tip(508 + half, row, 70, 16, "The axis the other way round: for a pedal that reads pressed at rest.");
-        if (i >= kHatNames.size()) continue;
-        window_.text(620 + half, row + 4, kHatNames[i], kText);
-        drawSource(620 + half + 5 * ui::kCharWidth + kLabelGap, row, 284 + half, Slot::Hat, i);   // "Right"
     }
 
     // The target's buttons (the ones its profile names; the others are not seen by games).
@@ -1167,32 +1151,19 @@ float MappingEditView::drawMappingBody(const float top, const std::string& targe
         }, false, !locked_, gotItW);
         tip(gotItX, y - 4, gotItW, 16, "The numbers are checked: the amber marks go.");
     }
-    // Related buttons together (the profile's groups: FACE, PADDLES, STICKS, SYSTEM; the SHIFTER below both columns).
-    // A group with nothing mapped is one line with Show (a G920 without a shifter: no Gear rows).
+    // Related buttons together (the profile's groups, by where they sit on the wheel; the SHIFTER below both columns).
+    // The groups with nothing mapped are left out, named on one line under the grid with Unhide (a G920 without a
+    // shifter: no Gear rows).
     const ButtonLayout layout = layoutButtons(*profile_, [this](const ButtonGroup& group) {
         if (std::find(shownGroups_.begin(), shownGroups_.end(), group.name) != shownGroups_.end()) return false;
         return std::none_of(group.buttons.begin(), group.buttons.end(), [this](const std::size_t b) {
             return b < edit_.buttons.size() && (edit_.buttons[b].mapped() || !edit_.secondaries[b].empty());
         });
     });
-    const std::vector<ButtonGroup> groups = profile_->buttonGroups();
     const float gridTop = y + 16;
     for (const ButtonCell& cell : layout.cells) {
         const float x = 4 + static_cast<float>(cell.column) * (478 + half);   // two columns across the canvas
         const float row = gridTop + cell.y;
-        if (cell.folded) {
-            const bool below = std::any_of(groups.begin(), groups.end(), [&cell](const ButtonGroup& group) {
-                return group.name == cell.text && group.place == ButtonGroup::Place::Below;
-            });
-            const float w = below ? canvasW() - 8 : 470 + half;
-            window_.outline(x, row, w, 18, kPanel);
-            window_.text(x + 6, row + 5, cell.text, kDim);
-            window_.text(x + 6 + static_cast<float>(cell.text.size() + 2) * ui::kCharWidth, row + 5, "nothing mapped",
-                         kDim);
-            const std::string name = cell.text;
-            button(x + w - 62, row + 1, "Show", [this, name] { shownGroups_.push_back(name); }, false, true, 58);
-            continue;
-        }
         if (cell.heading) {
             window_.text(x, row + 3, cell.text, kDim);
             continue;
@@ -1221,7 +1192,22 @@ float MappingEditView::drawMappingBody(const float top, const std::string& targe
         drawSource(fieldX, row, end - kPlusW - 4 - fieldX, Slot::Button, index);
         drawPlus(end - kPlusW, row, index);
     }
-    const float gridEnd = gridTop + layout.height - 4;
+    float gridEnd = gridTop + layout.height - 4;
+    if (!layout.hidden.empty()) {
+        // One line for every group left out: their names, and Unhide shows them all (until the app closes).
+        const float row = gridEnd + 6;
+        const float w = canvasW() - 8;
+        window_.outline(4, row, w, 18, kPanel);
+        std::string names;
+        for (const std::string& name : layout.hidden) names += (names.empty() ? "" : ", ") + name;
+        const std::string text = "Hidden, nothing mapped: " + names;
+        window_.text(10, row + 5, fit(text, static_cast<std::size_t>(std::max(0.0F, w - 84) / ui::kCharWidth)), kDim);
+        const std::vector<std::string> hidden = layout.hidden;
+        button(4 + w - 66, row + 1, "Unhide", [this, hidden] {
+            shownGroups_.insert(shownGroups_.end(), hidden.begin(), hidden.end());
+        }, false, true, 62);
+        gridEnd = row + 18;
+    }
 
     return drawRotation(gridEnd + 14);
 }
@@ -1331,7 +1317,9 @@ float MappingEditView::drawLowerGrid(const float top) {
     const bool trueForce = ConfigPicker::hasTrueForce(picker_.target());
     // The RGT: AXES and PEDAL SET instead of PEDALS (its combining follows its mode, as on the real wheel).
     const bool rgt = picker_.target() == ConfigPicker::Target::RGT;
-    const std::size_t count = order || trueForce || rgt ? 3 : 2;
+    // The TMX: PEDAL MODE (its MODE button) after PEDALS.
+    const bool tmx = picker_.target() == ConfigPicker::Target::TMX;
+    const std::size_t count = order || trueForce || rgt || tmx ? 3 : 2;
     const bool twoColumns = canvasW() >= kTwoColumnsMinW;
     const float w = twoColumns ? (canvasW() - kGridGap) / 2 : canvasW();
     const auto tipSink = [this](const float x, const float y, const float w, const float h, std::string text) {
@@ -1341,6 +1329,7 @@ float MappingEditView::drawLowerGrid(const float top) {
         if (i == 0) return drawAntiDeadZone(x, y, w);
         if (i == 1) return rgt ? drawRgtAxes(x, y, w) : drawCombinedPedals(x, y, w);
         if (rgt) return drawRgtPedalSet(x, y, w);
+        if (tmx) return drawTmxPedalMode(x, y, w);
         if (order) return picker_.drawOrder(x + 4, x + kSliderX, cellSection(x, y, w, "BUTTON ORDER"), !locked_, tipSink);
         return picker_.drawTrueForce(x + 4, x + kSliderX, cellSection(x, y, w, "TRUEFORCE"), !locked_, tipSink);
     };
@@ -1359,15 +1348,15 @@ float MappingEditView::drawCombinedPedals(const float left, const float top, con
     tip(left + 4, top - 2, w - 8, 12,
         "Throttle and brake on one axis (the throttle's), in the middle when both are released; the brake's axis rests "
         "in the middle. For old games that read them so (NFS Underground, Most Wanted: their menus scroll by themselves "
-        "otherwise). Off for newer games: pressing both cancels out. A game can have its own (the Games tab).");
+        "otherwise). Off for newer games: pressing both cancels out. A game can have its own (the Games tab). In use "
+        "at once, while running too.");
     const float y = cellSection(left, top, w, "PEDALS");
     window_.text(left + 4, y + 4, "Reported as", kText);
     // Two halves of one switch, as Button order and TrueForce (their edges shared).
     const float x = left + kSliderX;
-    button(x, y, "Separate", [this] { edit_.combinedPedals = false; }, !edit_.combinedPedals, !locked_,
+    button(x, y, "Separate", [this] { edit_.combinedPedals = false; }, !edit_.combinedPedals, true, kSwitchWidth);
+    button(x + kSwitchWidth - 1, y, "Combined", [this] { edit_.combinedPedals = true; }, edit_.combinedPedals, true,
            kSwitchWidth);
-    button(x + kSwitchWidth - 1, y, "Combined", [this] { edit_.combinedPedals = true; }, edit_.combinedPedals,
-           !locked_, kSwitchWidth);
     tip(x, y, kSwitchWidth, 16, "Separate: throttle, brake and clutch each on its own axis. For most games.");
     tip(x + kSwitchWidth - 1, y, kSwitchWidth, 16,
         "Combined: throttle and brake on one axis, for old games that read them so (NFS Underground, Most Wanted).");
@@ -1381,11 +1370,11 @@ bool MappingEditView::leverMissing() const {
 
 float MappingEditView::drawRgtAxes(const float left, const float top, const float w) {
     // Thrustmaster's Control Panel's "Axis selection": 2, 3 or 5 axes. The clutch always means 5 (as the real wheel in
-    // its pedal base's 3 P): 2 and 3 greyed. Takes effect at the next Start.
+    // its pedal base's 3 P): 2 and 3 greyed. In use at once, while running too (LiveMapping.hpp).
     tip(left + 4, top - 2, w - 8, 12,
         "What the RGT's pedal axes report, as Thrustmaster's Control Panel set it: 5 for most games; 3 or 2 for "
-        "games that take fewer axes. With the pedal set Clutch it is always 5, as on the real wheel. Takes effect at "
-        "the next Start.");
+        "games that take fewer axes. With the pedal set Clutch it is always 5, as on the real wheel. In use at once, "
+        "while running too.");
     const float y = cellSection(left, top, w, "AXES");
     window_.text(left + 4, y + 4, "Reported as", kText);
     const bool levers = edit_.rgt.pedalSet == RgtPedalSet::Levers;
@@ -1403,7 +1392,7 @@ float MappingEditView::drawRgtAxes(const float left, const float top, const floa
         {RgtAxes::Five, "5 axes", "5 axes: brake Y, gas Rz, clutch or left lever Slider 0, right lever Slider 1."},
     }};
     for (const Choice& choice : kChoices) {
-        const bool can = !locked_ && (levers || choice.axes == RgtAxes::Five);
+        const bool can = levers || choice.axes == RgtAxes::Five;
         const RgtAxes axes = choice.axes;
         button(x, y, choice.label, [this, axes] { edit_.rgt.axes = axes; }, shown == axes, can, kThirdW);
         tip(x, y, kThirdW, 16, choice.tip);
@@ -1421,27 +1410,46 @@ float MappingEditView::drawRgtAxes(const float left, const float top, const floa
 
 float MappingEditView::drawRgtPedalSet(const float left, const float top, const float w) {
     // The RGT pedal base's switch: 2 L (the two progressive levers) or 3 P (the clutch pedal). With the levers both
-    // must be mapped (the rows above), or Start waits (leversProblem).
+    // must be mapped (the rows above), or Start waits (leversProblem); while running, the running set stays.
     tip(left + 4, top - 2, w - 8, 12,
         "As the RGT's pedal base switch: Clutch (3 P) reports the clutch pedal, Levers (2 L) the two progressive "
-        "levers behind the rim instead. Levers: map Left lever and Right lever above, or Start waits. Takes effect at "
-        "the next Start.");
+        "levers behind the rim instead. Levers: map Left lever and Right lever above, or Start waits (while running, "
+        "the running set stays until both are mapped). In use at once, while running too.");
     const float y = cellSection(left, top, w, "PEDAL SET");
     window_.text(left + 4, y + 4, "Uses", kText);
     const float x = left + kSliderX;
     const bool levers = edit_.rgt.pedalSet == RgtPedalSet::Levers;
-    button(x, y, "Levers", [this] { edit_.rgt.pedalSet = RgtPedalSet::Levers; }, levers, !locked_, kSwitchWidth);
-    button(x + kSwitchWidth - 1, y, "Clutch", [this] { edit_.rgt.pedalSet = RgtPedalSet::Clutch; }, !levers, !locked_,
+    button(x, y, "Levers", [this] { edit_.rgt.pedalSet = RgtPedalSet::Levers; }, levers, true, kSwitchWidth);
+    button(x + kSwitchWidth - 1, y, "Clutch", [this] { edit_.rgt.pedalSet = RgtPedalSet::Clutch; }, !levers, true,
            kSwitchWidth);
     tip(x, y, kSwitchWidth, 16, "Levers (2 L): the two progressive levers, the clutch not reported.");
     tip(x + kSwitchWidth - 1, y, kSwitchWidth, 16, "Clutch (3 P): the clutch pedal, the levers not reported; 5 axes.");
     if (leverMissing()) {
         window_.text(x, y + 20,
-                     fit("map both levers above: Start waits",
+                     fit(locked_ ? "map both levers: running set stays" : "map both levers above: Start waits",
                          static_cast<std::size_t>(std::max(0.0F, w - kSliderX - 8) / ui::kCharWidth)),
                      kCaution);
     }
     return y + 32;
+}
+
+float MappingEditView::drawTmxPedalMode(const float left, const float top, const float w) {
+    // As the real TMX's MODE button (held 2 s; its LED red when normal, green when swapped): throttle and clutch swap
+    // places. In use at once, while running too (LiveMapping.hpp).
+    tip(left + 4, top - 2, w - 8, 12,
+        "As the TMX's MODE button (held 2 seconds on the real wheel: its light red when normal, green when swapped): "
+        "the throttle and clutch swap places. Normal for most games. In use at once, while running too.");
+    const float y = cellSection(left, top, w, "PEDAL MODE");
+    window_.text(left + 4, y + 4, "Throttle", kText);
+    const float x = left + kSliderX;
+    const bool swapped = edit_.tmxPedalsSwapped;
+    button(x, y, "Normal", [this] { edit_.tmxPedalsSwapped = false; }, !swapped, true, kSwitchWidth);
+    button(x + kSwitchWidth - 1, y, "Swapped", [this] { edit_.tmxPedalsSwapped = true; }, swapped, true,
+           kSwitchWidth);
+    tip(x, y, kSwitchWidth, 16, "Normal: throttle and clutch as they are (the real wheel's red light).");
+    tip(x + kSwitchWidth - 1, y, kSwitchWidth, 16,
+        "Swapped: the game gets the clutch as the throttle and the throttle as the clutch (green light).");
+    return y + 16;
 }
 
 float MappingEditView::drawAntiDeadZone(const float left, const float top, const float w) {
@@ -1478,20 +1486,22 @@ float MappingEditView::drawCentringSpring(const float top) {
     // game's forces. 0 is off (the checkbox unticked). Laid out as the rotation: slider, typed value, presets.
     const std::string target(profile_->identity().shortName);
     const bool force = profile_->forceButton().has_value();   // the RGT's Force button switches it
+    const bool thrustmaster = profile_->identity().vendorId == 0x044F;   // the RGT's and TMX's Control Panel
     tip(4, top - 2, 600, 12,
-        (force ? "As Thrustmaster's Control Panel for the " + target + " had it (auto-centre \"By the wheel\", "
-               : "As Logitech's software for the " + target + " had it (\"Enable Centering Spring in Force Feedback "
-                 "Games\", ") +
+        (thrustmaster ? "As Thrustmaster's Control Panel for the " + target + " had it (auto-centre \"By the wheel\", "
+                      : "As Logitech's software for the " + target + " had it (\"Enable Centering Spring in Force "
+                        "Feedback Games\", ") +
             "0 to 100%): a spring around the centre on top of the game's forces, whatever the game sends (Race Driver: "
-            "GRID sends none, so the wheel stays where it was left). 0 = off. Takes effect at the next Start." +
-            (force ? " While running, the Force button (Buttons, FORCE) switches it off and on; on again at each Start."
+            "GRID sends none, so the wheel stays where it was left). 0 = off. In use at once, while running too." +
+            (force ? " While running, the Force button (Buttons, FORCE) switches it off and on (a new strength "
+                     "keeps it as it is); on again at each Start."
                    : ""));
     const float y = section(top, "CENTRING SPRING",
                             "the " + target + "'s own, in every game: pulls the wheel to the centre" +
                                 (force ? "; the Force button switches it" : ""));
     window_.text(4, y + 4, "Strength", kText);
     const bool changed = edit_.centringSpringPercent != saved_.centringSpringPercent;
-    drawSlider(Slider::CentringSpring, kSliderX, y, sliderW(), edit_.centringSpringPercent, changed, !locked_);
+    drawSlider(Slider::CentringSpring, kSliderX, y, sliderW(), edit_.centringSpringPercent, changed, true);
     drawField(kSliderX + sliderW() + 12, y, 64, Field::CentringSpring,
               tuning::formatNumber(edit_.centringSpringPercent), changed);
     window_.text(kSliderX + sliderW() + 80, y + 4, "%", kDim);
@@ -1499,7 +1509,7 @@ float MappingEditView::drawCentringSpring(const float top) {
     for (const float preset : kSpringPresets) {
         const std::string label = preset == 0.0F ? "Off" : percent(preset);
         x += button(x, y, label, [this, preset] { edit_.centringSpringPercent = preset; },
-                    std::fabs(edit_.centringSpringPercent - preset) < 0.5F, !locked_, 40) + 4;
+                    std::fabs(edit_.centringSpringPercent - preset) < 0.5F, true, 40) + 4;
     }
     window_.text(kSliderX, y + 20, "0", kDim);
     window_.text(kSliderX + sliderW() - 24, y + 20, "100", kDim);

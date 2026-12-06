@@ -29,7 +29,8 @@ ones whose presets still know only the G25. All Targets: [targets.md](targets.md
    the Logitech one with its buttons marked amber (their numbers changed): check them against the game, then
    **Got it**.
 3. **Centring spring** (0-100%, off by default): the G25's own spring to the centre, on top of the game's forces. For
-   games that send no centring (GRID). Applies at the next Start.
+   games that send no centring (GRID). Used at once, while running too. The **Order** stays as Start set it: change
+   it after Stop.
 4. The Rig puts A, B, X, Y on the shifter's black diamond (bottom, right, left, top), the menu buttons of that era.
    Map the red buttons, wheel buttons and gears yourself.
 
@@ -64,7 +65,7 @@ American Truck Simulator users' reports.
 ## Buttons, Order Native
 
 The G25 without Logitech's driver (Linux, or Windows without it), as newer presets read it. Numbers from 0, as the app
-shows them in this order.
+shows them in this order; `joy.cpl` counts from 1, so it shows each one more.
 
 | # | Button |
 |---|---|
@@ -98,6 +99,8 @@ uninstaller removes one a crash left).
 
 The real G25 with its shifter and button panel; the knob sits in the gear the game sees. Button numbers follow the
 Order.
+
+![The Shadow view with Target G25, running](images/live-shadow-g25.png)
 
 ## Known
 

@@ -5,11 +5,14 @@
 #include "UiWindow.hpp"
 
 #include <windows.h>
+#include <wincodec.h>
 
 #include <gtest/gtest.h>
 
+#include <filesystem>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -170,6 +173,75 @@ TEST_F(Win32Window, ResizeAndScale) {
     window_->begin({0, 0, 0});
     EXPECT_GE(window_->width(), before);
     EXPECT_EQ(SendMessageW(hwnd_, WM_ERASEBKGND, 0, 0), 1);
+}
+
+// The PNG at `png` read back with WIC: its size and its pixels as BGRA rows. False if it could not be read.
+bool readPng(const std::filesystem::path& png, UINT& width, UINT& height, std::vector<BYTE>& bgra) {
+    const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    IWICImagingFactory* factory = nullptr;
+    IWICBitmapDecoder* decoder = nullptr;
+    IWICBitmapFrameDecode* frame = nullptr;
+    IWICFormatConverter* converter = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory1, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
+    if (SUCCEEDED(hr)) {
+        hr = factory->CreateDecoderFromFilename(png.wstring().c_str(), nullptr, GENERIC_READ,
+                                                WICDecodeMetadataCacheOnDemand, &decoder);
+    }
+    if (SUCCEEDED(hr)) hr = decoder->GetFrame(0, &frame);
+    if (SUCCEEDED(hr)) hr = frame->GetSize(&width, &height);
+    if (SUCCEEDED(hr)) hr = factory->CreateFormatConverter(&converter);
+    if (SUCCEEDED(hr)) {
+        hr = converter->Initialize(frame, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
+                                   WICBitmapPaletteTypeCustom);
+    }
+    if (SUCCEEDED(hr)) {
+        bgra.assign(static_cast<std::size_t>(width) * height * 4, 0);
+        hr = converter->CopyPixels(nullptr, width * 4, static_cast<UINT>(bgra.size()), bgra.data());
+    }
+    if (converter != nullptr) converter->Release();
+    if (frame != nullptr) frame->Release();
+    if (decoder != nullptr) decoder->Release();
+    if (factory != nullptr) factory->Release();
+    if (SUCCEEDED(init)) CoUninitialize();
+    return SUCCEEDED(hr);
+}
+
+// capture() writes what present() showed as a PNG of the window's pixels (the client area): its size, the
+// background and a filled rectangle's colour where they were drawn. Before anything is drawn it says so.
+TEST_F(Win32Window, CapturesWhatItShows) {
+    const auto png = std::filesystem::temp_directory_path() / (title_ + ".png");
+    std::filesystem::remove(png);
+    std::string error;
+    window_->begin({22, 24, 28});
+    window_->fill(0, 0, 100, 100, {200, 40, 10});
+    window_->present();
+    ASSERT_TRUE(window_->capture(png, error)) << error;
+    RECT client{};
+    GetClientRect(hwnd_, &client);
+    UINT width = 0;
+    UINT height = 0;
+    std::vector<BYTE> bgra;
+    ASSERT_TRUE(readPng(png, width, height, bgra));
+    EXPECT_EQ(width, static_cast<UINT>(client.right));
+    EXPECT_EQ(height, static_cast<UINT>(client.bottom));
+    const auto at = [&](const UINT x, const UINT y) { return &bgra[(static_cast<std::size_t>(y) * width + x) * 4]; };
+    const BYTE* inside = at(2, 2);   // the fill (at least 100 x 100 window pixels: scale >= 1)
+    EXPECT_EQ(inside[2], 200);
+    EXPECT_EQ(inside[1], 40);
+    EXPECT_EQ(inside[0], 10);
+    const BYTE* outside = at(width - 2, height - 2);   // the background
+    EXPECT_EQ(outside[2], 22);
+    EXPECT_EQ(outside[1], 24);
+    EXPECT_EQ(outside[0], 28);
+    std::filesystem::remove(png);
+
+    // A window that has drawn nothing yet has nothing to give.
+    std::string nothingError;
+    auto fresh = ui::openWindow(title_ + "-fresh", kDesignW, kDesignH, kDesignW, kDesignH, nothingError);
+    ASSERT_NE(fresh, nullptr);
+    EXPECT_FALSE(fresh->capture(png, nothingError));
+    EXPECT_NE(nothingError.find("nothing drawn"), std::string::npos);
+    EXPECT_FALSE(std::filesystem::exists(png));
 }
 
 // A notification is a balloon on WheelBri's icon in the notification area: the first adds the icon, the next ones

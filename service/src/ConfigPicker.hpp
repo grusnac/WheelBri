@@ -50,7 +50,7 @@ namespace wheelbri::service {
 class ConfigPicker {
 public:
     enum class Way { VirtualDevice, Shim };
-    enum class Target { G25, G27, G920, G923, RGT };   // the Target buttons, left to right
+    enum class Target { G25, G27, G920, G923, RGT, TMX };   // the Target buttons, left to right
 
     struct Settings {
         std::filesystem::path builtInFolder;   // config/ next to the program
@@ -62,8 +62,9 @@ public:
         // the files are looked at again (refresh) and every kSdkCheckSeconds while the G923's row shows. Unset: none.
         std::function<std::string()> trueForceSdk{};
         // Whether the target's maker's force feedback driver is installed, by target profile ("g920", "tm_rgt"):
-        // G HUB's for the G920 and G923 and Thrustmaster's for the RGT (service makerFfbDriverInstalled), G HUB's
-        // older-wheel one for the G25 and G27 (classicFfbDriverInstalled). Asked as trueForceSdk is. Unset: never.
+        // G HUB's for the G920 and G923 and Thrustmaster's for the RGT and the TMX (service makerFfbDriverInstalled:
+        // registered with no DLL behind it is not installed), G HUB's older-wheel one for the G25 and G27
+        // (classicFfbDriverInstalled). Asked as trueForceSdk is. Unset: never.
         std::function<bool(std::string_view)> makerFfbDriver{};
     };
     static constexpr int kSdkCheckSeconds = 5;
