@@ -95,7 +95,8 @@ Re-proves the known result, then fills the gaps.
 
 ## Step 7: Linux / Steam Deck (Proton)
 
-**Parked (2026-11-29):** done in one Deck session together with the TMX plan's Deck steps, once the TMX is ready.
+**Parked (2026-11-29):** done in one Deck session together with the TMX plan's Deck steps: the steps and results
+are in `linux-thrustmaster-test-plan.md` (step 2), with the TMX's.
 
 Before: the Deck has this version (`wheelbri.sh`, `bin/`); udev rules installed (`install-udev-rules.sh`, once);
 GRID starts in its prefix (`oalinst.exe` run there once, `linux-test-plan.md` step 5); GRID's VSync on (the Deck's

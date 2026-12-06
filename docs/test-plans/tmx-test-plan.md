@@ -106,6 +106,9 @@ shim (as the G920): the game for this step. Games tab, shim put in, repeat step 
 
 ## Step 7: Linux / Steam Deck (Proton)
 
+**Parked (2026-12-06):** done in one Deck session with the RGT's Linux step: the steps (B3 included) and results are
+in `linux-thrustmaster-test-plan.md` (steps 1, 3-6).
+
 DiRT Rally 2.0 needs 103 GB (Deck had 75 GB free, `linux-test-plan.md` step 3): check space first.
 
 1. Desktop Mode: `wheelbri.sh --target tm_tmx %command%`; `PROTON_ENABLE_HIDRAW=0x044F/0xB67F` set by the script
