@@ -269,6 +269,14 @@ over the drive (1047 in 78 s): the steering force; Set Condition 0x0F; Effect Op
 ~96 a second; vendor 0x59 (64 bytes) 85133 times with one byte cycling f3..fa (a poll, no force); vendor feature
 0xEF read 88 times, not answered. Next: play it (Thrustmaster's reports translated to WheelBri's for HidPid).
 
+S5, Thrustmaster's driver played (2026-12-06; its reports translated for HidPid, `MakerPid`): DiRT Rally 2.0, no
+crash, FFB felt but weaker than with Windows' driver (user). `telemetry-2026-12-06-04.log`: constant p95 0.39 / max
+0.43 (Windows' driver, `telemetry-2026-12-04-09.log`: 0.76 / 0.85) and a damper p95 0.33 (Windows' driver: friction
+0.40); played as asked, 0 failed. `wheelbri-driver-2026-12-06-05.log`: tmpid.dll's own Set Constant goes -53..+54 of
+127, no Device Gain report, and DR2 sent none with Windows' driver either: tmpid.dll halves the force itself (it has
+its own gain logic; its default strength without its control panel run: not verified). Its layout has no friction
+(constant, four waves, spring, damper only), so DR2's friction comes as a damper. Nothing it sent was dropped.
+
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | no | pass | 3-8, 10-12, hat as `target-tmx.md`, 9 B handbrake | pass (constant, friction 1:1) | TH8A + TSS presets taken |
