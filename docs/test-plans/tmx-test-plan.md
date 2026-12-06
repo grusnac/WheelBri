@@ -282,6 +282,10 @@ driver; DiRT Rally 2.0 FFB stronger again (user), constant p95 0.78 / max 0.84, 
 (`telemetry-2026-12-06-05.log`): as before the change (pass). S5 done; the deployed package's control panel and
 uninstall points need a real TMX.
 
+Thrustmaster's package uninstalled afterwards (2026-12-06, user). Not verified: why tmpid.dll sends half the force
+(its overall strength in Thrustmaster's control panel, never run here, is the likely setting); to try with a real TMX
+or the package deployed again.
+
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | no | pass | 3-8, 10-12, hat as `target-tmx.md`, 9 B handbrake | pass (constant, friction 1:1) | TH8A + TSS presets taken |
