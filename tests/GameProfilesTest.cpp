@@ -107,7 +107,11 @@ TEST(GameProfiles, GridPutsItsReplayControlsOnTheG25AndTakesThemOut) {
     for (const FileValueLine& line : replay.lines) {
         EXPECT_NE(line.value.find("deviceName = \"Logitech G25 Racing Wheel USB\""), std::string::npos) << line.value;
         EXPECT_FALSE(line.note.empty());
+        EXPECT_TRUE(line.button > 0 || line.hat >= 0) << line.value;   // the Games tab's Wheel and Rig columns
     }
+    EXPECT_EQ(replay.lines[1].button, 17);   // X, Logitech order: win_con_di_button16 counts from 0
+    EXPECT_EQ(replay.lines[1].key, "F12");
+    EXPECT_EQ(replay.lines[6].hat, 3);       // D-pad left
     // The G25 preset as GRID ships it, its replay and menu actions (CRLF, tabs, `attr = "v"`).
     std::string file = "<ActionMap deviceType=\"Logitech G25 Racing Wheel USB\" priority=\"1\" >\r\n\t\r\n"
                        "\t<!-- Replay Actions -->\r\n";
@@ -143,7 +147,11 @@ TEST(GameProfiles, GridPutsItsReplayControlsOnTheRgtAndTakesThemOut) {
     for (const FileValueLine& line : replay.lines) {
         EXPECT_NE(line.value.find("deviceName=\"RGT Force Feedback Pro\""), std::string::npos) << line.value;
         EXPECT_FALSE(line.note.empty());
+        EXPECT_TRUE(line.button > 0 || line.hat >= 0) << line.value;
+        EXPECT_FALSE(line.key.empty()) << line.value;   // every replay action has its key in GRID's preset
     }
+    EXPECT_EQ(replay.lines[1].button, 4);   // Button 4: win_con_di_button3 counts from 0
+    EXPECT_EQ(replay.lines[1].key, "F12");
     // The RGT preset as GRID ships it, its replay actions (CRLF, 4 and 8 spaces, `attr="v"`).
     std::string file = "<ActionMap deviceType=\"RGT Force Feedback Pro\" schemeType=\"RGT Force Feedback Pro\" "
                        "priority=\"4\">\r\n    <!-- Replay Actions -->\r\n";
