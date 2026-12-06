@@ -2882,7 +2882,7 @@ TEST_F(EditView, TheRotationReminderIsOneLine) {
     EXPECT_TRUE(window_.hasPart("passes the wheel through 1:1"));
 }
 
-// GRID's RGT friction set ([game_files.rgt_friction]): shown with Target RGT only, and the G25's replay set not (it
+// GRID's RGT sets (friction, replay on preset 5): shown with Target RGT only, and the G25's replay set not (it
 // edits the G25's preset); Add to file changes the RGT's baseFriction alone, Remove from file puts GRID's -25 back.
 TEST_F(EditView, TheGameFileSetForOneTarget) {
     useRig(testRig());
@@ -2898,6 +2898,7 @@ TEST_F(EditView, TheGameFileSetForOneTarget) {
     EXPECT_FALSE(window_.hasPart("ActionMap/actionMapPreset1.xml: Replay controls"));   // the G25's preset
     EXPECT_TRUE(window_.hasPart("forcefeedback/devicesetup.xml: The RGT's friction"));
     EXPECT_TRUE(window_.hasPart("baseFriction -25.0 -> 0.0"));
+    EXPECT_TRUE(window_.hasPart("ActionMap/actionMapPreset5.xml: Replay controls"));   // the RGT's preset
 
     const std::filesystem::path folder = dir_ / "Games" / "GRID";
     write(folder / "grid.exe", "MZ");
@@ -2932,6 +2933,7 @@ TEST_F(EditView, TheGameFileSetForOneTarget) {
     EXPECT_TRUE(window_.hasPart("ActionMap/actionMapPreset1.xml: Replay controls"));
     EXPECT_FALSE(window_.hasPart("forcefeedback/devicesetup.xml: The RGT's friction"));   // the set's own header
     EXPECT_FALSE(window_.hasPart("baseFriction -25.0 -> 0.0"));
+    EXPECT_FALSE(window_.hasPart("ActionMap/actionMapPreset5.xml: Replay controls"));
 }
 
 // The Mode row's gear (after the Shim button, on the row at y 18): one of its fills, or nullopt when none is drawn.

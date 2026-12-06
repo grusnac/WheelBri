@@ -123,6 +123,9 @@ G920 only, by themselves while the game runs.
   the primary, where the wheel is listed.
 - **Buttons:** Instant Replay is Red 3. In a replay the wheel and pedals rewind and fast forward; pause, cameras and
   the Flashback are keys only (F1, F7/F8, F12).
+- **Replay controls on the wheel:** Games tab, GRID, **Game file**, the replay set, **Add to file** (game closed).
+  G25 (preset 1): A pause, X Flashback, Y exit, paddles cameras, D-pad rewind / fast forward. RGT (preset 5): the same
+  Rig buttons (Button 6, 4, 3), Button 8 exits too, Shifter + / - next / previous lap. RGT: not yet checked in the game.
 - **Force feedback needs 144 Hz or less, and vsync on:** at a 300 Hz refresh rate the game's own force sum breaks
   (it hands DirectInput -2147483648, not a force), with vsync on or off and with every Target: no force feedback at
   all, or one stuck full force that WheelBri's guard fades out. 144 Hz with vsync on works.

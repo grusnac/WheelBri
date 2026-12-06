@@ -62,15 +62,16 @@ TEST(GameProfiles, Nfs2015HoldsOnlyItsPedalAxes) {
 TEST(GameProfiles, GridGivesTheRgtTheG25sFrictionAndTakesItBack) {
     const GameProfile* const grid = gameProfileFor("grid.exe");
     ASSERT_NE(grid, nullptr);
-    ASSERT_EQ(grid->gameFiles.size(), 2U);
+    ASSERT_EQ(grid->gameFiles.size(), 3U);
     const FileValueMap& friction = grid->gameFiles[1];
     EXPECT_EQ(friction.file, "forcefeedback/devicesetup.xml");
     EXPECT_EQ(friction.target, "tm_rgt");
     ASSERT_EQ(friction.lines.size(), 1U);
     EXPECT_EQ(shownFileValueLine(friction.lines[0]),
               "FFBDevice[name=RGT Force Feedback Pro] baseFriction -25.0 -> 0.0");
-    ASSERT_EQ(gameFilesFor(*grid, "tm_rgt").size(), 1U);   // its friction; its replay set comes with preset 5
+    ASSERT_EQ(gameFilesFor(*grid, "tm_rgt").size(), 2U);   // its friction and its replay set (preset 5)
     EXPECT_EQ(gameFilesFor(*grid, "TM_RGT").front(), &friction);   // the target's own set first
+    EXPECT_EQ(gameFilesFor(*grid, "tm_rgt").back(), &grid->gameFiles[2]);
     ASSERT_EQ(gameFilesFor(*grid, "g25").size(), 1U);
     EXPECT_EQ(gameFilesFor(*grid, "g25").front(), &grid->gameFiles[0]);
     EXPECT_TRUE(gameFilesFor(*grid, "g920").empty());   // every set is for one wheel's file
@@ -98,7 +99,7 @@ TEST(GameProfiles, GridPutsItsReplayControlsOnTheG25AndTakesThemOut) {
     ASSERT_NE(grid, nullptr);
     EXPECT_EQ(grid->label, "Race Driver: GRID");
     EXPECT_EQ(grid->target, "g25");   // its replay set's lines are the G25 preset's
-    ASSERT_EQ(grid->gameFiles.size(), 2U);
+    ASSERT_EQ(grid->gameFiles.size(), 3U);
     const FileValueMap& replay = grid->gameFiles.front();
     EXPECT_EQ(replay.target, "g25");   // the G25's preset file: only with Target G25
     EXPECT_EQ(replay.file, "ActionMap/actionMapPreset1.xml");
@@ -125,6 +126,42 @@ TEST(GameProfiles, GridPutsItsReplayControlsOnTheG25AndTakesThemOut) {
     EXPECT_NE(added.text.find("\t\t<Axis axisName = \"win_con_di_button16\" deviceName = \"Logitech G25 Racing Wheel "
                               "USB\" baseCalibration = \"uniDirectionalPositive\" />\r\n\t</Action>\r\n\t<Action "
                               "actionName = \"Replay Exit\""),
+              std::string::npos);
+    EXPECT_EQ(removeFileValues(added.text, replay).text, file);
+}
+
+// GRID's RGT preset (preset 5) has its replay controls on the keyboard only (the flashback on F12): the RGT's set
+// puts them on its buttons, in that file's own style, and takes them out again.
+TEST(GameProfiles, GridPutsItsReplayControlsOnTheRgtAndTakesThemOut) {
+    const GameProfile* const grid = gameProfileFor("grid.exe");
+    ASSERT_NE(grid, nullptr);
+    ASSERT_EQ(grid->gameFiles.size(), 3U);
+    const FileValueMap& replay = grid->gameFiles[2];
+    EXPECT_EQ(replay.target, "tm_rgt");
+    EXPECT_EQ(replay.file, "ActionMap/actionMapPreset5.xml");
+    ASSERT_EQ(replay.lines.size(), 10U);
+    for (const FileValueLine& line : replay.lines) {
+        EXPECT_NE(line.value.find("deviceName=\"RGT Force Feedback Pro\""), std::string::npos) << line.value;
+        EXPECT_FALSE(line.note.empty());
+    }
+    // The RGT preset as GRID ships it, its replay actions (CRLF, 4 and 8 spaces, `attr="v"`).
+    std::string file = "<ActionMap deviceType=\"RGT Force Feedback Pro\" schemeType=\"RGT Force Feedback Pro\" "
+                       "priority=\"4\">\r\n    <!-- Replay Actions -->\r\n";
+    for (const char* const action : {"Replay Rewind", "Replay Fast Forward", "Replay Pause", "Replay Next Camera",
+                                     "Replay Prev Camera", "Replay Jump In", "Replay Next Lap", "Replay Previous Lap",
+                                     "Replay Exit"}) {
+        file += std::string("    <Action actionName=\"") + action + "\" >\r\n        <Axis axisName=\"win_key_f12\" "
+                "deviceName=\"Keyboard\" baseCalibration=\"uniDirectionalPositive\" />\r\n    </Action>\r\n";
+    }
+    file += "</ActionMap>\r\n";
+    EXPECT_TRUE(fileValueState(file, replay).none());
+    const FileValueEdit added = addFileValues(file, replay);
+    ASSERT_TRUE(added.problems.empty()) << added.problems.front();
+    EXPECT_EQ(added.changed, 10U);
+    EXPECT_NE(added.text.find("<Action actionName=\"Replay Jump In\" >\r\n        <Axis axisName=\"win_key_f12\" "
+                              "deviceName=\"Keyboard\" baseCalibration=\"uniDirectionalPositive\" />\r\n        "
+                              "<Axis axisName=\"win_con_di_button3\" deviceName=\"RGT Force Feedback Pro\" "
+                              "baseCalibration=\"uniDirectionalPositive\" />\r\n    </Action>\r\n"),
               std::string::npos);
     EXPECT_EQ(removeFileValues(added.text, replay).text, file);
 }
