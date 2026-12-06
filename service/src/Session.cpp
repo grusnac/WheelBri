@@ -1791,17 +1791,22 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
         }
     }
     // The TMX: Thrustmaster's force feedback driver (tmpid.dll, user mode, registered for 044F:B67F; WheelBri leaves
-    // that entry alone) is loaded for the virtual TMX too and writes HID PID reports to it, as Windows' driver would,
-    // which WheelBri reads. Its kernel part (tmhidusb.sys) never binds the virtual device. Not yet tested with a game:
-    // which driver it is, one line at Start. Its entry without the DLL in place (the package installed with no real
+    // that entry alone) is loaded for the virtual TMX too. With WheelBri's own HID PID layout it crashed DiRT Rally 2.0
+    // during its setup (2026-12-06), so with it installed the TMX's maker's identity is made (makerVirtualWheel,
+    // "tmx-tm": Thrustmaster's own layout, the one tmhidusb.sys shows Windows), whose reports the driver logs and plays
+    // (MakerPid.hpp: as WheelBri's own, for HidPid). Its kernel part (tmhidusb.sys) never binds the virtual device.
+    // Which driver it is, one line at Start. Its entry without the DLL in place (the package installed with no real
     // TMX ever plugged in): no driver works for the virtual TMX (2026-12-05: no force feedback in DiRT Rally 2.0). Said
     // here too, every Start: makerFfbDriverState's warning comes once per app run, maybe in an earlier run's log.
     if (virtualWheel != nullptr && virtualWheel->makerPidDriver && steps != nullptr) {
         switch (system.makerFfbDriverState(*virtualWheel)) {
             case wheelbri::maker_ffb_driver::State::Installed:
-                WE_LOG_WARN(log(), "the virtual {}: Thrustmaster's force feedback driver is installed: it drives the "
-                                   "virtual {} (its HID PID reports, read by WheelBri as Windows' driver's; not yet "
-                                   "tested with a game)",
+                if (const wheelbri::VirtualWheel* maker = wheelbri::makerVirtualWheel(config.targetProfile)) {
+                    virtualWheel = maker;
+                }
+                WE_LOG_WARN(log(), "the virtual {}: Thrustmaster's force feedback driver is installed: the {} with "
+                                   "Thrustmaster's own report layout (tmx-tm), which that driver drives and WheelBri "
+                                   "reads (not yet tested with a game)",
                             virtualWheel->instancePrefix, virtualWheel->instancePrefix);
                 break;
             case wheelbri::maker_ffb_driver::State::None:

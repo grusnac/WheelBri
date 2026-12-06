@@ -233,9 +233,74 @@ TEST(VirtualWheel, TheRgtHasAMakersIdentity) {
     EXPECT_EQ(virtualWheelForRequestName("tm_rgt-tm"), maker);
     EXPECT_EQ(virtualWheelForRequestName("tm_rgt"), &plain);
     EXPECT_EQ(makerVirtualWheel("g25"), nullptr);
-    EXPECT_EQ(makerVirtualWheel("tm_tmx"), nullptr);
+    EXPECT_EQ(makerVirtualWheel("g920"), nullptr);
     EXPECT_EQ(virtualWheelForRequestName("g920-tm"), nullptr);
     EXPECT_EQ(virtualWheelForRequestName("-tm"), nullptr);
+}
+
+// The TMX's maker's identity, for Thrustmaster's tmpid.dll (it crashed DiRT Rally 2.0 with WheelBri's own HID PID
+// layout, 2026-12-06): the same wheel to games (ids, names, instances, 13 buttons, the same input report), its own
+// hardware id, Thrustmaster's HID PID layout; every output and feature report Maker (logged by the driver).
+TEST(VirtualWheel, TheTmxHasAMakersIdentityWithThrustmastersPidLayout) {
+    const VirtualWheel& plain = *virtualWheel("tm_tmx");
+    const VirtualWheel* maker = makerVirtualWheel("tm_tmx");
+    ASSERT_NE(maker, nullptr);
+    EXPECT_TRUE(maker->makerPid);
+    EXPECT_FALSE(maker->makerIdentity);   // not the RGT's real-wheel identity (its force player, its descriptor)
+    EXPECT_FALSE(plain.makerPid);
+    EXPECT_TRUE(maker->makerPidDriver);   // Thrustmaster's entries stay untouched for it too
+    EXPECT_EQ(maker->vendorId, plain.vendorId);
+    EXPECT_EQ(maker->productId, plain.productId);
+    EXPECT_EQ(maker->oemName, plain.oemName);
+    EXPECT_EQ(maker->buttons, plain.buttons);
+    EXPECT_EQ(maker->instancePrefix, plain.instancePrefix);   // one device to games
+    EXPECT_EQ(maker->hardwareId, "wheelbri\\TM_TMX_TM");
+    EXPECT_EQ(virtualWheelForHardwareId("WHEELBRI\\tm_tmx_tm"), maker);
+    EXPECT_EQ(virtualWheel("tm_tmx"), &plain);
+    EXPECT_EQ(requestNameOf(*maker), "tm_tmx-tm");
+    EXPECT_EQ(virtualWheelForRequestName("tm_tmx-tm"), maker);
+    EXPECT_EQ(makerLogLabel(*maker), "tmx-tm");
+    EXPECT_EQ(makerLogLabel(*makerVirtualWheel("tm_rgt")), "rgt-tm");
+    EXPECT_EQ(makerLogLabel(plain), "");
+
+    // The plain TMX's descriptor up to its HID PID part, then tmhidusb.sys's block 1 (891 bytes) to the end.
+    const std::span<const std::uint8_t> own = reportDescriptorFor(plain);
+    const std::span<const std::uint8_t> theirs = reportDescriptorFor(*maker);
+    std::size_t pidAt = 0;
+    while (pidAt + 3 < own.size() &&
+           !(own[pidAt] == 0x05 && own[pidAt + 1] == 0x0F && own[pidAt + 2] == 0x09 && own[pidAt + 3] == 0x21)) {
+        ++pidAt;
+    }
+    ASSERT_LT(pidAt + 3, own.size());
+    ASSERT_EQ(theirs.size(), pidAt + 891);
+    EXPECT_TRUE(std::equal(own.begin(), own.begin() + static_cast<std::ptrdiff_t>(pidAt), theirs.begin()));
+    const std::array<std::uint8_t, 8> head = {0x05, 0x0F, 0x09, 0x21, 0xA1, 0x02, 0x85, 0x0B};   // Set Effect 0x0B
+    EXPECT_TRUE(std::equal(head.begin(), head.end(), theirs.begin() + static_cast<std::ptrdiff_t>(pidAt)));
+    EXPECT_EQ(theirs.back(), 0xC0);
+    int depth = 0;   // collections balance: block 1 closes the application collection the input part opened
+    for (std::size_t i = 0; i < theirs.size();) {
+        const std::uint8_t item = theirs[i];
+        if (item == 0xA1) ++depth;
+        if (item == 0xC0) --depth;
+        const std::size_t size = (item & 3U) == 3U ? 4 : (item & 3U);
+        i += 1 + size;
+    }
+    EXPECT_EQ(depth, 0);
+
+    // The same input report as the plain TMX.
+    TargetReport report;
+    report.steering = 40000;
+    report.throttle = 1234;
+    report.buttons = 0x1003;
+    const InputReport a = packInputFor(plain, report);
+    const InputReport b = packInputFor(*maker, report);
+    ASSERT_EQ(a.size, b.size);
+    EXPECT_TRUE(std::equal(a.bytes.begin(), a.bytes.begin() + static_cast<std::ptrdiff_t>(a.size), b.bytes.begin()));
+
+    for (const std::uint8_t id : {0x0B, 0x15, 0x16, 0x40, 0x51, 0xEF}) {
+        EXPECT_EQ(routeReport(*maker, id).to, ReportRoute::To::Maker) << int(id);
+    }
+    EXPECT_EQ(routeReport(plain, 0x11).to, ReportRoute::To::Pid);
 }
 
 // The maker's identity is the real RGT to the host: the captured descriptor byte for byte, the real input report 0x01

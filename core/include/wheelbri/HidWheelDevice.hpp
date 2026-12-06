@@ -118,6 +118,11 @@ struct VirtualWheel {
     // input report, and every output and feature report logged by the driver as it comes (not decoded yet); the
     // feature reports a real one answered at plug-in are answered the same (makerFeature).
     bool makerIdentity = false;
+    // The maker's identity with the maker's HID PID layout only (makerVirtualWheel: the TMX's "tmx-tm"): the inputs
+    // as the target's, the HID PID block Thrustmaster's tmhidusb.sys shows Windows for its wheels (captures/tmx), for
+    // its tmpid.dll, which crashed the game with WheelBri's own layout. Its output and feature reports are logged by
+    // the driver as they come and played: translated to WheelBri's layout for HidPid (MakerPid.hpp).
+    bool makerPid = false;
 };
 // Whether the maker's installer writes the same DirectInput OEM key (name included) as WheelBri for this wheel: the RGT
 // (makerDriver) and the TMX (makerPidDriver). WheelBri marks the values it writes there ("WheelBri") and never writes
@@ -133,9 +138,11 @@ struct VirtualWheel {
 // the same profile, instances, ids and names); null for any other profile.
 [[nodiscard]] const VirtualWheel* classicVirtualWheel(std::string_view profile);
 // The maker's identity of the RGT (VirtualWheel::makerIdentity: hardware id wheelbri\TM_RGT_TM, request name
-// "tm_rgt-tm"; the same profile, instances, ids and names), used when Thrustmaster's driver is installed
-// (makerFfbDriverInstalled); null for any other profile.
+// "tm_rgt-tm") and of the TMX (VirtualWheel::makerPid: wheelbri\TM_TMX_TM, "tm_tmx-tm"); the same profile, instances,
+// ids and names, used when Thrustmaster's driver is installed (makerFfbDriverInstalled); null for any other profile.
 [[nodiscard]] const VirtualWheel* makerVirtualWheel(std::string_view profile);
+// The label a maker's identity's reports go to the driver's log under: "rgt-tm", "tmx-tm"; "" for any other wheel.
+[[nodiscard]] std::string_view makerLogLabel(const VirtualWheel& wheel);
 // A feature report the maker's identity answers as the real wheel did at plug-in (tests/data/rgt: 0x81 01 21 ff ff,
 // 0x82 50 5a, 0x86 00 01, 0x88 00 02): [report ID, data...] into `out`; its size, 0 for any other report (or wheel)
 // or when `out` is too small.

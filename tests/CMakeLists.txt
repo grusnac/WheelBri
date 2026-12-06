@@ -51,6 +51,7 @@ add_executable(wheelbri_tests
     ClassicFfbTest.cpp
     MakerFfbTest.cpp
     MakerFfbDriverTest.cpp
+    MakerPidTest.cpp
     ForceButtonTest.cpp
     InputReadStatsTest.cpp
     IniDocumentTest.cpp

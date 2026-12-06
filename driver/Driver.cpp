@@ -26,6 +26,7 @@
 
 #include "wheelbri/ClassicFfb.hpp"
 #include "wheelbri/MakerFfb.hpp"
+#include "wheelbri/MakerPid.hpp"
 #include "wheelbri/FfbPacket.hpp"
 #include "wheelbri/HidWheelDevice.hpp"
 #include "wheelbri/HidPid.hpp"
@@ -390,6 +391,9 @@ public:
     std::unique_ptr<wheelbri::MakerFfb> makerFfb;
     // A maker's identity's (VirtualWheel::makerIdentity) feature reports, as written to it (MakerFeatures).
     wheelbri::MakerFeatures makerFeatures;
+    // A maker's identity with the maker's HID PID layout (VirtualWheel::makerPid: the TMX's "tmx-tm"): its reports
+    // translated to WheelBri's, for `pid` (MakerPid.hpp); null otherwise.
+    std::unique_ptr<wheelbri::MakerPid> makerPid;
 
     // A HID++ answer: an input report for the next read, before any state (and never dropped).
     void reply(Report report);
@@ -539,6 +543,7 @@ Link::Link(DeviceContext* device) : device_(device), report_(reportFor(wheelbri:
             [this](const wheelbri::FfbPacket& p) { sendFfb(p); },
             [](const Level level, const std::string& line) { logLine(level, line); });
     }
+    if (wheel != nullptr && wheel->makerPid) makerPid = std::make_unique<wheelbri::MakerPid>(pid);
 }
 
 Report Link::reportFor(const wheelbri::TargetReport& report) const {
@@ -1261,13 +1266,15 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
                     std::copy(data.begin(), data.end(), command.begin() + 1);
                     ctx->link->classicFfb->command(command, nowMs());
                 } else if (route.to == wheelbri::ReportRoute::To::Maker) {
-                    logRawReport("rgt-tm", "output", reportId, data);
-                    if (ctx->link->makerFfb) {
+                    logRawReport(std::string(wheelbri::makerLogLabel(*ctx->wheel)).c_str(), "output", reportId, data);
+                    if (ctx->link->makerFfb) {   // the RGT's force report
                         Report report(data.size() + 1);
                         report[0] = reportId;
                         std::copy(data.begin(), data.end(), report.begin() + 1);
                         ctx->link->makerFfb->output(report, nowMs());
                     }
+                    // The TMX's: Thrustmaster's HID PID reports, as WheelBri's for HidPid.
+                    if (ctx->link->makerPid) ctx->link->makerPid->output(reportId, data, nowMs());
                 }
                 WdfRequestSetInformation(request, data.size() + 1);
             }
@@ -1281,8 +1288,13 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
                 if (route.to == wheelbri::ReportRoute::To::Pid) ctx->link->pid.setFeature(route.id, data, nowMs());
                 if (route.to == wheelbri::ReportRoute::To::Classic) logRawReport("classic", "feature", reportId, data);
                 if (route.to == wheelbri::ReportRoute::To::Maker) {
-                    ctx->link->makerFeatures.written(reportId, data);   // a read gives it back, as a real device
-                    logRawReport("rgt-tm", "feature", reportId, data);
+                    if (ctx->link->makerPid) {
+                        ctx->link->makerPid->setFeature(reportId, data, nowMs());   // HidPid's effect blocks
+                    } else {
+                        ctx->link->makerFeatures.written(reportId, data);   // a read gives it back, as a real device
+                    }
+                    logRawReport(std::string(wheelbri::makerLogLabel(*ctx->wheel)).c_str(), "feature", reportId,
+                                 data);
                 }
                 WdfRequestSetInformation(request, data.size() + 1);
             }
@@ -1308,10 +1320,11 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
                 written = ctx->link->pid.getFeature(route.id, answer);
                 if (written > 0) answer[0] = wheelbri::wirePidId(*ctx->wheel, route.id);
             } else if (route.to == wheelbri::ReportRoute::To::Maker) {
-                // What was last written to it, else as the real wheel answered at plug-in; anything else unanswered.
-                // Logged either way (the answer, or just the ID asked for).
-                written = ctx->link->makerFeatures.read(*ctx->wheel, reportId, answer);
-                logRawReport("rgt-tm", "feature get", reportId,
+                // The TMX's: its effect blocks (MakerPid). The RGT's: what was last written to it, else as the real
+                // wheel answered at plug-in. Anything else unanswered. Logged either way (the answer, or just the ID).
+                written = ctx->link->makerPid ? ctx->link->makerPid->getFeature(reportId, answer)
+                                              : ctx->link->makerFeatures.read(*ctx->wheel, reportId, answer);
+                logRawReport(std::string(wheelbri::makerLogLabel(*ctx->wheel)).c_str(), "feature get", reportId,
                              written > 1 ? std::span<const std::uint8_t>(answer.data() + 1, written - 1)
                                          : std::span<const std::uint8_t>());
             }

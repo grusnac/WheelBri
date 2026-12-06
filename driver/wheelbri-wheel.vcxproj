@@ -71,6 +71,7 @@
     <ClCompile Include="..\core\src\HidPpFfb.cpp" />
     <ClCompile Include="..\core\src\ClassicFfb.cpp" />
     <ClCompile Include="..\core\src\MakerFfb.cpp" />
+    <ClCompile Include="..\core\src\MakerPid.cpp" />
     <ClCompile Include="..\core\src\StatePacket.cpp" />
     <ClCompile Include="..\core\src\TrueForce.cpp" />
     <ClCompile Include="..\core\src\TrueForceFfb.cpp" />
