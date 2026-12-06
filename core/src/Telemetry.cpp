@@ -206,6 +206,7 @@ bool TelemetryRecorder::openDay(const std::string& day, const bool continued, st
     const Target targets[] = {
         {&samples_, &samplesPath_, kSamplesComponent,
          {format,
+          // NOLINTNEXTLINE(bugprone-suspicious-missing-comma): each line is one literal split for width
           "keys: t_ms = since the session started; raw_* = the physical wheel as the OS reports it (axes -1..1, "
           "buttons bit n = button n, hex); steer..hat = after mapping; out_* = what the emulated wheel reports to the "
           "game (out_combined = the G25's and G27's Slider 0; pedals = combined: out_throttle carries throttle and "
