@@ -277,6 +277,11 @@ crash, FFB felt but weaker than with Windows' driver (user). `telemetry-2026-12-
 its own gain logic; its default strength without its control panel run: not verified). Its layout has no friction
 (constant, four waves, spring, damper only), so DR2's friction comes as a damper. Nothing it sent was dropped.
 
+S5 end (2026-12-06): Thrustmaster's driver taken out again (its DLLs and keys): plain `wheelbri\TM_TMX`, Windows'
+driver; DiRT Rally 2.0 FFB stronger again (user), constant p95 0.78 / max 0.84, friction 0.45
+(`telemetry-2026-12-06-05.log`): as before the change (pass). S5 done; the deployed package's control panel and
+uninstall points need a real TMX.
+
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | no | pass | 3-8, 10-12, hat as `target-tmx.md`, 9 B handbrake | pass (constant, friction 1:1) | TH8A + TSS presets taken |
@@ -285,6 +290,7 @@ its own gain logic; its default strength without its control panel run: not veri
 | 4 | Win 11 | GRID (2019) | Virtual | Normal | no | pass | 1-2 paddles, 7 radio, 8 start, 13 seen; TH8A 1-10, TSS 1-2 | constant, friction, 0 failed | TH8A + TSS presets taken |
 | 5 | Win 11 | ACC | Virtual | Normal | no | pass | preset's buttons all seen | constant, damper, 0 failed | no H shifter or handbrake in ACC |
 | 6 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | 2026_TTRS_2 staged | pass | | none until its keys removed, then pass | warning names the keys |
+| 7 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | tmpid.dll in place | pass | | pass, half strength, damper for friction | tmx-tm identity |
 
 Buttons seen in the game's TMX preset:
 
