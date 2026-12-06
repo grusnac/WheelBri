@@ -258,6 +258,17 @@ failed, constant and friction reach the wheel as asked (`wheelbri-service-2026-1
 package deployed, which takes a real TMX plugged in once: not testable on this rig. Backups of the removed keys:
 `captures/tmp/tmx-ffb-hkcu.reg`, `captures/tmp/tmx-ffb-hklm.reg`.
 
+S5, Thrustmaster's driver in place (2026-12-06; tmpid64.dll copied by hand to System32 as the INF does for a real TMX,
+the keys back): DiRT Rally 2.0 crashed at start, `0xc0000374` heap corruption in ntdll (Application Error 1000),
+before tmpid.dll sent a single report to the virtual TMX (driver trace). WheelBri's HID PID layout and the one
+tmhidusb.sys shows Windows differ in every report ID and size. With the TMX's maker's identity (`wheelbri\TM_TMX_TM`,
+tmhidusb.sys's block 1 byte for byte; effect blocks answered, reports logged "tmx-tm"): no crash (user), controls as
+before, no FFB yet (not played). `wheelbri-driver-2026-12-06-04.log`: Pool, Create New Effect (type 1), Block Load
+"ok, block 1", Set Effect 0x0B, range `40 11 55 d5` (900 degrees); Set Constant 0x0D on block 1, -52..+53 of 127
+over the drive (1047 in 78 s): the steering force; Set Condition 0x0F; Effect Operation start on blocks 1 and 4,
+~96 a second; vendor 0x59 (64 bytes) 85133 times with one byte cycling f3..fa (a poll, no force); vendor feature
+0xEF read 88 times, not answered. Next: play it (Thrustmaster's reports translated to WheelBri's for HidPid).
+
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | no | pass | 3-8, 10-12, hat as `target-tmx.md`, 9 B handbrake | pass (constant, friction 1:1) | TH8A + TSS presets taken |
