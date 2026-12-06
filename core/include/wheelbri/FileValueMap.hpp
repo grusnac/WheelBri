@@ -15,6 +15,9 @@
 //   note = what the whole set does
 //   insert.1 = <parent key> | <position> | <value>
 //   insert.1.note = what this line does in the game (required)
+//   insert.1.button = 6                            ; the target button the line adds, from 1, or D Up, D Right, D Down,
+//                                                  ; D Left (optional; the Games tab then shows its name and its source)
+//   insert.1.key = F1                              ; the keyboard key that still does it (optional, shown as is)
 // parent key: Element or Element[attr=value] (Action[actionName=Replay Pause]); it must match exactly one element of
 // the file. position: start, end, or after:<child key> (a child of the parent already in the file, not one the map
 // adds). value: one element on one line, written as the file writes it. Line based: an inserted line takes the
@@ -50,6 +53,9 @@ struct FileValueLine {
     std::string from;               // a set line's value as the game ships it: -25.0
     std::string to;                 // and as WheelBri puts it: 0.0
     std::string note;               // what it does in the game
+    int button = 0;                 // insert.<n>.button: the target button it adds, from 1; 0: none said
+    int hat = -1;                   // or the D-pad direction it adds: 0 up, 1 right, 2 down, 3 left; -1: none
+    std::string key;                // insert.<n>.key: the keyboard key that still does it (F1); empty: none said
     friend bool operator==(const FileValueLine&, const FileValueLine&) = default;
 };
 
