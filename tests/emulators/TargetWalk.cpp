@@ -91,7 +91,9 @@ bool entryHasButtonOf(const TargetCase& c, const TargetProbe& probe, const Acces
 void expectOnly(const TargetCase& c, const TargetProbe& probe, const std::string_view name) {
     for (const TargetButton& b : c.entry->buttons) EXPECT_EQ(probe.pressed(b.name), b.name == name) << b.name;
     const TargetButton* const pressed = entryButton(c, name);
-    if (pressed == nullptr && !name.empty()) EXPECT_TRUE(probe.pressed(name)) << name << ", not in the entry";
+    if (pressed == nullptr && !name.empty()) {
+        EXPECT_TRUE(probe.pressed(name)) << name << ", not in the entry";
+    }
     std::optional<Accessory> on;
     if (pressed != nullptr) on = accessoryOf(probe.profile(), *probe.buttonIndex(name));
     const std::vector<std::uint16_t> none;
