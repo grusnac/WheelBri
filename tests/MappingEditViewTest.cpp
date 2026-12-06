@@ -1674,10 +1674,32 @@ TEST_F(EditView, TheGameFileValueMap) {
     frame();
     EXPECT_TRUE(window_.has("GAME FILE"));
     EXPECT_FALSE(window_.has("GAME CONFIG"));   // no settings of its own
-    EXPECT_TRUE(window_.hasPart("ActionMap/actionMapPreset1.xml: Replay controls"));
-    EXPECT_TRUE(window_.hasPart("the game's folder is not known"));
+    // A text's hover: the first drawn text holding `part`, pointed at.
+    const auto hoverOn = [this](const std::string& part) {
+        for (const auto& text : window_.texts) {
+            if (text.value.find(part) == std::string::npos) continue;
+            view_->setHover(text.x + 2, text.y + 2, true);
+            frame();
+            return true;
+        }
+        return false;
+    };
+    EXPECT_TRUE(window_.hasPart("and menu buttons"));   // the set's note; its file in the hover
+    EXPECT_TRUE(window_.has("folder not known"));
+    // The table: Action, Wheel (the G25's button, Logitech order), Rig, Key still; no XML. The note and the file's line
+    // are in each row's hover.
+    EXPECT_TRUE(window_.has("Wheel"));
+    EXPECT_TRUE(window_.has("Key still"));
     EXPECT_TRUE(window_.has("Replay Pause"));
-    EXPECT_TRUE(window_.hasPart("A (black, bottom) pauses and resumes a replay"));
+    EXPECT_TRUE(window_.has("Blk bottom"));
+    EXPECT_TRUE(window_.has("D-pad Left"));
+    EXPECT_TRUE(window_.has("F12"));
+    EXPECT_FALSE(window_.hasPart("<Axis"));
+    ASSERT_TRUE(hoverOn("Replay Pause"));
+    EXPECT_TRUE(window_.hasPart("pauses and resumes"));
+    EXPECT_TRUE(window_.hasPart("win_con_di_button17"));
+    ASSERT_TRUE(hoverOn("folder not known"));
+    EXPECT_TRUE(window_.hasPart("folder is not known"));
 
     const std::filesystem::path folder = dir_ / "Games" / "GRID";
     write(folder / "grid.exe", "MZ");
@@ -1685,7 +1707,9 @@ TEST_F(EditView, TheGameFileValueMap) {
     ASSERT_TRUE(shims_->addFolder(folder, problem)) << problem;
     nowMs_ += 2000;
     games();
-    EXPECT_TRUE(window_.hasPart("no ActionMap/actionMapPreset1.xml in the game's folder"));
+    EXPECT_TRUE(window_.has("file not there"));
+    ASSERT_TRUE(hoverOn("file not there"));
+    EXPECT_TRUE(window_.hasPart("no ActionMap/actionMapPreset1.xml"));
 
     std::string original = "<ActionMap deviceType=\"Logitech G25 Racing Wheel USB\" >\r\n";
     for (const char* const action : {"Replay Rewind", "Replay Fast Forward", "Replay Pause", "Replay Next Camera",
@@ -1698,7 +1722,7 @@ TEST_F(EditView, TheGameFileValueMap) {
     write(file, original);
     nowMs_ += 2000;
     games();
-    EXPECT_TRUE(window_.hasPart("none of the 12 lines"));
+    EXPECT_TRUE(window_.hasPart("none of 12 in the file"));
     EXPECT_FALSE(window_.has("Remove from file"));
     running_ = std::vector<RunningProgram>{{5, "GRID.exe"}};
     ASSERT_TRUE(click("Add to file"));
@@ -1709,7 +1733,7 @@ TEST_F(EditView, TheGameFileValueMap) {
     ASSERT_TRUE(click("Add to file"));
     frame();
     EXPECT_TRUE(window_.has("Added 12 lines to ActionMap/actionMapPreset1.xml."));
-    EXPECT_TRUE(window_.hasPart("all 12 lines"));
+    EXPECT_TRUE(window_.hasPart("all 12 in the file"));
     EXPECT_FALSE(window_.has("Add to file"));
     EXPECT_EQ(readFileText(file.string() + ".before-wheelbri").value_or(""), original);
     const std::string added = readFileText(file).value_or("");
@@ -1728,7 +1752,7 @@ TEST_F(EditView, TheGameFileValueMap) {
     write(file, some);
     nowMs_ += 2000;
     games();
-    EXPECT_TRUE(window_.hasPart("some: 1 of 12 lines"));
+    EXPECT_TRUE(window_.hasPart("1 of 12 in the file"));
     EXPECT_TRUE(window_.has("Add the rest"));
     EXPECT_TRUE(window_.has("Remove from file"));
     ASSERT_TRUE(click("Add the rest"));
@@ -1741,7 +1765,9 @@ TEST_F(EditView, TheGameFileValueMap) {
     write(file, other);
     nowMs_ += 2000;
     games();
-    EXPECT_TRUE(window_.hasPart("cannot be changed: insert.5"));
+    EXPECT_TRUE(window_.has("cannot change it"));
+    ASSERT_TRUE(hoverOn("cannot change it"));
+    EXPECT_TRUE(window_.hasPart("insert.5"));
     EXPECT_EQ(readFileText(file).value_or(""), other);
 }
 
@@ -2895,10 +2921,13 @@ TEST_F(EditView, TheGameFileSetForOneTarget) {
     frame();
     ASSERT_TRUE(click("Game file"));
     frame();
-    EXPECT_FALSE(window_.hasPart("ActionMap/actionMapPreset1.xml: Replay controls"));   // the G25's preset
-    EXPECT_TRUE(window_.hasPart("forcefeedback/devicesetup.xml: The RGT's friction"));
-    EXPECT_TRUE(window_.hasPart("baseFriction -25.0 -> 0.0"));
-    EXPECT_TRUE(window_.hasPart("ActionMap/actionMapPreset5.xml: Replay controls"));   // the RGT's preset
+    EXPECT_FALSE(window_.hasPart("and menu buttons"));   // the G25's preset
+    EXPECT_TRUE(window_.hasPart("The RGT's friction as the G25's"));
+    EXPECT_TRUE(window_.has("baseFriction"));
+    EXPECT_TRUE(window_.has("-25.0 -> 0.0"));
+    EXPECT_TRUE(window_.hasPart("on the RGT's buttons"));   // the RGT's preset
+    EXPECT_TRUE(window_.has("Button 4"));
+    EXPECT_TRUE(window_.has("Shifter +"));
 
     const std::filesystem::path folder = dir_ / "Games" / "GRID";
     write(folder / "grid.exe", "MZ");
@@ -2930,10 +2959,10 @@ TEST_F(EditView, TheGameFileSetForOneTarget) {
     ASSERT_TRUE(click("G25"));
     games();
     frame();
-    EXPECT_TRUE(window_.hasPart("ActionMap/actionMapPreset1.xml: Replay controls"));
-    EXPECT_FALSE(window_.hasPart("forcefeedback/devicesetup.xml: The RGT's friction"));   // the set's own header
-    EXPECT_FALSE(window_.hasPart("baseFriction -25.0 -> 0.0"));
-    EXPECT_FALSE(window_.hasPart("ActionMap/actionMapPreset5.xml: Replay controls"));
+    EXPECT_TRUE(window_.hasPart("and menu buttons"));
+    EXPECT_FALSE(window_.hasPart("The RGT's friction as the G25's"));   // the set's own header
+    EXPECT_FALSE(window_.has("baseFriction"));
+    EXPECT_FALSE(window_.hasPart("on the RGT's buttons"));
 }
 
 // The Mode row's gear (after the Shim button, on the row at y 18): one of its fills, or nullopt when none is drawn.

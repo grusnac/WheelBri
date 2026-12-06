@@ -288,6 +288,9 @@ Heat is recognised too: it has no values, only a warning when the Target is the 
      Race Driver: GRID: sets of lines put into the game's own files and taken out again with **Add to file** /
      **Remove from file** (game closed; the original kept as `.before-wheelbri`): its replay controls on the wheel,
      and, with Target RGT, its friction for the RGT ([games.md](games.md#race-driver-grid)).
+     Each set is a table: the game's action, the Target's button the line adds (**Wheel**), what drives that button
+     now (**Rig**; amber **not mapped** means the line does nothing until you map it) and the key that still does it;
+     a green dot when the line is in the file. A row's hover gives what it does and the line itself.
 
 Values apply at once, even while the game runs. Pedal axes in Mode Shim and new games apply at the next Start.
 
