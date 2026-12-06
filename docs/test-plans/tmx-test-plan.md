@@ -1,6 +1,6 @@
 # Target TMX test plan (plan, 2026-11-25)
 
-Status: **Windows done** (steps 1-5, accessories, 2026-12-06); step 6 (optional) and Linux (B3, step 7) open.
+Status: **Windows done** (steps 1-6, accessories, 2026-12-06); Linux (B3, step 7) open.
 Goal: prove Target TMX (Thrustmaster TMX PRO Force Feedback, 044F:B67F) in WheelBri 1.0.5
 in a game for the first time, and close its "not yet tried" line in README Status, `games.md` and `target-tmx.md`.
 
@@ -101,8 +101,8 @@ rig has it mapped (facts: `captures/tmx/README.md`, "Accessories"):
 
 ## Step 6: Mode Shim (optional)
 
-No older DirectInput game with a TMX preset is known, and DiRT Rally 2.0, ACC and GRID (2019) don't take the shim.
-Only if one is found: Games tab, shim put in, repeat step 2 points 1 to 6. Else record "no game to test".
+DiRT Rally 2.0, ACC and GRID (2019) don't take the shim. NFS Heat lists the TMX (EA's tested wheels) and takes the
+shim (as the G920): the game for this step. Games tab, shim put in, repeat step 2 points 1 to 6.
 
 ## Step 7: Linux / Steam Deck (Proton)
 
@@ -287,6 +287,17 @@ Thrustmaster's package uninstalled afterwards (2026-12-06, user). Not verified: 
 (its overall strength in Thrustmaster's control panel, never run here, is the likely setting); to try with a real TMX
 or the package deployed again.
 
+NFS Heat, Mode Virtual (2026-12-06, `telemetry-2026-12-06-07.log`, the launch at 13:25 once Thrustmaster's leftover
+keys were removed): FFB felt, rich (user); constant p95 0.25 / max 0.50, damper 0.56, spring 0.47, sine 0.16, square
+0.28, played as asked; full lock both ways, throttle and brake full range. As the G920 for comparison
+(`telemetry-2026-12-06-08.log`, G HUB's force feedback driver): the same five effects, constant 0.25 / 0.50, damper
+0.28, spring 0.46: the game gives the TMX a damper about twice as strong. (2026-10-11, as the G920: the same five,
+constant never over 0.30.)
+S6, NFS Heat, Mode Shim (`wheelbri-shim-2026-12-06-229.log`, `telemetry-2026-12-06-09.log`): the shim in
+NeedForSpeedHeat.exe with target_profile tm_tmx presents the R3 as "Thrustmaster TMX Racing Wheel" (4 axes, 13
+buttons, 1 POV); steering, throttle, brake, buttons, hat and FFB fine (user; clutch and sequential not tried); 13302
+packets, 0 failed, damper 0.56 again, spring 0.47, constant 0.25, sine 0.16, square 1.00 (pass).
+
 | # | OS | Game | Mode | PEDAL MODE | TM driver | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | no | pass | 3-8, 10-12, hat as `target-tmx.md`, 9 B handbrake | pass (constant, friction 1:1) | TH8A + TSS presets taken |
@@ -296,6 +307,8 @@ or the package deployed again.
 | 5 | Win 11 | ACC | Virtual | Normal | no | pass | preset's buttons all seen | constant, damper, 0 failed | no H shifter or handbrake in ACC |
 | 6 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | 2026_TTRS_2 staged | pass | | none until its keys removed, then pass | warning names the keys |
 | 7 | Win 11 | DiRT Rally 2.0 | Virtual | Normal | tmpid.dll in place | pass | | pass, half strength, damper for friction | tmx-tm identity |
+| 8 | Win 11 | NFS Heat | Virtual | Normal | no | pass | | pass, damper 2x the G920's | |
+| 9 | Win 11 | NFS Heat | Shim | Normal | no | pass | hat, buttons fine | pass | clutch not tried |
 
 Buttons seen in the game's TMX preset:
 

@@ -11,7 +11,7 @@ Using the app: [user-guide.md](user-guide.md); the Targets: [targets.md](targets
 | [GRID (2019)](#grid-2019) | TMX | works | not tried | none |
 | [NFS 2015](#nfs-2015) | G920 | works | works | pedal remap |
 | [NFS Payback](#nfs-payback) | G920 | works; needs G HUB | not recommended | 180 degrees |
-| [NFS Heat](#nfs-heat) | G920 | works | works | detection only (warns as a G923) |
+| [NFS Heat](#nfs-heat) | G920; TMX | works | works | detection only (warns as a G923) |
 | [NFS Unbound](#nfs-unbound) | G920 | works | works | its hidden settings: force 1.0, spring 0.8, rotation |
 | [Race Driver: GRID](#race-driver-grid) | G25; RGT | works (RGT: a lap and force feedback, with its friction set; buttons not checked) | works (32-bit; RGT not yet tried) | game files: replay controls; the RGT's friction |
 
@@ -84,9 +84,11 @@ G920 only, by themselves while the game runs.
 - **Set up:** nothing; no Logitech software needed. Played at 360 degrees.
 - **Profile:** no values of its own; it is recognised when it starts, and the Games tab warns when the Target is the
   G923.
-- **Target:** G920. As a G923 the D-pad does nothing (the game predates the G923; real G923 owners report the same).
-- **Known:** light force feedback (rarely over 30%): raise the game's or the wheel's strength. It can stop until you
-  Alt+Tab, as in NFS 2015.
+- **Target:** G920, or TMX (the game lists it; both Modes). As a G923 the D-pad does nothing (the game predates the
+  G923; real G923 owners report the same).
+- **Force feedback:** constant force, spring, damper and two vibrations (sine, square), the same for the G920 and
+  the TMX; as the TMX the game's damper is about twice as strong. The constant force stays modest (up to about 50%):
+  raise the game's or the wheel's strength for more. It can stop until you Alt+Tab, as in NFS 2015.
 
 ## NFS Unbound
 

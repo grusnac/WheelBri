@@ -14,7 +14,8 @@
 - A new Target, the Thrustmaster **TMX** (the TMX PRO: the TMX with the T3PA's three pedals): 900 degrees, its
   buttons as games' TMX presets name them, PEDAL MODE (Normal / Swapped, as the real wheel's MODE button), centring
   spring, its picture in the Shadow view. Mode Virtual (Windows, Linux) and Shim. Works in DiRT Rally 2.0, GRID
-  (2019) and ACC (Windows 11, Mode Virtual). Thrustmaster's own force feedback driver is supported once its files are
+  (2019) and ACC (Windows 11, Mode Virtual), and NFS Heat (both Modes). Thrustmaster's own force feedback driver is
+  supported once its files are
   in place (copied by hand on a PC that never had a real TMX): the virtual TMX then takes Thrustmaster's own HID PID
   layout, with which its driver no longer crashes the game, and its effects play (at about half Windows' driver's
   force). Windows' driver stays the recommended one.

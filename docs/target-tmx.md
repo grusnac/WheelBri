@@ -104,7 +104,7 @@ number on each button, the base's Xbox button where it shows through the wheel, 
 
 - Works on Windows 11 (Mode Virtual) in DiRT Rally 2.0, GRID (2019) and ACC, with each game's TMX preset: steering,
   pedals, buttons, force feedback; in DiRT Rally 2.0 and GRID the TH8A and TSS Handbrake with their own presets too
-  (ACC has no H-pattern or handbrake). Mode Shim: not tried (no older DirectInput game with a TMX preset known).
+  (ACC has no H-pattern or handbrake). NFS Heat in Mode Virtual and Mode Shim.
 - Linux: built, not yet tested. `wheelbri.sh --target tm_tmx`; Proton reads it raw with
   `PROTON_ENABLE_HIDRAW=0x044F/0xB67F` (`wheelbri.sh` sets it). Force feedback through the kernel's HID PID driver,
   as the other Targets. With the TH8A or the TSS Handbrake mapped, `wheelbri.sh` adds `0x044F/0xB660` and
