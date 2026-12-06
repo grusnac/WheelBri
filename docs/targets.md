@@ -10,7 +10,7 @@ mapping of its own (`my-<target>.ini`). One page per Target:
 | **G25** | [target-g25.md](target-g25.md) | games of 2006-2010 whose presets know only the G25 (Race Driver: GRID) | 046D:C299 | 19 |
 | **G27** | [target-g27.md](target-g27.md) | games of 2009-2015 that know the G27 but not the G920 | 046D:C29B | 23 |
 | **RGT** | [target-rgt.md](target-rgt.md) | games with a preset for Thrustmaster's RGT Force Feedback Pro; not yet tested in a game | 044F:B653 | 10 |
-| **TMX** | [target-tmx.md](target-tmx.md) | games with a preset for Thrustmaster's TMX (DiRT Rally 2.0, GRID 2019); not yet tested in a game | 044F:B67F | 12 |
+| **TMX** | [target-tmx.md](target-tmx.md) | games with a preset for Thrustmaster's TMX (DiRT Rally 2.0, GRID 2019, ACC: works in each) | 044F:B67F | 12 |
 
 The four Logitech Targets work in Mode Virtual in Assetto Corsa Competizione and DiRT Rally 2.0 ([games.md](games.md)).
 No button order has been checked against a real wheel.
@@ -21,7 +21,7 @@ No button order has been checked against a real wheel.
    **G923**.
 2. The game is older than the G920 (2015) and lists the G27: **G27**; lists only the G25: **G25**.
 3. The game has a preset for the Thrustmaster RGT Force Feedback Pro and none for those: **RGT** (not yet tested in
-   a game); for the Thrustmaster TMX: **TMX** (not yet tested in a game).
+   a game); for the Thrustmaster TMX: **TMX**.
 4. Not sure: start with G920, then try the newest Logitech wheel the game's controller list names.
 
 ## What they share
@@ -59,9 +59,9 @@ No button order has been checked against a real wheel.
   | G25, G27, Order Native | Windows' HID PID driver | Windows' HID PID driver |
 
   The RGT: Windows' HID PID driver; with Thrustmaster's driver installed, not supported yet
-  ([target-rgt.md](target-rgt.md#force-feedback)). The TMX: Windows' HID PID driver; with Thrustmaster's driver
-  installed, that one, not yet tested; installed without a real TMX ever plugged in, no force feedback until its
-  entries are removed ([target-tmx.md](target-tmx.md#force-feedback)).
+  ([target-rgt.md](target-rgt.md#force-feedback)). The TMX: Windows' HID PID driver, recommended; Thrustmaster's
+  driver is supported once its files are copied into place by hand, at about half the force
+  ([target-tmx.md](target-tmx.md#force-feedback)).
 
   Linux: the kernel's HID PID driver, for every Target (the RGT and TMX not yet tested there).
 

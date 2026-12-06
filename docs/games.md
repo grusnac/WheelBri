@@ -6,8 +6,9 @@ Using the app: [user-guide.md](user-guide.md); the Targets: [targets.md](targets
 
 | Game | Target | Mode Virtual | Mode Shim | Built-in profile |
 |---|---|---|---|---|
-| [Assetto Corsa Competizione](#assetto-corsa-competizione) | all four | works | not supported | none |
-| [DiRT Rally 2.0](#dirt-rally-20) | all four | works | not supported | none |
+| [Assetto Corsa Competizione](#assetto-corsa-competizione) | all four; TMX | works | not supported | none |
+| [DiRT Rally 2.0](#dirt-rally-20) | all four; TMX | works | not supported | none |
+| [GRID (2019)](#grid-2019) | TMX | works | not tried | none |
 | [NFS 2015](#nfs-2015) | G920 | works | works | pedal remap |
 | [NFS Payback](#nfs-payback) | G920 | works; needs G HUB | not recommended | 180 degrees |
 | [NFS Heat](#nfs-heat) | G920 | works | works | detection only (warns as a G923) |
@@ -22,6 +23,8 @@ G920 only, by themselves while the game runs.
 - **Set up:** pick the Target's preset in the game's controls. For the G25 and G27 use the Mapping tab's **Order:
   Native**: ACC's presets read the wheel's own button numbers.
 - **Mode Shim:** not supported by the game; use Mode Virtual.
+- **Target TMX:** its preset is in the list; the game has no H-pattern shifter or handbrake, so the TH8A and TSS
+  are not used here.
 - **Linux:** runs under Proton with Mode Virtual, all four Targets (Steam Deck, Game Mode too).
 - **TrueForce (Target G923, Windows):** ACC then plays its TrueForce force on your wheel. It sends no damping, as to
   a real G923.
@@ -42,6 +45,16 @@ G920 only, by themselves while the game runs.
 - **Target G923 with TrueForce on:** the game opens the TrueForce interface itself, so its force comes as one
   TrueForce force with a texture (Live tab: Steering force and Vibration). With TrueForce off, or as a G920, it sends
   its effects one by one: steering force and friction.
+- **Target TMX:** the game picks its TMX preset, and its `tm_shifter` and `tm_tss_hb` presets for the TH8A and the
+  TSS Handbrake when they are mapped (H-pattern with clutch, handbrake: nothing set by hand). With Thrustmaster's
+  own driver in place its force is about half and the friction comes as a damper
+  ([target-tmx.md](target-tmx.md#force-feedback)).
+
+## GRID (2019)
+
+- **Set up:** Target TMX; the game picks its TMX preset, and its presets for the TH8A and the TSS Handbrake when
+  they are mapped (gears, sequential on both, handbrake).
+- **Mode Shim:** not tried.
 
 ## NFS 2015
 

@@ -13,8 +13,11 @@
   order when it is read back. The Live tab's list names each accessory whole ("+3 more" when the line is full).
 - A new Target, the Thrustmaster **TMX** (the TMX PRO: the TMX with the T3PA's three pedals): 900 degrees, its
   buttons as games' TMX presets name them, PEDAL MODE (Normal / Swapped, as the real wheel's MODE button), centring
-  spring, its picture in the Shadow view. Mode Virtual (Windows, Linux) and Shim. With Thrustmaster's own force
-  feedback driver installed, WheelBri leaves it in place and Start says so in the log. Not yet tested in a game.
+  spring, its picture in the Shadow view. Mode Virtual (Windows, Linux) and Shim. Works in DiRT Rally 2.0, GRID
+  (2019) and ACC (Windows 11, Mode Virtual). Thrustmaster's own force feedback driver is supported once its files are
+  in place (copied by hand on a PC that never had a real TMX): the virtual TMX then takes Thrustmaster's own HID PID
+  layout, with which its driver no longer crashes the game, and its effects play (at about half Windows' driver's
+  force). Windows' driver stays the recommended one.
 - Mapping tab: every Target's buttons grouped by where they sit on the wheel (Paddles, Wheel, Diamond, Shifter...);
   groups with nothing mapped are left out, named on one line with **Unhide**.
 - The G920's, G923's and TMX's Xbox button: mappable in its own group (Xbox; never auto-mapped), drawn in the Shadow

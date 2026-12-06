@@ -1,6 +1,7 @@
 # Target TMX test plan (plan, 2026-11-25)
 
-Status: **step 1.** Goal: prove Target TMX (Thrustmaster TMX PRO Force Feedback, 044F:B67F) in WheelBri 1.0.5
+Status: **Windows done** (steps 1-5, accessories, 2026-12-06); step 6 (optional) and Linux (B3, step 7) open.
+Goal: prove Target TMX (Thrustmaster TMX PRO Force Feedback, 044F:B67F) in WheelBri 1.0.5
 in a game for the first time, and close its "not yet tried" line in README Status, `games.md` and `target-tmx.md`.
 
 Rig: Moza R3 base, pedals with the clutch add-on, Moza H-pattern shifter.

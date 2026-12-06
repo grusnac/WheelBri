@@ -47,7 +47,7 @@ Two Modes:
 | Windows 7 SP1, Mode Shim | **works** in NFS Underground, Underground 2, Most Wanted (2005) and Carbon (G25) |
 | Windows 8, 8.1 and 10 (Mode Shim only) | built, **not yet tried** |
 | Target RGT (Thrustmaster), Windows 11 | **works** in Race Driver: GRID, Mode Virtual: a lap driven, force feedback as with the G25 once the Games tab put the G25's friction in GRID's file (GRID's own RGT preset swings a low-friction wheel lock to lock); Mode Shim, its levers and other games **not yet tried** |
-| Target TMX (Thrustmaster), Windows 11 and Linux | built, **not yet tried** in a game (DiRT Rally 2.0 first) |
+| Target TMX (Thrustmaster), Windows 11 | **works** in DiRT Rally 2.0, GRID (2019) and ACC, Mode Virtual, with its TH8A shifter and TSS Handbrake in DiRT Rally 2.0 and GRID; with Thrustmaster's own driver (manual steps) its force feedback plays at about half strength; Mode Shim and Linux **not yet tried** |
 | Button orders | from public sources; **not yet checked on real wheels** (the RGT's rim buttons: not known) |
 
 ## What's new in 1.0.5

@@ -18,8 +18,8 @@ can do on one page: [capabilities.md](capabilities.md). Per-game notes: [games.m
 Two choices decide how WheelBri works:
 
 - **Target**: the wheel games see. **G920** (default) and **G923** for modern games; **G25** and **G27** for
-  older ones, or games whose presets know only those; **RGT** and **TMX** (Thrustmaster, not yet tested in a game)
-  for games with a preset for them. Which to pick, and each one's buttons: [targets.md](targets.md)
+  older ones, or games whose presets know only those; **RGT** and **TMX** (Thrustmaster) for games with a preset for
+  them. Which to pick, and each one's buttons: [targets.md](targets.md)
   ([G920](target-g920.md), [G923](target-g923.md), [G25](target-g25.md), [G27](target-g27.md), [RGT](target-rgt.md),
   [TMX](target-tmx.md)).
 - **Mode**: **Virtual** creates the Target as a virtual wheel every game sees and hides your rig while WheelBri runs;
@@ -135,9 +135,10 @@ car twitches as the wheel crosses the centre. Best set per game (Games tab).
   **Normal** (default); **Swapped**: the game gets the clutch as the throttle and the throttle as the clutch.
   Thrustmaster says to keep it normal with the T3PA pedals.
 - **Centring spring**: as the G25's above.
-- With Thrustmaster's own driver installed, the gear after the Mode buttons is amber: its force feedback driver drives
-  the virtual TMX, not yet tested with a game. Installed on a PC that never had a real TMX, the gear stays grey and
-  games get no force feedback: see [target-tmx.md](target-tmx.md#force-feedback).
+- **Force feedback:** use it without Thrustmaster's software (Windows' driver: full force). Thrustmaster's own driver
+  works once its files are copied into place by hand; the gear after the Mode buttons is then amber, and its force is
+  about half. Its package installed without those files: the gear stays grey, Start warns, and games get no force
+  feedback until you copy them or remove its entries. Steps: [target-tmx.md](target-tmx.md#force-feedback).
 
 The Target's buttons show **the numbers the game uses**: from 1 in Logitech order (as `joy.cpl` and games count), from
 0 in Native (`joy.cpl` shows those one more). To see which one the game gets, use the [Shadow view](#shadow-view)

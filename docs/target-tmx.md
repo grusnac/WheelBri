@@ -11,8 +11,8 @@ GRID (2019). All Targets: [targets.md](targets.md).
 | Rotation | up to 900 degrees, as the real wheel |
 | Modes | Virtual (Windows 11, Linux) and Shim |
 | Extras | PEDAL MODE (Normal / Swapped), as the wheel's MODE button; centring spring |
-| Force feedback | Windows' HID PID driver, no Thrustmaster software needed |
-| Tested | not yet tested in a game |
+| Force feedback | Windows' HID PID driver, no Thrustmaster software needed (Thrustmaster's: supported, manual steps) |
+| Tested | Windows 11, Mode Virtual: DiRT Rally 2.0, GRID (2019), ACC |
 
 The TMX PRO is the TMX with the T3PA pedals: Thrustmaster's driver knows one TMX only (044F:B67F), so the two look the
 same to games. The clutch is always there, as the T3PA has one.
@@ -20,7 +20,7 @@ same to games. The clutch is always there, as the T3PA has one.
 ## When to pick it
 
 - The game has a preset for the "Thrustmaster TMX Racing Wheel" and none for a Logitech wheel WheelBri offers.
-- DiRT Rally 2.0 and GRID (2019) have one (from the games' files, not yet checked in the games).
+- DiRT Rally 2.0, GRID (2019) and ACC have one, and it works in each.
 
 ## Set up
 
@@ -72,19 +72,25 @@ the outer ones. The numbers are right either way.
 
 ## Force feedback
 
-- **Windows**: Windows' HID PID driver plays the game's effects on the virtual TMX; WheelBri plays them on your rig
-  through its safety limits. No Thrustmaster software is needed.
-- **With Thrustmaster's driver installed** (its package for Windows 10 and 11): its force feedback driver (`tmpid.dll`)
-  is loaded for the virtual TMX too and sends the same HID PID reports as Windows' driver, which WheelBri reads. Its
-  wheel driver (`tmhidusb.sys`) never binds the virtual TMX. Not yet tested with a game. The Mapping tab's gear after
-  the Mode buttons turns amber when the driver is there (Target TMX, Mode Virtual), and Start says so in the log.
-  WheelBri never changes or removes Thrustmaster's registry entries: its own carry a mark, and only those go at Stop,
+- **Recommended: no Thrustmaster software.** Windows' HID PID driver plays the game's effects on the virtual TMX;
+  WheelBri plays them on your rig through its safety limits. Tested in DiRT Rally 2.0, GRID (2019) and ACC.
+- **Thrustmaster's driver: supported, with manual steps.** Its package for Windows 10 and 11 puts its force feedback
+  driver (`tmpid.dll`) in place only when a real TMX is plugged in. On a PC without one, after installing the package,
+  copy as Administrator from `C:\Windows\System32\DriverStore\FileRepository\tmffbwheel.inf_amd64_*\`:
+  `amd64\tmpid64.dll`, `amd64\tmeffcpl64.dll`, `amd64\TmRimUpdate64.dll` to `C:\Windows\System32` as `tmpid.dll`,
+  `tmeffcpl.dll`, `TmRimUpdate.dll`; and `x86\tmpid.dll`, `x86\tmeffcpl.dll`, `x86\TmRimUpdate.dll` to
+  `C:\Windows\SysWOW64`. With the driver in place the Mapping tab's gear after the Mode buttons turns amber (Target
+  TMX, Mode Virtual), Start says so in the log, and the virtual TMX takes Thrustmaster's own HID PID layout (the one
+  its wheel driver shows Windows), whose effects WheelBri plays. In DiRT Rally 2.0 its force is about half of Windows'
+  driver's (the driver itself sends it so; why is not known), and the game's friction comes as a damper (its layout
+  has no friction). Its wheel driver (`tmhidusb.sys`) never binds the virtual TMX.
+- **Thrustmaster's package without its driver in place**: its registry entries point games at the missing
+  `tmpid.dll`, so games get no force feedback on the virtual TMX. The gear stays grey and Start warns in the log.
+  Copy the files above, or, to use Windows' driver, remove the `OEMForceFeedback` key under
+  `System\CurrentControlSet\Control\MediaProperties\PrivateProperties\Joystick\OEM\VID_044F&PID_B67F` in HKCU and
+  HKLM. In HKCU, `reg delete` is refused; PowerShell's `Remove-Item -Recurse` works.
+- WheelBri never changes or removes Thrustmaster's registry entries: its own carry a mark, and only those go at Stop,
   in the uninstaller and in `clean-pc.ps1`.
-- **Thrustmaster's package on a PC that never had a real TMX**: the package registers its force feedback driver but
-  puts `tmpid.dll` in place only when a real TMX is plugged in, so games get no force feedback on the virtual TMX
-  (DiRT Rally 2.0). The gear stays grey and Start warns in the log. To use Windows' driver, remove the
-  `OEMForceFeedback` key under `System\CurrentControlSet\Control\MediaProperties\PrivateProperties\Joystick\OEM\VID_044F&PID_B67F`
-  in HKCU and HKLM. In HKCU, `reg delete` is refused; PowerShell's `Remove-Item -Recurse` works.
 
 ## Shadow view
 
@@ -96,7 +102,9 @@ number on each button, the base's Xbox button where it shows through the wheel, 
 
 ## Known
 
-- Not yet tested in a game. DiRT Rally 2.0 is the reference game, GRID (2019) the second check.
+- Works on Windows 11 (Mode Virtual) in DiRT Rally 2.0, GRID (2019) and ACC, with each game's TMX preset: steering,
+  pedals, buttons, force feedback; in DiRT Rally 2.0 and GRID the TH8A and TSS Handbrake with their own presets too
+  (ACC has no H-pattern or handbrake). Mode Shim: not tried (no older DirectInput game with a TMX preset known).
 - Linux: built, not yet tested. `wheelbri.sh --target tm_tmx`; Proton reads it raw with
   `PROTON_ENABLE_HIDRAW=0x044F/0xB67F` (`wheelbri.sh` sets it). Force feedback through the kernel's HID PID driver,
   as the other Targets. With the TH8A or the TSS Handbrake mapped, `wheelbri.sh` adds `0x044F/0xB660` and
