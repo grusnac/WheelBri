@@ -55,7 +55,8 @@ std::vector<std::uint16_t> wheelButtons(const TargetProbe& probe) {
 }
 
 std::optional<std::int64_t> tssAxis(const TargetProbe& probe, const std::uint16_t usage) {
-    const HidField* const f = findField(probe.accessoryFields(kTss), kPageGenericDesktop, usage);
+    const std::vector<HidField> fields = probe.accessoryFields(kTss);
+    const HidField* const f = findField(fields, kPageGenericDesktop, usage);
     if (f == nullptr) return std::nullopt;
     return readField(*f, probe.accessoryHid(kTss));
 }

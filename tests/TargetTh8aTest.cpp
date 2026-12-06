@@ -51,7 +51,8 @@ std::vector<std::uint16_t> wheelButtons(const TargetProbe& probe) {
 
 // A HID axis of the TH8A's report, raw.
 std::optional<std::int64_t> th8aAxis(const TargetProbe& probe, const std::uint16_t usage) {
-    const HidField* const f = findField(probe.accessoryFields(kTh8a), kPageGenericDesktop, usage);
+    const std::vector<HidField> fields = probe.accessoryFields(kTh8a);
+    const HidField* const f = findField(fields, kPageGenericDesktop, usage);
     if (f == nullptr) return std::nullopt;
     return readField(*f, probe.accessoryHid(kTh8a));
 }

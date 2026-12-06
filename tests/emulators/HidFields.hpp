@@ -32,6 +32,8 @@ struct HidField {
 // The `nth` (0-based) input field with that usage; null: none.
 [[nodiscard]] const HidField* findField(const std::vector<HidField>& fields, std::uint16_t usagePage,
                                         std::uint16_t usage, std::size_t nth = 0);
+// Deleted: the returned pointer would dangle once the temporary vector is gone.
+const HidField* findField(std::vector<HidField>&&, std::uint16_t, std::uint16_t, std::size_t = 0) = delete;
 // The value as a fraction of its logical range (0 at the minimum, 1 at the maximum).
 [[nodiscard]] double fractionOf(const HidField& field, std::int64_t value);
 
