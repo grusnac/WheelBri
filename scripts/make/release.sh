@@ -12,7 +12,7 @@
 # shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
 
-part=patch
+part="patch"
 dry=0
 for arg in "$@"; do
     case "$arg" in
