@@ -159,14 +159,16 @@ of merchantability or fitness for a particular purpose. See [LICENSE](LICENSE) f
 Parts come from other projects under their own licences: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 Security problems: please report them privately ([security policy](https://github.com/grusnac/WheelBri/security/policy)).
 Nothing is copied from GIMX (GPLv3). `tools/uhid` is written from the kernel's `linux/uhid.h`, the HID descriptor
-comes from HIDMaestro's builder (MIT), HID++ from its public description. WheelBri never ships Logitech's files.
+comes from HIDMaestro's builder (MIT), HID++ from its public description.
+WheelBri never ships Logitech's or Thrustmaster's files.
 
 ### Trademarks
 
 WheelBri is an independent project, **not affiliated with, endorsed or sponsored by any wheel maker**, Logitech
-included. Logitech, G HUB, G25, G27, G920, G923 and TrueForce are trademarks of Logitech; Moza is a trademark of its
-owner; other wheel and brand names are trademarks of their owners. The names are used only to say which wheels
-WheelBri presents your rig as, and which it was tested with.
+and Thrustmaster included. Logitech, G HUB, G25, G27, G920, G923 and TrueForce are trademarks of Logitech;
+Thrustmaster is a registered trademark of Guillemot Corporation S.A., and RGT, TMX, TH8A and TSS are its product
+names; Moza is a trademark of its owner; other wheel and brand names are trademarks of their owners. The names are
+used only to say which wheels WheelBri presents your rig as, and which it was tested with.
 
 ### Safety
 
