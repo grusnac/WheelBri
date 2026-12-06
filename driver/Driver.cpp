@@ -884,6 +884,28 @@ void logRawReport(const char* who, const char* kind, const std::uint8_t reportId
     logLine(n <= kRawShown ? Level::Info : Level::Debug, line);
 }
 
+// Every report request from the host, at trace only, whatever route its ID takes (one it does not know too): the ID,
+// its bytes, the room the caller gave, the status; for a feature read, what was answered. What a maker's own force
+// feedback driver asks of a virtual wheel: Thrustmaster's tmpid.dll crashed DiRT Rally 2.0 during its setup with the
+// virtual TMX (2026-12-06), whose HID PID reports are not Thrustmaster's.
+void traceRequest(const std::string_view wheel, const char* kind, const std::uint8_t reportId,
+                  const std::span<const std::uint8_t> data, const std::size_t room, const NTSTATUS status) {
+    if (!wheelbri::logLevelAllows(currentLevel(), Level::Trace)) return;
+    char head[160];
+    std::snprintf(head, sizeof(head), "%.*s %s id 0x%02x, %zu bytes, room %zu, status 0x%08lx:",
+                  static_cast<int>(wheel.size()), wheel.data(), kind, static_cast<unsigned>(reportId), data.size() + 1,
+                  room, static_cast<unsigned long>(status));
+    std::string line = head;
+    constexpr std::size_t kShown = 64;
+    for (std::size_t i = 0; i < data.size() && i < kShown; ++i) {
+        char two[4];
+        std::snprintf(two, sizeof(two), " %02x", static_cast<unsigned>(data[i]));
+        line += two;
+    }
+    if (data.size() > kShown) line += " ...";
+    logLine(Level::Trace, line);
+}
+
 // Output / feature reports written by the host: the input buffer holds [report ID, data...].
 NTSTATUS readWrittenReport(WDFREQUEST request, std::uint8_t& reportId, std::span<const std::uint8_t>& data) {
     PVOID buffer = nullptr;
@@ -1197,6 +1219,8 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
     }
     std::uint8_t reportId = 0;
     std::span<const std::uint8_t> data;
+    const char* traced = nullptr;   // a report request: traceRequest before it completes
+    std::size_t room = 0;
     switch (code) {
         case IOCTL_HID_GET_DEVICE_DESCRIPTOR:
             status = copyToRequest(request, &ctx->hidDescriptor, ctx->hidDescriptor.bLength);
@@ -1219,6 +1243,8 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
         case IOCTL_HID_WRITE_REPORT:
         case IOCTL_UMDF_HID_SET_OUTPUT_REPORT:
             status = readWrittenReport(request, reportId, data);
+            traced = "output";
+            room = data.size() + 1;
             if (NT_SUCCESS(status)) {
                 const wheelbri::ReportRoute route = wheelbri::routeReport(*ctx->wheel, reportId);
                 if (route.to == wheelbri::ReportRoute::To::HidPp && ctx->link->hidpp) {
@@ -1248,6 +1274,8 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
             break;
         case IOCTL_UMDF_HID_SET_FEATURE:
             status = readWrittenReport(request, reportId, data);
+            traced = "feature";
+            room = data.size() + 1;
             if (NT_SUCCESS(status)) {
                 const wheelbri::ReportRoute route = wheelbri::routeReport(*ctx->wheel, reportId);
                 if (route.to == wheelbri::ReportRoute::To::Pid) ctx->link->pid.setFeature(route.id, data, nowMs());
@@ -1265,8 +1293,10 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
             size_t inSize = 0;
             PVOID out = nullptr;
             size_t outSize = 0;
+            traced = "feature get";
             status = WdfRequestRetrieveOutputBuffer(request, 1, &out, &outSize);
             if (!NT_SUCCESS(status)) break;
+            room = outSize;
             if (NT_SUCCESS(WdfRequestRetrieveInputBuffer(request, 1, &in, &inSize))) {
                 reportId = static_cast<const std::uint8_t*>(in)[0];
             }
@@ -1290,6 +1320,7 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
             } else {
                 WdfRequestSetInformation(request, written);
                 status = STATUS_SUCCESS;
+                if (written > 1) data = std::span<const std::uint8_t>(answer.data() + 1, written - 1);
             }
             break;
         }
@@ -1305,6 +1336,7 @@ VOID EvtIoDeviceControl(WDFQUEUE queue, WDFREQUEST request, size_t, size_t, ULON
             status = STATUS_NOT_IMPLEMENTED;
             break;
     }
+    if (traced != nullptr) traceRequest(ctx->wheel->instancePrefix, traced, reportId, data, room, status);
     WdfRequestComplete(request, status);
 }
 
