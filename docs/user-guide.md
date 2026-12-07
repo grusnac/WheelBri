@@ -106,6 +106,13 @@ car twitches as the wheel crosses the centre. Best set per game (Games tab).
   marks. On Windows, with G HUB installed, Logitech also means Logitech's own force feedback driver, as a real G25 or
   G27 had; Native, or Logitech without G HUB, Windows' ([G25](target-g25.md#force-feedback)).
 
+**G25 only:**
+
+- **SHIFTER**: as the G25 shifter's dial. **H-pattern** (default): the gears as mapped. **Sequential**: the buttons
+  mapped to **Shifter +** and **Shifter -** (Buttons, SHIFTER) press Gear 1 and Gear 2, and the gears press nothing.
+  The button mapped to **Mode switch** flips it while running; it stays as you left it, saved for the next Start
+  ([G25](target-g25.md#sequential-mode)).
+
 **G923 only:**
 
 - **TrueForce** (Windows, Mode Virtual): **On** gives the virtual G923 TrueForce, as a real one: games that use it
@@ -150,7 +157,8 @@ on the Live tab while running. Each Target's buttons: [targets.md](targets.md).
 
 The Mapping tab stays the editor while WheelBri runs. Every change is saved as you make it, and the running session
 uses it at once: no Stop and Start. That is every button and its extra controls, the axes, Steering rotation,
-Combined pedals, Anti-dead zone, Centring spring, the RGT's AXES and PEDAL SET and the TMX's PEDAL MODE. Target,
+Combined pedals, Anti-dead zone, Centring spring, the RGT's AXES and PEDAL SET, the TMX's PEDAL MODE and the G25's
+SHIFTER. Target,
 Mode, Order and TrueForce stay as Start set them (each means another device or button numbering for the game), and
 Default waits for Stop. What you change stays saved for the next Start.
 

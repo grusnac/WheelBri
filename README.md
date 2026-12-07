@@ -49,6 +49,7 @@ Two Modes:
 | Target RGT (Thrustmaster), Windows 11 | **works** in Race Driver: GRID, Mode Virtual: a lap driven, force feedback as with the G25 once the Games tab put the G25's friction in GRID's file (GRID's own RGT preset swings a low-friction wheel lock to lock); Mode Shim, its levers and other games **not yet tried** |
 | Target TMX (Thrustmaster), Windows 11 | **works** in DiRT Rally 2.0, GRID (2019) and ACC, Mode Virtual, with its TH8A shifter and TSS Handbrake in DiRT Rally 2.0 and GRID; NFS Heat in Mode Virtual and Mode Shim; with Thrustmaster's own driver (manual steps) its force feedback plays at about half strength; Linux **not yet tried** |
 | Button orders | from public sources; **not yet checked on real wheels** (the RGT's rim buttons: not known) |
+| G25 sequential mode (SHIFTER, Mode switch) | in the tests (emulated rig, both orders); **not yet tried in a game** |
 
 ## What's new in 1.0.5
 
