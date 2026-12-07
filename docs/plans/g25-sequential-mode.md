@@ -1,7 +1,7 @@
 # Plan: G25 sequential mode
 
-Status: built (2026-12-07, branch `g25-sequential-mode`); all tests pass on Linux; the Windows build and the GRID
-test to do. Replaces `g25-shifter-modes.md` (its questions are answered here).
+Status: done (2026-12-07): tests pass on Windows and Linux; tried in Race Driver: GRID (Windows 11). Replaces
+`g25-shifter-modes.md` (its questions are answered here).
 Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `.claude/rules/ui.md` (the setting and the Shadow view),
 `docs/target-g25.md`, `docs/plans/emulators/22-target-g25.md` (its sequential test).
 
