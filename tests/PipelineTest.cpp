@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <initializer_list>
 #include <limits>
 #include <vector>
 
@@ -201,6 +202,96 @@ TEST(Pipeline, SwappedPedalsTradeThrottleAndClutch) {
     ASSERT_TRUE(pipeline.tick());
     EXPECT_EQ(publisher.packets.back().report.throttle, 0);
     EXPECT_EQ(publisher.packets.back().report.clutch, 65535);
+}
+
+// The G25's sequential mode (setSequential, SequentialButtons): the wheel's buttons 0, 1, 2 are Shifter +, Shifter -
+// and Mode switch, 3 and 4 the H-pattern's Gear 1 and Gear 3.
+class G25Shifter : public ::testing::Test {
+protected:
+    static MapperConfig makeConfig(const SequentialButtons& seq) {
+        MapperConfig config;
+        config.buttonMap.fill(kUnmapped);
+        config.buttonMap[seq.shiftUp] = 0;
+        config.buttonMap[seq.shiftDown] = 1;
+        config.buttonMap[seq.modeSwitch] = 2;
+        config.buttonMap[kG25FirstGear] = 3;       // Gear 1
+        config.buttonMap[kG25FirstGear + 2] = 4;   // Gear 3
+        return config;
+    }
+    // Ticks with these wheel buttons down; the buttons published.
+    std::uint32_t press(std::initializer_list<int> buttons) {
+        source_.next.buttons.clear();
+        for (const int b : buttons) source_.next.buttons.set(b);
+        EXPECT_TRUE(pipeline_.tick());
+        return publisher_.packets.back().report.buttons;
+    }
+
+    const DeviceProfile profile_{g25Spec()};
+    const SequentialButtons seq_{*profile_.sequentialButtons()};
+    const MapperConfig config_{makeConfig(seq_)};
+    FakeSource source_;
+    RecordingPublisher publisher_;
+    const Mapper mapper_{config_};
+    Pipeline pipeline_{source_, mapper_, profile_, publisher_};
+    static constexpr std::uint32_t kGear1 = 1U << kG25FirstGear;
+    static constexpr std::uint32_t kGear2 = 1U << (kG25FirstGear + 1);
+    static constexpr std::uint32_t kGear3 = 1U << (kG25FirstGear + 2);
+};
+
+TEST_F(G25Shifter, HPatternPassesTheGearsAndIgnoresShiftUpAndDown) {
+    EXPECT_FALSE(pipeline_.sequential());
+    EXPECT_EQ(press({3}) & (kGear1 | kGear2 | kGear3), kGear1);
+    EXPECT_EQ(press({4}) & (kGear1 | kGear2 | kGear3), kGear3);
+    EXPECT_EQ(press({0, 1}) & (kGear1 | kGear2 | kGear3), 0U);
+}
+
+TEST_F(G25Shifter, SequentialPressesGear1And2FromShiftUpAndDown) {
+    pipeline_.setSequential(true);
+    EXPECT_EQ(press({0}) & (kGear1 | kGear2 | kGear3), kGear1);
+    EXPECT_EQ(press({1}) & (kGear1 | kGear2 | kGear3), kGear2);
+    EXPECT_EQ(press({3, 4}) & (kGear1 | kGear2 | kGear3), 0U);   // the H-pattern's gates: nothing
+    EXPECT_EQ(press({}) & (kGear1 | kGear2 | kGear3), 0U);
+    EXPECT_EQ(pipeline_.lastReport().buttons & kGear1, 0U);
+}
+
+TEST_F(G25Shifter, ModeSwitchFlipsOnEachPressAndReleasesTheGears) {
+    press({3});                                         // Gear 1 held in H-pattern
+    EXPECT_EQ(press({2, 3}) & (kGear1 | kGear2 | kGear3), 0U);   // the press: every gear released
+    EXPECT_TRUE(pipeline_.sequential());
+    EXPECT_EQ(pipeline_.shifterFlips(), 1U);
+    press({2});                                         // held: no second flip
+    press({2});
+    EXPECT_TRUE(pipeline_.sequential());
+    EXPECT_EQ(press({0}) & (kGear1 | kGear2), kGear1);  // released, now sequential
+    press({2});                                         // pressed again: H-pattern
+    EXPECT_FALSE(pipeline_.sequential());
+    EXPECT_EQ(pipeline_.shifterFlips(), 2U);
+    EXPECT_EQ(press({3}) & kGear1, kGear1);
+}
+
+// WheelBri's own buttons never reach the game: the G25 reports 19 (its descriptor's), Shifter + and the rest are past them.
+TEST_F(G25Shifter, ItsOwnButtonsAreNotReported) {
+    EXPECT_EQ(profile_.reportedButtonCount(), kG25Buttons);
+    EXPECT_GE(seq_.shiftUp, kG25Buttons);
+    EXPECT_GE(seq_.shiftDown, kG25Buttons);
+    EXPECT_GE(seq_.modeSwitch, kG25Buttons);
+}
+
+// A target without a sequential mode: setSequential changes nothing.
+TEST(Pipeline, SequentialIsOnlyForATargetWithIt) {
+    FakeSource source;
+    RecordingPublisher publisher;
+    MapperConfig config;
+    config.buttonMap.fill(kUnmapped);
+    config.buttonMap[kG920FirstGear + 2] = 4;   // Gear 3
+    const Mapper mapper(config);
+    const DeviceProfile profile(g920Spec());
+    EXPECT_FALSE(profile.sequentialButtons().has_value());
+    Pipeline pipeline(source, mapper, profile, publisher);
+    pipeline.setSequential(true);
+    source.next.buttons.set(4);
+    ASSERT_TRUE(pipeline.tick());
+    EXPECT_NE(publisher.packets.back().report.buttons & (1U << (kG920FirstGear + 2)), 0U);
 }
 
 TEST(Pipeline, CombinedPedalsPutThemOnTheThrottleAndCentreTheBrake) {

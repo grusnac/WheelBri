@@ -682,6 +682,32 @@ TEST_F(LiveView, ShadowViewLightsWhatTheGameSees) {
     }
 }
 
+// The G25's sequential mode (docs/plans/g25-sequential-mode.md): its dial's light reads H, or SEQ in amber; in
+// Sequential the gate gives way to a +/- slot with Gear 1 and Gear 2's game numbers (9, 10), Gear 1 lit when pressed;
+// in the list Shifter + has Gear 1's number (what the game gets from it in Sequential).
+TEST_F(LiveView, ShadowViewShowsTheG25ShifterMode) {
+    profile_ = makeProfile("g25");
+    const SequentialButtons seq = *profile_->sequentialButtons();
+    MapperConfig mapper = g25Mapping();
+    mapper.buttonMap[seq.shiftUp] = 13;
+    auto view = makeView(8, 40, mapper);
+    view->showShadow(true);
+    draw(*view);
+    EXPECT_TRUE(hasIn(window_, "H", style::kFaint)) << window_.dump();
+    EXPECT_FALSE(window_.has("SEQ"));
+
+    view->setSequential(true);
+    TargetReport report;
+    report.buttons = (1U << kG25FirstGear) | (1U << seq.shiftUp);   // Shifter + held: the game's Gear 1
+    draw(*view, {}, WheelState{}, report);
+    EXPECT_TRUE(hasIn(window_, "SEQ", style::kCaution)) << window_.dump();
+    EXPECT_TRUE(hasIn(window_, "+", style::kActive));
+    EXPECT_TRUE(hasIn(window_, "-", style::kDim));
+    EXPECT_TRUE(window_.has("9"));
+    EXPECT_TRUE(window_.has("10"));
+    EXPECT_TRUE(hasPressedRow(window_, "R paddle", "9 Shifter +")) << window_.dump();
+}
+
 // The G27 has its own picture: its 23 buttons each by the game's number in either order (the six wheel buttons
 // three a side, R / L Wheel 2 and 3 faint: nothing drives them in g27.ini), the shifter without the G25's H knob.
 TEST_F(LiveView, ShadowViewHasEveryG27ButtonByTheGamesNumber) {

@@ -207,7 +207,10 @@ void MappingEditView::save() {
         const bool followed = inUseNow();
         picker_.refresh();
         update();
-        if (followed) sessionPath_ = path_;
+        if (followed) {
+            sessionPath_ = path_;
+            sessionBuiltIn_ = builtIn_;
+        }
     } else {
         fileText_ = written.text;
         dropChangedRenumbered(saved_, edit_);
@@ -216,6 +219,60 @@ void MappingEditView::save() {
     status_ = "Saved. The next Start uses it.";
     statusError_ = false;
     toast_ = page_ == Page::Games ? std::string() : "Mapping saved";   // the Games page says its own
+}
+
+bool MappingEditView::isGearButton(const std::size_t b) const {
+    if (profile_ == nullptr) return false;
+    for (std::size_t g = 0; g < kGearCount; ++g) {
+        if (profile_->gearButton(g) == static_cast<int>(b)) return true;
+    }
+    return false;
+}
+
+bool MappingEditView::sequentialShown() const {
+    return profile_ != nullptr && profile_->sequentialButtons().has_value() && edit_.g25Sequential;
+}
+
+void MappingEditView::setShifterModeFromWheel(const bool sequential) {
+    saveSwitchFromWheel([sequential](MappingModel& m) { m.g25Sequential = sequential; },
+                        shifterModeSwitch(sequential), sequential ? "Shifter: sequential" : "Shifter: H-pattern");
+}
+
+void MappingEditView::setForceFromWheel(const bool on) {
+    saveSwitchFromWheel([on](MappingModel& m) { m.rgtForceOn = on; }, forceSwitch(on),
+                        on ? "Centring spring: on" : "Centring spring: off");
+}
+
+void MappingEditView::saveSwitchFromWheel(const std::function<void(MappingModel&)>& set, const WheelSwitch& line,
+                                          const std::string& toast) {
+    if (loaded_ && inUseNow()) {
+        MappingModel wanted = saved_;
+        set(wanted);
+        MappingModel pending = edit_;
+        set(pending);
+        if (wanted == saved_ && pending == edit_) return;   // already so
+        // As saveGameValues: only this one setting is saved, the page's other unsaved changes stay unsaved.
+        edit_ = std::move(wanted);
+        save();
+        edit_ = std::move(pending);
+        if (!statusError_) toast_ = toast;
+        WE_LOG_INFO(log(), "wheel switch: [{}] {} = {}{}", line.section, line.key, line.value,
+                    statusError_ ? " (not saved: " + status_ + ")" : std::string());
+        return;
+    }
+    if (sessionPath_.empty() || sessionBuiltIn_) {
+        WE_LOG_WARN(log(), "wheel switch: [{}] {} = {} not saved: the session runs WheelBri's default mapping",
+                    line.section, line.key, line.value);
+        return;
+    }
+    const std::filesystem::path path = pathFromUtf8(sessionPath_);
+    const std::optional<std::string> text = readFileText(path);
+    if (!text || !writeFileReplacing(path, withSwitch(*text, line))) {
+        WE_LOG_WARN(log(), "wheel switch: cannot save [{}] {} = {} in {}", line.section, line.key, line.value,
+                    sessionPath_);
+        return;
+    }
+    WE_LOG_INFO(log(), "wheel switch: [{}] {} = {} saved in {}", line.section, line.key, line.value, sessionPath_);
 }
 
 void MappingEditView::autoSave() {
@@ -446,6 +503,7 @@ void MappingEditView::setLocked(const bool locked) {
     // stay editable while it runs (live tuning).
     if (locked && !locked_) {
         sessionPath_ = path_;   // the mapping the session reads its per-game values from
+        sessionBuiltIn_ = builtIn_;
         if (page_ != Page::Games) field_ = Field::None;
         dragging_ = false;
         thresholdDragging_ = false;
@@ -1170,15 +1228,27 @@ float MappingEditView::drawMappingBody(const float top, const std::string& targe
         }
         const std::size_t index = cell.button;
         char label[32];
-        // The Force button (the RGT's) has no number: the game never sees it.
+        // The Force button (the RGT's) and the G25's Mode switch have no number: the game never sees them. The G25's
+        // Shifter + and Shifter - show Gear 1's and Gear 2's, what the game gets from them in Sequential.
+        const std::optional<SequentialButtons> seq = profile_->sequentialButtons();
         if (profile_->forceButton() == index) {
             std::snprintf(label, sizeof(label), "   %.10s", std::string(profile_->buttonName(index)).c_str());
+        } else if (seq && index == seq->modeSwitch) {
+            // "Mode switch" is 11 characters: one past kButtonLabelChars, into the gap before the field.
+            std::snprintf(label, sizeof(label), "   %.11s", std::string(profile_->buttonName(index)).c_str());
+        } else if (seq && (index == seq->shiftUp || index == seq->shiftDown)) {
+            const int gear = profile_->gearButton(index == seq->shiftUp ? 0 : 1);
+            std::snprintf(label, sizeof(label), "%2d %.10s", gameNumber(static_cast<std::size_t>(gear)),
+                          std::string(profile_->buttonName(index)).c_str());
         } else {
             std::snprintf(label, sizeof(label), "%2d %.10s", gameNumber(index),
                           std::string(profile_->buttonName(index)).c_str());
         }
         const bool marked = renumbered(index);
-        window_.text(x + 8, row + 4, label, marked ? kCaution : kText);
+        // In Sequential the gates other than Gear 1 and Gear 2 send nothing: dimmed.
+        const bool idleGate = sequentialShown() && index != static_cast<std::size_t>(profile_->gearButton(0)) &&
+                              index != static_cast<std::size_t>(profile_->gearButton(1)) && isGearButton(index);
+        window_.text(x + 8, row + 4, label, marked ? kCaution : idleGate ? kDim : kText);
         if (marked) {
             tip(x + 8, row, static_cast<float>(kButtonLabelChars) * ui::kCharWidth, 16,
                 "Button " + std::to_string(gameButtonNumber(*profile_, ButtonOrder::Driver, index)) +
@@ -1319,7 +1389,9 @@ float MappingEditView::drawLowerGrid(const float top) {
     const bool rgt = picker_.target() == ConfigPicker::Target::RGT;
     // The TMX: PEDAL MODE (its MODE button) after PEDALS.
     const bool tmx = picker_.target() == ConfigPicker::Target::TMX;
-    const std::size_t count = order || trueForce || rgt || tmx ? 3 : 2;
+    // The G25: SHIFTER (its shifter's dial) after BUTTON ORDER.
+    const bool shifter = profile_ != nullptr && profile_->sequentialButtons().has_value();
+    const std::size_t count = (order || trueForce || rgt || tmx ? 3 : 2) + (shifter ? 1 : 0);
     const bool twoColumns = canvasW() >= kTwoColumnsMinW;
     const float w = twoColumns ? (canvasW() - kGridGap) / 2 : canvasW();
     const auto tipSink = [this](const float x, const float y, const float w, const float h, std::string text) {
@@ -1328,6 +1400,7 @@ float MappingEditView::drawLowerGrid(const float top) {
     const auto drawCell = [&](const std::size_t i, const float x, const float y) -> float {
         if (i == 0) return drawAntiDeadZone(x, y, w);
         if (i == 1) return rgt ? drawRgtAxes(x, y, w) : drawCombinedPedals(x, y, w);
+        if (i == 3) return drawShifterMode(x, y, w);
         if (rgt) return drawRgtPedalSet(x, y, w);
         if (tmx) return drawTmxPedalMode(x, y, w);
         if (order) return picker_.drawOrder(x + 4, x + kSliderX, cellSection(x, y, w, "BUTTON ORDER"), !locked_, tipSink);
@@ -1452,6 +1525,26 @@ float MappingEditView::drawTmxPedalMode(const float left, const float top, const
     return y + 16;
 }
 
+float MappingEditView::drawShifterMode(const float left, const float top, const float w) {
+    // As the real G25's shifter dial (push the knob down and turn it; its Sequential light on in sequential): the
+    // rim button mapped to Mode switch flips it too, and it is saved either way. In use at once, while running too.
+    tip(left + 4, top - 2, w - 8, 12,
+        "As the G25 shifter's dial: H-pattern, or Sequential (Shifter + and Shifter - press Gear 1 and Gear 2, the "
+        "game's 9 and 10; the H-pattern's gears press nothing). The button mapped to Mode switch flips it while "
+        "running; it stays as it was left. In use at once, while running too.");
+    const float y = cellSection(left, top, w, "SHIFTER");
+    window_.text(left + 4, y + 4, "Mode", kText);
+    const float x = left + kSliderX;
+    const bool sequential = edit_.g25Sequential;
+    button(x, y, "H-pattern", [this] { edit_.g25Sequential = false; }, !sequential, true, kSwitchWidth);
+    button(x + kSwitchWidth - 1, y, "Sequential", [this] { edit_.g25Sequential = true; }, sequential, true,
+           kSwitchWidth);
+    tip(x, y, kSwitchWidth, 16, "H-pattern: the shifter's gears 1-6 and R, as mapped.");
+    tip(x + kSwitchWidth - 1, y, kSwitchWidth, 16,
+        "Sequential: Shifter + presses Gear 1 and Shifter - Gear 2 (the real G25's stick, pushed and pulled).");
+    return y + 16;
+}
+
 float MappingEditView::drawAntiDeadZone(const float left, const float top, const float w) {
     // For games with a steering dead zone of their own (AntiDeadZone.hpp). A game's own value (the Games tab, or its
     // profile) wins while it runs. Changes reach a running session at once, so it stays editable while running.
@@ -1494,7 +1587,7 @@ float MappingEditView::drawCentringSpring(const float top) {
             "0 to 100%): a spring around the centre on top of the game's forces, whatever the game sends (Race Driver: "
             "GRID sends none, so the wheel stays where it was left). 0 = off. In use at once, while running too." +
             (force ? " While running, the Force button (Buttons, FORCE) switches it off and on (a new strength "
-                     "keeps it as it is); on again at each Start."
+                     "keeps it as it is); the next Start keeps it as it was left."
                    : ""));
     const float y = section(top, "CENTRING SPRING",
                             "the " + target + "'s own, in every game: pulls the wheel to the centre" +

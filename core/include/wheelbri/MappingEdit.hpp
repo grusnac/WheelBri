@@ -74,9 +74,15 @@ struct MappingModel {
     // [tm_rgt] axes, pedal_set: the RGT's axis mode and pedal set (EmulatorConfig::rgt); the Mapping tab shows it only
     // for the RGT.
     RgtMode rgt;
+    // [tm_rgt] force: the RGT's Force button switched on or off (EmulatorConfig::rgtForceOn); no control of its own,
+    // set when the button is pressed while running (MappingEditView::setForceFromWheel).
+    bool rgtForceOn = true;
     // [tm_tmx] pedals: the TMX's throttle and clutch swapped (EmulatorConfig::tmxPedalsSwapped); the Mapping tab shows
     // it only for the TMX.
     bool tmxPedalsSwapped = false;
+    // [g25] shifter: the G25 shifter's mode, Sequential or H-pattern (EmulatorConfig::g25Sequential); the Mapping tab
+    // shows it only for the G25.
+    bool g25Sequential = false;
     // [steering] anti_deadzone: the anti-dead zone for every game, 0 to 50 percent, 0 = off (AntiDeadZone.hpp).
     float antiDeadZonePercent = 0.0F;
     // [game_rotation]: the user's own rotation per game profile (GameRotation.hpp); a game left out uses its profile's.
@@ -131,5 +137,18 @@ struct MappingWriteResult {
 // and any other is written, -1 included (a missing line would make it follow the Rig, or for a button that is not a
 // core button, be unmapped).
 [[nodiscard]] MappingWriteResult writeMapping(std::string_view base, const MappingModel& model);
+
+// A switch on the wheel pressed while running, saved where no Mapping tab does it (the command line's session, or a
+// mapping not open there): the config text `base` with that one key set and nothing else changed.
+struct WheelSwitch {
+    const char* section;
+    const char* key;
+    std::string value;
+};
+// The G25's Mode switch: [g25] shifter.
+[[nodiscard]] WheelSwitch shifterModeSwitch(bool sequential);
+// The RGT's Force button: [tm_rgt] force.
+[[nodiscard]] WheelSwitch forceSwitch(bool on);
+[[nodiscard]] std::string withSwitch(std::string_view base, const WheelSwitch& set);
 
 }  // namespace wheelbri

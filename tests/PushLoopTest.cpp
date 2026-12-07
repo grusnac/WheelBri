@@ -659,6 +659,44 @@ TEST(PushLoop, TheRgtsForceButtonSwitchesTheCentringSpringOffAndOn) {
     EXPECT_EQ(calls(Kind::Play, 300 * kMs, 600 * kMs), 0);
     EXPECT_GE(calls(Kind::Play, 600 * kMs, 610 * kMs), 1);
     EXPECT_EQ(calls(Kind::Stop, 600 * kMs, 1 * kS), 0);
+    EXPECT_TRUE(rig.shared().forceOn.load());
+    EXPECT_EQ(rig.shared().forcePresses.load(), 2U);   // for the window side to save each one
+}
+
+TEST(PushLoop, TheRgtsForceButtonStartsAsTheLastSessionLeftIt) {
+    // [tm_rgt] force = off: no centring spring from Start at 40%; the first press plays it and says so for saving
+    // (LoopShared::forceOn, forcePresses); then [tm_rgt] force = off from the file (LoopShared::forceAsked) stops it.
+    VirtualClock clock;
+    EmulatedPushDevice wheel("R3", clock);
+    wheel.setButton(300 * kMs, 12, true);
+    wheel.setButton(350 * kMs, 12, false);
+    EmulatedSocket game;   // the playing spring keeps the loop passing: the file's change is taken at once
+    PushLoopRig::Options options;
+    options.targetProfile = "tm_rgt";
+    options.centringSpringPercent = 40.0F;
+    options.forceOn = false;
+    options.liveChanges.push_back({600 * kMs, [](Pipeline& /*pipeline*/, service::LoopShared& shared) {
+                                       shared.forceAsked.store(0);
+                                   }});
+    PushLoopRig rig(clock, wheel, options);
+    rig.addGameFfb(game);
+    rig.run(1 * kS);
+
+    constexpr std::size_t kSpring = IFfbSink::kCentringSpringSlot;
+    using Kind = RecordingFfbSink::Call::Kind;
+    const auto calls = [&](const Kind kind, const std::uint64_t from, const std::uint64_t to) {
+        int n = 0;
+        for (const auto& c : rig.ffbSink().calls()) {
+            n += c.kind == kind && c.slot == kSpring && c.atNs >= from && c.atNs < to ? 1 : 0;
+        }
+        return n;
+    };
+    EXPECT_EQ(calls(Kind::Play, 0, 300 * kMs), 0);
+    EXPECT_GE(calls(Kind::Play, 300 * kMs, 310 * kMs), 1);
+    EXPECT_EQ(calls(Kind::Stop, 600 * kMs, 610 * kMs), 1);
+    EXPECT_EQ(calls(Kind::Play, 610 * kMs, 1 * kS), 0);
+    EXPECT_FALSE(rig.shared().forceOn.load());
+    EXPECT_EQ(rig.shared().forcePresses.load(), 1U);   // the file's change is no press: nothing to save again
 }
 
 // --- live changes from the window side (LiveMapping.hpp: the Mapping tab while running) ---

@@ -3356,6 +3356,90 @@ TEST_F(EditView, TheTmxsPedalMode) {
     EXPECT_EQ(own().find("pedals = swapped"), std::string::npos) << own();
 }
 
+// The G25's shifter dial (docs/plans/g25-sequential-mode.md): its SHIFTER setting saves [g25] shifter; in Sequential
+// the gates' rows other than Gear 1 and Gear 2 are dimmed. The Mode switch pressed while running saves the mode as the
+// setting, with a toast.
+TEST_F(EditView, TheG25ShifterMode) {
+    useRig(testRig());
+    open();
+    picker_->useTarget(ConfigPicker::Target::G25);
+    frame();
+    (void)click("Unhide");   // when nothing is mapped behind the SHIFTER group yet
+    frame();
+    const auto dimmed = [this](const std::string& row) {
+        const Window::Text* const text = window_.find(row);
+        return text != nullptr && sameColour(text->colour, style::kDim);
+    };
+    EXPECT_TRUE(window_.has("H-pattern"));
+    EXPECT_FALSE(dimmed("11 Gear 3"));
+    ASSERT_TRUE(click("Sequential"));
+    frame();
+    EXPECT_NE(own().find("shifter = sequential"), std::string::npos) << own();
+    EXPECT_TRUE(dimmed("11 Gear 3"));
+    EXPECT_FALSE(dimmed(" 9 Gear 1"));
+    EXPECT_FALSE(window_.hasPart("send nothing"));   // no line about it under the grid
+    ASSERT_TRUE(click("H-pattern"));
+    frame();
+    EXPECT_NE(own().find("shifter = h_pattern"), std::string::npos) << own();
+
+    view_->setLocked(true);
+    view_->setShifterModeFromWheel(true);
+    EXPECT_NE(own().find("shifter = sequential"), std::string::npos) << own();
+    EXPECT_EQ(view_->takeToast(), "Shifter: sequential");
+    frame();
+    EXPECT_TRUE(dimmed("11 Gear 3"));
+    view_->setShifterModeFromWheel(false);
+    EXPECT_NE(own().find("shifter = h_pattern"), std::string::npos) << own();
+    view_->setLocked(false);
+
+    picker_->useTarget(ConfigPicker::Target::G27);   // no sequential mode
+    frame();
+    EXPECT_FALSE(window_.has("H-pattern"));
+}
+
+// The RGT's Force button switched while running: saved as [tm_rgt] force alone, with a toast, so the next Start has it
+// as it was left; nothing on the page changes (no control of its own).
+TEST_F(EditView, TheRgtsForceButtonIsKept) {
+    useRig(testRig());
+    open();
+    picker_->useTarget(ConfigPicker::Target::RGT);
+    frame();
+    view_->setLocked(true);
+    view_->setForceFromWheel(false);
+    EXPECT_NE(own().find("force = off"), std::string::npos) << own();
+    EXPECT_EQ(view_->takeToast(), "Centring spring: off");
+    view_->setForceFromWheel(false);   // already so: nothing to save
+    EXPECT_TRUE(view_->takeToast().empty());
+    view_->setForceFromWheel(true);
+    EXPECT_NE(own().find("force = on"), std::string::npos) << own();
+    view_->setLocked(false);
+}
+
+// The sequential mode's rows, named as the TMX's and RGT's shifters: Shifter + and Shifter - with Gear 1's and Gear 2's
+// numbers (what the game gets in Sequential), side by side on the last row; Mode switch without one (as the RGT's
+// Force), beside Gear R. Native order: Gear 1's and Gear 2's native numbers.
+TEST_F(EditView, TheG25SequentialRows) {
+    useRig(testRig());
+    open();
+    picker_->useTarget(ConfigPicker::Target::G25);
+    frame();
+    (void)click("Unhide");   // when nothing is mapped behind the SHIFTER group yet
+    frame();
+    const Window::Text* const up = window_.find(" 9 Shifter +");
+    const Window::Text* const down = window_.find("10 Shifter -");
+    const Window::Text* const mode = window_.find("   Mode switch");
+    const Window::Text* const reverse = window_.find("15 Gear R");
+    ASSERT_NE(up, nullptr);
+    ASSERT_NE(down, nullptr);
+    ASSERT_NE(mode, nullptr);
+    ASSERT_NE(reverse, nullptr);
+    EXPECT_EQ(up->y, down->y);
+    EXPECT_LT(up->x, down->x);
+    EXPECT_EQ(mode->y, reverse->y);
+    EXPECT_LT(reverse->x, mode->x);
+    EXPECT_GT(up->y, mode->y);
+}
+
 // The RGT: its levers' rows under the clutch, greyed with the clutch (the default), as are 2 and 3 axes; Levers
 // saves [tm_rgt] pedal_set and asks for both levers (the rows and the box in amber); then 3 axes can be picked; Clutch
 // again shows 5 axes whatever was picked.

@@ -43,6 +43,9 @@ public:
     // The RGT's axis mode and pedal set ([tm_rgt]; SessionInfo::rgtMode, then UiFrame::rgtMode): with the clutch its
     // levers are not reported, so their tabs go faint. nullopt: every other target.
     void setRgtMode(const std::optional<RgtMode> mode) { rgtMode_ = mode; }
+    // The G25 shifter's mode ([g25] shifter; SessionInfo, then UiFrame::sequential): in Sequential its SEQ light is on
+    // and the gate gives way to a +/- slot. Other targets ignore it.
+    void setSequential(const bool on) { sequential_ = on; }
     // Whether the target's centring spring plays (the RGT's Force button switches it): its Force cap says so.
     // nullopt: not known (no session, or no force feedback).
     void setCentringSpring(const std::optional<bool> on) { springOn_ = on; }
@@ -144,6 +147,7 @@ private:
     std::array<DeviceLabels, MapperConfig::kMaxAccessories> accessories_{};
     ButtonOrder order_ = ButtonOrder::Driver;
     std::optional<RgtMode> rgtMode_;
+    bool sequential_ = false;
     std::optional<bool> springOn_;
     enum class Picture { G25, G27, G920, G923, RGT, TMX };
     // The Xbox wheels: the G920 and the G923 share a body, their buttons' own print, the Driving Force Shifter.

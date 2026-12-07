@@ -19,9 +19,50 @@ const logging::Logger& log() {
 
 Pipeline::Pipeline(IInputSource& source, const Mapper& mapper, const IDeviceProfile& profile,
                    IStatePublisher& publisher)
-    : source_(source), mapper_(&mapper), profile_(profile), publisher_(publisher) {
+    : source_(source), mapper_(&mapper), profile_(profile), publisher_(publisher), shifter_(shifterBits(profile)) {
     WE_LOG_INFO(log(), "pipeline: '{}' -> '{}' ({:04x}:{:04x})", source_.name(), profile_.identity().productName,
                 profile_.identity().vendorId, profile_.identity().productId);
+}
+
+Pipeline::ShifterBits Pipeline::shifterBits(const IDeviceProfile& profile) {
+    ShifterBits bits;
+    const std::optional<SequentialButtons> seq = profile.sequentialButtons();
+    const int gear1 = profile.gearButton(0);
+    const int gear2 = profile.gearButton(1);
+    if (!seq || gear1 < 0 || gear1 >= 32 || gear2 < 0 || gear2 >= 32 || seq->modeSwitch >= 32 || seq->shiftUp >= 32 ||
+        seq->shiftDown >= 32) {
+        return bits;
+    }
+    for (std::size_t g = 0; g < kGearCount; ++g) {
+        const int button = profile.gearButton(g);
+        if (button >= 0 && button < 32) bits.gears |= 1U << static_cast<unsigned>(button);
+    }
+    bits.gear1 = 1U << static_cast<unsigned>(gear1);
+    bits.gear2 = 1U << static_cast<unsigned>(gear2);
+    bits.shiftUp = 1U << seq->shiftUp;
+    bits.shiftDown = 1U << seq->shiftDown;
+    bits.modeSwitch = 1U << seq->modeSwitch;
+    return bits;
+}
+
+void Pipeline::applyShifterMode() {
+    const std::uint32_t mapped = state_.buttons;
+    const bool down = (mapped & shifter_.modeSwitch) != 0;
+    const bool pressed = down && !modeSwitchDown_;
+    modeSwitchDown_ = down;
+    if (pressed) {
+        const bool now = !sequential();
+        sequential_.store(now, std::memory_order_relaxed);
+        shifterFlips_.fetch_add(1, std::memory_order_relaxed);
+        WE_LOG_INFO(log(), "shifter: Mode switch pressed, {} now", now ? "sequential" : "H-pattern");
+        state_.buttons &= ~shifter_.gears;   // no gear held across the switch
+        return;
+    }
+    if (!sequential()) return;
+    std::uint32_t buttons = mapped & ~shifter_.gears;
+    if ((mapped & shifter_.shiftUp) != 0) buttons |= shifter_.gear1;
+    if ((mapped & shifter_.shiftDown) != 0) buttons |= shifter_.gear2;
+    state_.buttons = buttons;
 }
 
 bool Pipeline::tick(const std::uint64_t nowNs) {
@@ -44,6 +85,7 @@ bool Pipeline::tick(const std::uint64_t nowNs) {
     inputChanged_ = !(inputs_ == previous);
     const Mapper* const game = gameMapper();
     state_ = (game != nullptr ? *game : *mapper_.load(std::memory_order_acquire)).map(inputs_);
+    if (shifter_.modeSwitch != 0) applyShifterMode();
     report_ = profile_.encode(state_);
     TargetReport published = report_;
     const float antiDeadZonePercent = antiDeadZone();

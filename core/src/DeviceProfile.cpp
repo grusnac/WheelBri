@@ -107,6 +107,7 @@ std::vector<Accessory> mappedAccessories(const IDeviceProfile& profile, const Ma
 
 std::size_t DeviceProfile::reportedButtonCount() const {
     std::size_t count = spec_.buttonNames.size() - (spec_.forceButton && !spec_.buttonNames.empty() ? 1 : 0);
+    if (sequentialButtons()) count -= 3;
     for (const Accessory& accessory : spec_.accessories) count -= std::min(count, accessory.buttonCount);
     return count;
 }
@@ -308,18 +309,24 @@ DeviceProfileSpec g25Spec() {
         "Red 1",  "Red 2",  "Red 3",  "Red 4",  "R Paddle", "L Paddle", "R Wheel", "L Wheel",
         "Gear 1", "Gear 2", "Gear 3", "Gear 4", "Gear 5",   "Gear 6",   "Gear R",
         "Blk top", "Blk left", "Blk bottom", "Blk right",
+        // The sequential mode's, WheelBri's own (sequentialMode), named as the TMX's and RGT's sequential shifters.
+        "Shifter +", "Shifter -", "Mode switch",
     };
     using Place = ButtonGroup::Place;
     // The wheel's two groups side by side on top, the shifter unit's under them: both columns as tall (the wheel's
-    // left and the shifter's right, as the G27's, left one column much shorter).
+    // left and the shifter's right, as the G27's, left one column much shorter). The sequential mode's three after
+    // the gears, in the shifter's group (the real one is a dial on the shifter): Mode switch beside Gear R, so that
+    // Shifter + and Shifter - share the last row.
     spec.buttonGroups = {
         {"PADDLES", {5, 4}, Place::Left},                // L Paddle, R Paddle
         {"WHEEL", {7, 6}, Place::Right},                 // L Wheel, R Wheel
         {"RED", {0, 1, 2, 3}, Place::Left},              // the shifter's red buttons, left to right
         {"BLACK", {15, 16, 17, 18}, Place::Right},       // the shifter's black diamond
-        {"SHIFTER", {8, 9, 10, 11, 12, 13, 14}, Place::Below},
+        {"SHIFTER", {8, 9, 10, 11, 12, 13, 14, 21, 19, 20}, Place::Below},
     };
+    spec.sequentialMode = true;
     spec.nativeButtonOrder = kG25NativeOrder;
+    spec.nativeButtonOrder.insert(spec.nativeButtonOrder.end(), {19, 20, 21});   // never reported: as they are
     // An Xbox-style rim's A, B, X, Y on the black diamond by place (bottom 17, right 18, left 16, top 15); paddles.
     spec.coreButtons = {17, 18, 16, 15, 5, 4};
     spec.gearButtons = logitechGears(kG25FirstGear);

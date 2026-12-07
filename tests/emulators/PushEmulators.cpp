@@ -378,15 +378,18 @@ int PushLoopRig::run(const std::uint64_t endNs) {
     tee_ = &tee;
     Pipeline pipeline(wheel_, mapper, profile, tee);
     pipeline.setAccessories(accessories_);
-    // As runLoop at Start: the button order, combined pedals, the RGT's mode, the TMX's pedals.
+    // As runLoop at Start: the button order, combined pedals, the RGT's mode, the TMX's pedals, the G25's shifter.
     pipeline.setButtonOrder(options_.target.buttonOrder);
     pipeline.setCombinedPedals(options_.target.combinedPedals);
     if (shortName == "RGT") pipeline.setRgtMode(options_.target.rgt);
     if (shortName == "TMX") pipeline.setPedalsSwapped(options_.target.tmxPedalsSwapped);
+    if (profile.sequentialButtons()) pipeline.setSequential(options_.target.g25Sequential);
     pipeline_ = &pipeline;
     System system(*this, endNs);
     std::unique_ptr<GameFfb> ffb = socket_ != nullptr ? std::make_unique<GameFfb>(*socket_, sink_) : nullptr;
-    if (ffb != nullptr && spring) ffb->setCentringSpring(options_.centringSpringPercent);
+    // As runLoop: with the RGT's Force button switched off ([tm_rgt] force = off) no spring at Start.
+    const bool switchedOff = profile.forceButton().has_value() && !options_.forceOn;
+    if (ffb != nullptr && spring) ffb->setCentringSpring(switchedOff ? 0.0F : options_.centringSpringPercent);
     std::vector<std::string> names;
     for (std::size_t i = 0; i < accessoryCount_; ++i) names.push_back(accessories_[i]->name());
     loop_ = std::make_unique<service::ServiceLoop>(service::ServiceLoop::Parts{
@@ -398,6 +401,7 @@ int PushLoopRig::run(const std::uint64_t endNs) {
         .ffb = ffb.get(),
         .forceButton = profile.forceButton(),
         .centringSpringPercent = spring ? options_.centringSpringPercent : 0.0F,
+        .forceOn = options_.forceOn,
         .telemetry = nullptr,
         .print = false,
         .window = options_.windowOpen,

@@ -102,7 +102,10 @@ ServiceLoop::ServiceLoop(Parts parts)
       print_(parts.print),
       window_(parts.window),
       control_(parts.settings) {
-    if (parts.forceButton) forceButton_.emplace(*parts.forceButton, parts.centringSpringPercent);
+    if (parts.forceButton) {
+        forceButton_.emplace(*parts.forceButton, parts.centringSpringPercent, parts.forceOn);
+        shared_.forceOn.store(parts.forceOn, std::memory_order_relaxed);
+    }
 }
 
 std::string ServiceLoop::pollingNote() const {
@@ -323,8 +326,17 @@ int ServiceLoop::run() {
             ffb_->setCentringSpring(forceButton_ && !forceButton_->on() ? 0.0F : asked);
         }
         if (forceButton_ && ffb_ != nullptr) {
+            // [tm_rgt] force changed in the file while running: switched as it says.
+            if (const int asked = shared_.forceAsked.exchange(LoopShared::kNoForceAsked, std::memory_order_relaxed);
+                asked != LoopShared::kNoForceAsked) {
+                ffb_->setCentringSpring(forceButton_->setSwitchedOn(asked != 0));
+                shared_.forceOn.store(asked != 0, std::memory_order_relaxed);
+            }
             if (const auto percent = forceButton_->update(pipeline_.lastState().buttons)) {
                 ffb_->setCentringSpring(*percent);
+                // For the window side to save ([tm_rgt] force): the next Start switches it as it is now.
+                shared_.forceOn.store(forceButton_->switchedOn(), std::memory_order_relaxed);
+                shared_.forcePresses.fetch_add(1, std::memory_order_relaxed);
                 WE_LOG_INFO(log(), "Force button: centring spring {}", *percent > 0.0F ? "on" : "off");
             }
         }

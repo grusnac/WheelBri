@@ -330,6 +330,13 @@ EmulatorConfigResult loadEmulatorConfig(const IniDocument& ini, const std::span<
         } else {
             errors.push_back("[tm_rgt] pedal_set = '" + pedalSet + "': expected levers or clutch");
         }
+        std::string force = config.rgtForceOn ? "on" : "off";
+        reader.readString("force", force);
+        if (force == "on" || force == "off") {
+            config.rgtForceOn = force == "on";
+        } else {
+            errors.push_back("[tm_rgt] force = '" + force + "': expected on or off");
+        }
         reader.reportUnknownKeys();
     }
     {
@@ -340,6 +347,17 @@ EmulatorConfigResult loadEmulatorConfig(const IniDocument& ini, const std::span<
             config.tmxPedalsSwapped = pedals == "swapped";
         } else {
             errors.push_back("[tm_tmx] pedals = '" + pedals + "': expected normal or swapped");
+        }
+        reader.reportUnknownKeys();
+    }
+    {
+        SectionReader reader(ini, "g25", errors);
+        std::string shifter = config.g25Sequential ? "sequential" : "h_pattern";
+        reader.readString("shifter", shifter);
+        if (shifter == "h_pattern" || shifter == "sequential") {
+            config.g25Sequential = shifter == "sequential";
+        } else {
+            errors.push_back("[g25] shifter = '" + shifter + "': expected h_pattern or sequential");
         }
         reader.reportUnknownKeys();
     }
@@ -497,7 +515,7 @@ EmulatorConfigResult loadEmulatorConfig(const IniDocument& ini, const std::span<
                                                          "brake",    "clutch",        "buttons",     "button_labels",
                                                          "axis_labels", "hat",        "pedals",      "ffb",
                                                          "tm_rgt",   "left_lever",    "right_lever", "tm_tmx",
-                                                         "handbrake", "logging",
+                                                         "handbrake", "g25",          "logging",
                                                          "telemetry", "retention",    "game_rotation",
                                                          "game_settings", "game_ffb_gain", "game_tuning"};
     for (const auto& [section, keys] : ini.sections()) {

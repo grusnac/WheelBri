@@ -33,7 +33,7 @@ All Targets: [targets.md](targets.md).
 5. **Centring spring** (0-100%, off by default): a spring to the centre on top of the game's forces, as
    Thrustmaster's Control Panel had. A new strength is used at once, while running too. While running, the **Force**
    button switches it off and on, as the real wheel's Force button switched its recentring (switched off, it stays off
-   at a new strength); it is on again at each Start.
+   at a new strength); the next Start keeps it as you left it.
 
 ## Axes
 

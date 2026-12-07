@@ -196,6 +196,7 @@ public:
         std::string targetProfile = "g920";
         TargetOptions target;
         float centringSpringPercent = 0.0F;
+        bool forceOn = true;   // [tm_rgt] force: the Force button's spring switched on at Start (the RGT)
         // The window side's live changes (Session.cpp's WindowSide::followConfig), each at its time: what it sets on
         // the pipeline and LoopShared from its own thread, here played when the loop's wait or sleep reaches that time.
         struct LiveChange {
@@ -252,6 +253,8 @@ public:
     [[nodiscard]] std::uint64_t minPassGap() const;
     // The window's copy as the loop last handed it over.
     [[nodiscard]] const service::UiFrame& frame() const { return shared_.frame; }
+    // What the loop shares with the window side (the Force button's switch and presses).
+    [[nodiscard]] const service::LoopShared& shared() const { return shared_; }
     // What the game's force feedback did on the wheel (with a game's socket added).
     [[nodiscard]] const RecordingFfbSink& ffbSink() const { return sink_; }
     // Every state the loop published, in order.

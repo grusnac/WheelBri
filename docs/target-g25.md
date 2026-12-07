@@ -31,7 +31,8 @@ ones whose presets still know only the G25. All Targets: [targets.md](targets.md
 3. **Centring spring** (0-100%, off by default): the G25's own spring to the centre, on top of the game's forces. For
    games that send no centring (GRID). Used at once, while running too. The **Order** stays as Start set it: change
    it after Stop.
-4. The Rig puts A, B, X, Y on the shifter's black diamond (bottom, right, left, top), the menu buttons of that era.
+4. **SHIFTER**: H-pattern (default) or Sequential, as the real shifter's dial ([Sequential mode](#sequential-mode)).
+5. The Rig puts A, B, X, Y on the shifter's black diamond (bottom, right, left, top), the menu buttons of that era.
    Map the red buttons, wheel buttons and gears yourself.
 
 ## Axes
@@ -80,6 +81,23 @@ shows them in this order; `joy.cpl` counts from 1, so it shows each one more.
 | 18 | Reverse |
 
 ACC binds the native diamond as A, X, B, Y, as its G920 preset binds the G920's A, B, X, Y.
+
+## Sequential mode
+
+The real G25's shifter has a dial (push the knob down and turn it) that makes the stick sequential: pushed forward it
+presses Gear 1 (9; Native 12), pulled back Gear 2 (10; Native 13). WheelBri does the same with three buttons of its
+own in the Mapping tab's SHIFTER group. The game never sees them: the numbers on Shifter + and Shifter - are the gears
+they press.
+
+| # | Button | What it does |
+|---|---|---|
+| 9 | Shifter + | In Sequential: Gear 1. The Rig's **Shift up** control, unless you map another |
+| 10 | Shifter - | In Sequential: Gear 2. The Rig's **Shift down** control, unless you map another |
+| | Mode switch | Each press flips H-pattern and Sequential, while running. Map it yourself |
+
+In Sequential the gears 1-6 and R press nothing (their rows are dimmed). The mode stays as you left it, saved as the
+**SHIFTER** setting (`[g25] shifter`) for the next Start; the Shadow view's SEQ light shows it. Stopped, set it on the
+Mapping tab.
 
 ## Force feedback
 

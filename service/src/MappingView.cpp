@@ -668,10 +668,16 @@ void MappingView::drawTargetButtons(const std::uint32_t targetButtons, const flo
         label.resize(std::min<std::size_t>(label.size(), 8));
         const std::string device = deviceOf(target);   // "TMX", or its accessory's "TH8A", "TSS"
         // As the game numbers it; the Force button (the RGT's) none, the game never seeing it.
-        const int n = gameButtonNumber(profile_, buttonOrder_, target);
+        // Nor the G25's Mode switch; its Shifter + and Shifter - Gear 1's and Gear 2's (the game's in Sequential).
+        const std::optional<SequentialButtons> seq = profile_.sequentialButtons();
+        std::size_t numbered = target;
+        if (seq && (target == seq->shiftUp || target == seq->shiftDown)) {
+            numbered = static_cast<std::size_t>(profile_.gearButton(target == seq->shiftUp ? 0 : 1));
+        }
+        const int n = gameButtonNumber(profile_, buttonOrder_, numbered);
+        const bool none = profile_.forceButton() == target || (seq && target == seq->modeSwitch);
         char number[4];
-        std::snprintf(number, sizeof(number), "%2s",
-                      profile_.forceButton() == target || n < 0 ? "" : std::to_string(n).c_str());
+        std::snprintf(number, sizeof(number), "%2s", none || n < 0 ? "" : std::to_string(n).c_str());
         if (source < 0) {
             std::snprintf(cellText, sizeof(cellText), "%s %s %-8s <- --", device.c_str(), number, label.c_str());
         } else if (mapper_.buttonDevice[target] == 0) {

@@ -68,6 +68,15 @@ public:
     // as mapped. Safe from another thread; the next tick uses it.
     void setPedalsSwapped(const bool on) { pedalsSwapped_.store(on, std::memory_order_relaxed); }
     [[nodiscard]] bool pedalsSwapped() const { return pedalsSwapped_.load(std::memory_order_relaxed); }
+    // The shifter's mode on a target with a sequential mode ([g25] shifter, SequentialButtons; other targets ignore
+    // it): in Sequential, Shifter + presses Gear 1 and Shifter - Gear 2, and the other gears are released; in
+    // H-pattern the gears are as mapped. A press of Mode switch flips it (and bumps shifterFlips, for the loop to save
+    // it); on that tick every gear is released. Applied to the mapped state, so lastState() and lastReport() show what
+    // the game gets. Safe from another thread; the next tick uses it.
+    void setSequential(const bool on) { sequential_.store(on, std::memory_order_relaxed); }
+    [[nodiscard]] bool sequential() const { return sequential_.load(std::memory_order_relaxed); }
+    // How many times Mode switch flipped the mode since the pipeline was made. Safe from another thread.
+    [[nodiscard]] std::uint32_t shifterFlips() const { return shifterFlips_.load(std::memory_order_relaxed); }
     // The anti-dead zone in percent ([steering] anti_deadzone, or the running game's: AntiDeadZone.hpp), 0 = off:
     // applied to the published steering only; lastState() and lastReport() stay as mapped. Safe from another thread;
     // the next tick uses it.
@@ -134,6 +143,21 @@ private:
     std::atomic<bool> nativeButtons_{false};
     std::atomic<bool> combinedPedals_{false};
     std::atomic<bool> pedalsSwapped_{false};
+    // The sequential mode (setSequential): the target's buttons as bits, all 0 for a target without one.
+    struct ShifterBits {
+        std::uint32_t gears = 0;   // every gear, reverse included
+        std::uint32_t gear1 = 0;
+        std::uint32_t gear2 = 0;
+        std::uint32_t shiftUp = 0;
+        std::uint32_t shiftDown = 0;
+        std::uint32_t modeSwitch = 0;
+    };
+    [[nodiscard]] static ShifterBits shifterBits(const IDeviceProfile& profile);
+    void applyShifterMode();
+    ShifterBits shifter_;
+    bool modeSwitchDown_ = false;
+    std::atomic<bool> sequential_{false};
+    std::atomic<std::uint32_t> shifterFlips_{0};
     std::atomic<std::uint8_t> rgtMode_{0};   // 0: not the RGT; else its axes | 0x10 for the clutch
     std::atomic<float> antiDeadZone_{0.0F};
     std::atomic<std::uint32_t> pedalRoute_{0x00020100U};   // PedalRoute packed: straight through

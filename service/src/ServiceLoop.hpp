@@ -46,6 +46,13 @@ struct LoopShared {
     // The centring spring's strength as the Mapping tab changed it while running (LiveMapping.hpp), kNoSpringAsked
     // when there is nothing new: the loop owns the force feedback and takes it at its next pass.
     std::atomic<float> centringSpringAsked{kNoSpringAsked};
+    // The RGT's Force button ([tm_rgt] force): `forceAsked` the switch as the file changed it while running (kNoForceAsked:
+    // nothing new; else 0 off, 1 on), taken at the loop's next pass. `forceOn` the switch now and `forcePresses` how many
+    // presses switched it, written by the loop, for the window side to save (WindowSide::followForce).
+    static constexpr int kNoForceAsked = -1;
+    std::atomic<int> forceAsked{kNoForceAsked};
+    std::atomic<bool> forceOn{true};
+    std::atomic<std::uint32_t> forcePresses{0};
 };
 
 // What the loop asks of the system. The service's: the monotonic clock, platform::WaitSet, the stop signals and the
@@ -95,10 +102,12 @@ public:
         std::string targetName;                    // "G920": for the log
         std::vector<std::string> accessoryNames;   // in the pipeline's order: for the log when one is lost
         LoopFfb* ffb = nullptr;                    // null: no game force feedback
-        // The target's Force button (IDeviceProfile::forceButton) and its centring spring's strength at Start: each
-        // press switches the spring off or on (ForceButton.hpp). nullopt: no Force button.
+        // The target's Force button (IDeviceProfile::forceButton), its centring spring's strength and whether it is
+        // switched on at Start ([tm_rgt] force): each press switches the spring off or on (ForceButton.hpp). nullopt:
+        // no Force button.
         std::optional<std::size_t> forceButton;
         float centringSpringPercent = 0.0F;
+        bool forceOn = true;
         TelemetryRecorder* telemetry = nullptr;    // null: none
         bool print = false;                        // --print: a live line on the console
         bool window = false;                       // a window takes copies (LoopShared::frame)

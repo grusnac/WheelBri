@@ -537,7 +537,13 @@ public:
         // The target's centring spring, if its own software had one (the G25's and G27's: CentringSpring.hpp).
         if (const auto target = wheelbri::makeProfile(config.targetProfile);
             target != nullptr && target->identity().centringSpring) {
-            ffb->controller_->setCentringSpring(config.centringSpringPercent);
+            // The RGT's Force button as the last session left it ([tm_rgt] force): off, no spring at any strength.
+            const bool switchedOff = target->forceButton().has_value() && !config.rgtForceOn;
+            ffb->controller_->setCentringSpring(switchedOff ? 0.0F : config.centringSpringPercent);
+            if (target->forceButton()) {
+                WE_LOG_INFO(log(), "centring spring: the Force button has it {} at Start ([tm_rgt] force)",
+                            config.rgtForceOn ? "on" : "off");
+            }
         }
 #if defined(_WIN32) || defined(__linux__)
         wheelbri::SenderGate::Settings gate;
@@ -824,6 +830,13 @@ private:
     void followCombinedPedals();
     // The anti-dead zone: the running game's, else the mapping's ([steering] anti_deadzone); said when it changes.
     void followAntiDeadZone();
+    // The G25's Mode switch flipped the shifter's mode (Pipeline::shifterFlips): kept in `config_`, so the save reads
+    // back as no change, and written into the config here unless the host saves it (UiHost::savesWheelSwitches).
+    void followShifter();
+    // The RGT's Force button switched its centring spring (LoopShared::forcePresses): the same, [tm_rgt] force.
+    void followForce();
+    // `set` written into the session's config (WheelSwitch), unless it runs WheelBri's default mapping.
+    void saveSwitch(const wheelbri::WheelSwitch& set);
     [[nodiscard]] UiFrame frame() const;
 
     wheelbri::EmulatorConfig& config_;
@@ -862,6 +875,8 @@ private:
     std::optional<float> gameAntiDeadZone_;    // the running game's anti-dead zone, as the last checkGame said
     std::string gameAntiDeadZoneFrom_;         // where it comes from (GameWatch::Decision::antiDeadZoneFrom)
     std::string saidAntiDeadZone_;             // the last "anti-dead zone:" log line
+    std::uint32_t shifterFlips_ = 0;           // Pipeline::shifterFlips as last followed
+    std::uint32_t forcePresses_ = 0;           // LoopShared::forcePresses as last followed
 };
 
 void WindowSide::followAntiDeadZone() {
@@ -954,10 +969,21 @@ void WindowSide::followConfig() {
         WE_LOG_INFO(log(), "pedals: the TMX's throttle and clutch {} now ([tm_tmx] pedals)",
                     *change.pedalsSwapped ? "swapped" : "as they are");
     }
+    if (change.sequential && pipeline_.sequential() != *change.sequential) {
+        pipeline_.setSequential(*change.sequential);
+        WE_LOG_INFO(log(), "shifter: the G25's {} now ([g25] shifter)",
+                    *change.sequential ? "sequential" : "H-pattern");
+    }
     if (change.centringSpringPercent) {
         // The loop's thread owns the force feedback: it takes the new strength at its next pass.
         shared_.centringSpringAsked.store(*change.centringSpringPercent, std::memory_order_relaxed);
         WE_LOG_INFO(log(), "centring spring: {:.0f}% now ([ffb] centring_spring)", *change.centringSpringPercent);
+    }
+    if (change.forceOn && shared_.forceOn.load(std::memory_order_relaxed) != *change.forceOn) {
+        // The loop owns the Force button: it switches it at its next pass.
+        shared_.forceAsked.store(*change.forceOn ? 1 : 0, std::memory_order_relaxed);
+        WE_LOG_INFO(log(), "centring spring: the Force button has it {} now ([tm_rgt] force)",
+                    *change.forceOn ? "on" : "off");
     }
     wheelbri::applyLiveMappingChange(config_, change);
     if (change.combinedPedals) followCombinedPedals();
@@ -1007,12 +1033,50 @@ void WindowSide::checkGame() {
     }
 }
 
+void WindowSide::followShifter() {
+    const std::uint32_t flips = pipeline_.shifterFlips();
+    if (flips == shifterFlips_) return;
+    shifterFlips_ = flips;
+    const bool sequential = pipeline_.sequential();
+    config_.g25Sequential = sequential;
+    if (host_ != nullptr && host_->savesWheelSwitches()) return;   // the app's Mapping tab saves it
+    saveSwitch(wheelbri::shifterModeSwitch(sequential));
+}
+
+void WindowSide::followForce() {
+    const std::uint32_t presses = shared_.forcePresses.load(std::memory_order_relaxed);
+    if (presses == forcePresses_) return;
+    forcePresses_ = presses;
+    const bool on = shared_.forceOn.load(std::memory_order_relaxed);
+    config_.rgtForceOn = on;
+    if (host_ != nullptr && host_->savesWheelSwitches()) return;   // the app's Mapping tab saves it
+    saveSwitch(wheelbri::forceSwitch(on));
+}
+
+void WindowSide::saveSwitch(const wheelbri::WheelSwitch& set) {
+    // Started on WheelBri's default mapping: that file stays as it is (only the Mapping tab makes the user's own).
+    if (configPath_.empty() || !followPath_.empty()) {
+        WE_LOG_WARN(log(), "[{}] {} = {} not saved: the session runs WheelBri's default mapping", set.section, set.key,
+                    set.value);
+        return;
+    }
+    const std::filesystem::path path = wheelbri::pathFromUtf8(configPath_);
+    const std::optional<std::string> text = wheelbri::readFileText(path);
+    if (!text || !wheelbri::writeFileReplacing(path, wheelbri::withSwitch(*text, set))) {
+        WE_LOG_WARN(log(), "cannot save [{}] {} = {} in {}", set.section, set.key, set.value, configPath_);
+        return;
+    }
+    WE_LOG_INFO(log(), "[{}] {} = {} saved in {}", set.section, set.key, set.value, configPath_);
+}
+
 void WindowSide::everyQuarterSecond(const std::uint64_t now) {
     if (stopRequested()) {
         WE_LOG_INFO(log(), "stop requested ({} appeared)", gStopFile.string());
         gStop = true;
     }
     housekeeping_.pump();
+    followShifter();
+    followForce();
     followConfig();
     constexpr std::uint64_t kGameCheckNs = 2 * platform::kNsPerSecond;
     if (!gameChecked_ || now - lastGameCheckNs_ >= kGameCheckNs) {
@@ -1048,6 +1112,10 @@ UiFrame WindowSide::frame() const {
     frame->mappingVersion = mappingVersion_;
     frame->buttonOrder = config_.buttonOrder;
     frame->rgtMode = pipeline_.rgtMode();
+    frame->sequential = pipeline_.sequential();
+    frame->shifterFlips = pipeline_.shifterFlips();
+    frame->forceOn = shared_.forceOn.load(std::memory_order_relaxed);
+    frame->forcePresses = shared_.forcePresses.load(std::memory_order_relaxed);
     if (const auto& advice = gameWatch_.wayAdvice()) {
         frame->gameWayTitle = advice->title;
         frame->gameWayText = advice->text;
@@ -1161,6 +1229,12 @@ int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const 
         WE_LOG_INFO(log(), "pedals: the TMX's throttle and clutch {} at Start ([tm_tmx] pedals)",
                     config.tmxPedalsSwapped ? "swapped" : "as they are");
     }
+    if (profile->sequentialButtons()) {
+        // The G25 shifter's dial ([g25] shifter): as it was left, its Mode switch flips it while running.
+        pipeline.setSequential(config.g25Sequential);
+        WE_LOG_INFO(log(), "shifter: the G25's {} at Start ([g25] shifter)",
+                    config.g25Sequential ? "sequential" : "H-pattern");
+    }
     pipeline.setAntiDeadZone(config.antiDeadZonePercent);
     WE_LOG_INFO(log(), "{} at Start",
                 wheelbri::antiDeadZoneLogLine(config.antiDeadZonePercent, "the Mapping tab's [steering] anti_deadzone"));
@@ -1189,6 +1263,7 @@ int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const 
         info.mapper = config.mapper;
         info.buttonOrder = config.buttonOrder;
         info.rgtMode = pipeline.rgtMode();
+        info.sequential = pipeline.sequential();
         info.accessories = accessories.labels;
         info.files.logFolder = logFolder;
         info.files.logToFile = logToFile;
@@ -1227,6 +1302,7 @@ int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const 
                                          .centringSpringPercent = profile->identity().centringSpring
                                                                       ? config.centringSpringPercent
                                                                       : 0.0F,
+                                         .forceOn = config.rgtForceOn,
                                          .telemetry = telemetry.get(),
                                          .print = print,
                                          .window = host != nullptr,

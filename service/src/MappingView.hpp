@@ -183,6 +183,10 @@ public:
     void setRgtMode(const std::optional<RgtMode> mode) {
         if (shadow_) shadow_->setRgtMode(mode);
     }
+    // The G25 shifter's mode (SessionInfo::sequential at Start, then UiFrame::sequential), for the Shadow view.
+    void setSequential(const bool on) {
+        if (shadow_) shadow_->setSequential(on);
+    }
 
     // The mapping changed while the session runs (UiFrame::mapping, LiveMapping.hpp): both views show it from now on.
     void setMapping(const MapperConfig& mapper);
