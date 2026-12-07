@@ -222,8 +222,9 @@ TEST(RigSequentialShifter, DISABLED_ShortPressInsideMinGapShows) {
     EXPECT_EQ(edges(published, probe, c.downName), (Edges{1, 1}));
 }
 
-// Not mapped (the session's mapping as the Rig gives it): neither button presses any target button, on any target
-// (the TMX's TH8A and TSS ones too).
+// Not mapped (the session's mapping as the Rig gives it): neither button presses any target button the game sees, on
+// any target (the TMX's TH8A and TSS ones too). The G25's own Shift up and Shift down take them from the Rig, and in
+// H-pattern (the default) they press nothing the game sees (Pipeline's sequential mode).
 TEST(RigSequentialShifter, UnmappedPressesNothing) {
     for (const RigSetup& setup : {kUsbSetup, kBaseSetup}) {
         for (const std::string_view target : kTargets) {
@@ -236,11 +237,16 @@ TEST(RigSequentialShifter, UnmappedPressesNothing) {
                 run(setup, target, autoMapped(setup, target), taps, 200 * kMs);
             ASSERT_FALSE(published.empty());
             TargetProbe probe(target);
+            const std::optional<SequentialButtons> seq = probe.profile().sequentialButtons();
+            const auto own = [&seq](const std::size_t i) {
+                return seq && (i == seq->shiftUp || i == seq->shiftDown || i == seq->modeSwitch);
+            };
             for (const PushLoopRig::Published& p : published) {
                 probe.take(p.report);
-                for (const std::string& name : targetSpec(target).buttonNames) {
-                    if (!name.empty()) {
-                        EXPECT_FALSE(probe.pressed(name)) << name << " at " << p.atNs;
+                const std::vector<std::string>& names = targetSpec(target).buttonNames;
+                for (std::size_t i = 0; i < names.size(); ++i) {
+                    if (!names[i].empty() && !own(i)) {
+                        EXPECT_FALSE(probe.pressed(names[i])) << names[i] << " at " << p.atNs;
                     }
                 }
             }

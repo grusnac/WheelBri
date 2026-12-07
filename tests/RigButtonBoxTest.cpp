@@ -142,7 +142,11 @@ TEST(RigButtonBox, EveryTargetButtonFromTheBox) {
                 const std::vector<std::uint16_t> wheel = hidButtons(probe.hidFields(), probe.hid().view());
                 const std::optional<Accessory> on = accessoryOf(probe.profile(), pressed.target);
                 const bool force = probe.profile().forceButton() == pressed.target;
-                if (force || on) {
+                // The G25's sequential mode's three: WheelBri's own, as the Force button.
+                const std::optional<SequentialButtons> seq = probe.profile().sequentialButtons();
+                const bool own = seq && (pressed.target == seq->shiftUp || pressed.target == seq->shiftDown ||
+                                         pressed.target == seq->modeSwitch);
+                if (force || own || on) {
                     EXPECT_TRUE(wheel.empty()) << "the wheel's report";
                 } else {
                     EXPECT_EQ(wheel, std::vector<std::uint16_t>{static_cast<std::uint16_t>(pressed.target + 1)});

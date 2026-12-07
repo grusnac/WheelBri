@@ -644,6 +644,18 @@ TEST(EmulatorConfig, ReadsTheTmxPedalMode) {
     }
 }
 
+// [g25] shifter: H-pattern by default, sequential as written; anything else reported and H-pattern kept.
+TEST(EmulatorConfig, ReadsTheG25ShifterMode) {
+    EXPECT_FALSE(load("").config.g25Sequential);
+    EXPECT_TRUE(load("[g25]\nshifter = sequential\n").config.g25Sequential);
+    EXPECT_FALSE(load("[g25]\nshifter = h_pattern\n").config.g25Sequential);
+    for (const char* bad : {"[g25]\nshifter = paddles\n", "[g25]\nmode = sequential\n"}) {
+        const auto result = load(bad);
+        EXPECT_FALSE(result.errors.empty()) << bad;
+        EXPECT_FALSE(result.config.g25Sequential) << bad;
+    }
+}
+
 // [pedals] combined: off by default; on, and anything else is reported and off kept.
 TEST(EmulatorConfig, ReadsCombinedPedals) {
     EXPECT_FALSE(load("").config.combinedPedals);

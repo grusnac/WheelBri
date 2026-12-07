@@ -378,11 +378,12 @@ int PushLoopRig::run(const std::uint64_t endNs) {
     tee_ = &tee;
     Pipeline pipeline(wheel_, mapper, profile, tee);
     pipeline.setAccessories(accessories_);
-    // As runLoop at Start: the button order, combined pedals, the RGT's mode, the TMX's pedals.
+    // As runLoop at Start: the button order, combined pedals, the RGT's mode, the TMX's pedals, the G25's shifter.
     pipeline.setButtonOrder(options_.target.buttonOrder);
     pipeline.setCombinedPedals(options_.target.combinedPedals);
     if (shortName == "RGT") pipeline.setRgtMode(options_.target.rgt);
     if (shortName == "TMX") pipeline.setPedalsSwapped(options_.target.tmxPedalsSwapped);
+    if (profile.sequentialButtons()) pipeline.setSequential(options_.target.g25Sequential);
     pipeline_ = &pipeline;
     System system(*this, endNs);
     std::unique_ptr<GameFfb> ffb = socket_ != nullptr ? std::make_unique<GameFfb>(*socket_, sink_) : nullptr;

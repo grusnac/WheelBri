@@ -25,6 +25,10 @@ void forEachAutoInput(AutoMapping& out, const IDeviceProfile& profile, const Tak
         if (target < 0 || static_cast<std::size_t>(target) >= out.buttons.size()) continue;
         take(kGearKinds[g], false, out.buttons[static_cast<std::size_t>(target)]);
     }
+    if (const std::optional<SequentialButtons> seq = profile.sequentialButtons()) {
+        if (seq->shiftUp < out.buttons.size()) take(kAutoShiftKinds[0], false, out.buttons[seq->shiftUp]);
+        if (seq->shiftDown < out.buttons.size()) take(kAutoShiftKinds[1], false, out.buttons[seq->shiftDown]);
+    }
 }
 
 }  // namespace

@@ -148,6 +148,34 @@ TEST(AutoMap, TmxTakesTheGearsAndTheHandbrake) {
     EXPECT_EQ(own.mapper.handbrake.sourceAxis, 5);   // a line wins
 }
 
+// The G25's sequential mode: the Rig's Shift up and Shift down go on its Shift up and Shift down (SequentialButtons);
+// Mode switch never maps itself; a target without a sequential mode takes neither; a line wins.
+TEST(AutoMap, G25TakesShiftUpAndDown) {
+    Rig rig = sampleRig();
+    rig.devices[0].buttons[40] = {"", "Shift up"};
+    rig.devices[0].buttons[41] = {"", "Shift down"};
+    const auto g25 = makeProfile("g25");
+    const SequentialButtons seq = *g25->sequentialButtons();
+    const AutoMapping found = autoMapping(rig, *g25, kWheelId);
+    EXPECT_EQ(found.buttons[seq.shiftUp], (SourceRef{{}, 40}));
+    EXPECT_EQ(found.buttons[seq.shiftDown], (SourceRef{{}, 41}));
+    EXPECT_FALSE(found.buttons[seq.modeSwitch].mapped());
+    EXPECT_TRUE(found.notices.empty());
+    const AutoMapping g920 = autoMapping(rig, *makeProfile("g920"), kWheelId);
+    for (const SourceRef& button : g920.buttons) EXPECT_NE(button, (SourceRef{{}, 40}));
+
+    EmulatorConfig own = loadConfig("[emulator]\nfrom_rig = true\ntarget_profile = g25\n[buttons]\ntarget_" +
+                                    std::to_string(seq.shiftUp) + " = 7\n");
+    (void)applyRig(own, rig);
+    EXPECT_EQ(own.mapper.buttonMap[seq.shiftUp], 7);    // a line wins
+    EXPECT_EQ(own.mapper.buttonMap[seq.shiftDown], 41);
+
+    rig.devices[0].buttons[42] = {"", "Shift up"};   // on two: neither, with a notice
+    const AutoMapping twice = autoMapping(rig, *g25, kWheelId);
+    EXPECT_FALSE(twice.buttons[seq.shiftUp].mapped());
+    EXPECT_EQ(twice.notices.size(), 1U);
+}
+
 // A line wins over the Rig for a gear too, as for any button.
 TEST(AutoMap, AGearsLineWins) {
     EmulatorConfig config =

@@ -52,6 +52,9 @@ LiveMappingChange liveMappingChange(const EmulatorConfig& running, const Emulato
         if (running.targetProfile == "tm_tmx" && next.tmxPedalsSwapped != running.tmxPedalsSwapped) {
             change.pedalsSwapped = next.tmxPedalsSwapped;
         }
+        if (running.targetProfile == "g25" && next.g25Sequential != running.g25Sequential) {
+            change.sequential = next.g25Sequential;
+        }
     }
 
     const auto waits = [&change](const bool differs, const char* what) {
@@ -74,6 +77,7 @@ void applyLiveMappingChange(EmulatorConfig& running, const LiveMappingChange& ch
     if (change.centringSpringPercent) running.centringSpringPercent = *change.centringSpringPercent;
     if (change.rgtMode) running.rgt = *change.rgtMode;
     if (change.pedalsSwapped) running.tmxPedalsSwapped = *change.pedalsSwapped;
+    if (change.sequential) running.g25Sequential = *change.sequential;
 }
 
 }  // namespace wheelbri

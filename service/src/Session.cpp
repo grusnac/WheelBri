@@ -824,6 +824,9 @@ private:
     void followCombinedPedals();
     // The anti-dead zone: the running game's, else the mapping's ([steering] anti_deadzone); said when it changes.
     void followAntiDeadZone();
+    // The G25's Mode switch flipped the shifter's mode (Pipeline::shifterFlips): kept in `config_`, so the save reads
+    // back as no change, and written into the config here unless the host saves it (UiHost::savesShifterMode).
+    void followShifter();
     [[nodiscard]] UiFrame frame() const;
 
     wheelbri::EmulatorConfig& config_;
@@ -862,6 +865,7 @@ private:
     std::optional<float> gameAntiDeadZone_;    // the running game's anti-dead zone, as the last checkGame said
     std::string gameAntiDeadZoneFrom_;         // where it comes from (GameWatch::Decision::antiDeadZoneFrom)
     std::string saidAntiDeadZone_;             // the last "anti-dead zone:" log line
+    std::uint32_t shifterFlips_ = 0;           // Pipeline::shifterFlips as last followed
 };
 
 void WindowSide::followAntiDeadZone() {
@@ -954,6 +958,11 @@ void WindowSide::followConfig() {
         WE_LOG_INFO(log(), "pedals: the TMX's throttle and clutch {} now ([tm_tmx] pedals)",
                     *change.pedalsSwapped ? "swapped" : "as they are");
     }
+    if (change.sequential && pipeline_.sequential() != *change.sequential) {
+        pipeline_.setSequential(*change.sequential);
+        WE_LOG_INFO(log(), "shifter: the G25's {} now ([g25] shifter)",
+                    *change.sequential ? "sequential" : "H-pattern");
+    }
     if (change.centringSpringPercent) {
         // The loop's thread owns the force feedback: it takes the new strength at its next pass.
         shared_.centringSpringAsked.store(*change.centringSpringPercent, std::memory_order_relaxed);
@@ -1007,12 +1016,35 @@ void WindowSide::checkGame() {
     }
 }
 
+void WindowSide::followShifter() {
+    const std::uint32_t flips = pipeline_.shifterFlips();
+    if (flips == shifterFlips_) return;
+    shifterFlips_ = flips;
+    const bool sequential = pipeline_.sequential();
+    config_.g25Sequential = sequential;
+    if (host_ != nullptr && host_->savesShifterMode()) return;   // the app's Mapping tab saves it
+    const char* const mode = sequential ? "sequential" : "h_pattern";
+    // Started on WheelBri's default mapping: that file stays as it is (only the Mapping tab makes the user's own).
+    if (configPath_.empty() || !followPath_.empty()) {
+        WE_LOG_WARN(log(), "shifter: [g25] shifter = {} not saved: the session runs WheelBri's default mapping", mode);
+        return;
+    }
+    const std::filesystem::path path = wheelbri::pathFromUtf8(configPath_);
+    const std::optional<std::string> text = wheelbri::readFileText(path);
+    if (!text || !wheelbri::writeFileReplacing(path, wheelbri::withShifterMode(*text, sequential))) {
+        WE_LOG_WARN(log(), "shifter: cannot save [g25] shifter = {} in {}", mode, configPath_);
+        return;
+    }
+    WE_LOG_INFO(log(), "shifter: [g25] shifter = {} saved in {}", mode, configPath_);
+}
+
 void WindowSide::everyQuarterSecond(const std::uint64_t now) {
     if (stopRequested()) {
         WE_LOG_INFO(log(), "stop requested ({} appeared)", gStopFile.string());
         gStop = true;
     }
     housekeeping_.pump();
+    followShifter();
     followConfig();
     constexpr std::uint64_t kGameCheckNs = 2 * platform::kNsPerSecond;
     if (!gameChecked_ || now - lastGameCheckNs_ >= kGameCheckNs) {
@@ -1048,6 +1080,8 @@ UiFrame WindowSide::frame() const {
     frame->mappingVersion = mappingVersion_;
     frame->buttonOrder = config_.buttonOrder;
     frame->rgtMode = pipeline_.rgtMode();
+    frame->sequential = pipeline_.sequential();
+    frame->shifterFlips = pipeline_.shifterFlips();
     if (const auto& advice = gameWatch_.wayAdvice()) {
         frame->gameWayTitle = advice->title;
         frame->gameWayText = advice->text;
@@ -1161,6 +1195,12 @@ int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const 
         WE_LOG_INFO(log(), "pedals: the TMX's throttle and clutch {} at Start ([tm_tmx] pedals)",
                     config.tmxPedalsSwapped ? "swapped" : "as they are");
     }
+    if (profile->sequentialButtons()) {
+        // The G25 shifter's dial ([g25] shifter): as it was left, its Mode switch flips it while running.
+        pipeline.setSequential(config.g25Sequential);
+        WE_LOG_INFO(log(), "shifter: the G25's {} at Start ([g25] shifter)",
+                    config.g25Sequential ? "sequential" : "H-pattern");
+    }
     pipeline.setAntiDeadZone(config.antiDeadZonePercent);
     WE_LOG_INFO(log(), "{} at Start",
                 wheelbri::antiDeadZoneLogLine(config.antiDeadZonePercent, "the Mapping tab's [steering] anti_deadzone"));
@@ -1189,6 +1229,7 @@ int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const 
         info.mapper = config.mapper;
         info.buttonOrder = config.buttonOrder;
         info.rgtMode = pipeline.rgtMode();
+        info.sequential = pipeline.sequential();
         info.accessories = accessories.labels;
         info.files.logFolder = logFolder;
         info.files.logToFile = logToFile;

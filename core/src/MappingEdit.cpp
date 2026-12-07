@@ -205,6 +205,7 @@ MappingModel mappingModel(const EmulatorConfig& config) {
                     mapper.handbrake.invert, mapper.leftLever.invert, mapper.rightLever.invert};
     model.rgt = config.rgt;
     model.tmxPedalsSwapped = config.tmxPedalsSwapped;
+    model.g25Sequential = config.g25Sequential;
     for (std::size_t target = 0; target < model.buttons.size(); ++target) {
         model.buttons[target] = sourceOf(mapper, mapper.buttonDevice[target], mapper.buttonMap[target]);
         for (const ButtonSource& alt : mapper.buttonSecondary[target]) {
@@ -446,6 +447,14 @@ MappingWriteResult writeMapping(const std::string_view base, const MappingModel&
             ini.set("tm_tmx", "pedals", pedals);
         }
     }
+    // [g25] shifter: the same way.
+    {
+        const std::optional<std::string> line = before.get("g25", "shifter");
+        const std::string shifter = model.g25Sequential ? "sequential" : "h_pattern";
+        if (line ? *line != shifter : model.g25Sequential != EmulatorConfig{}.g25Sequential) {
+            ini.set("g25", "shifter", shifter);
+        }
+    }
     // [pedals] combined: the same way.
     {
         const std::optional<std::string> line = before.get("pedals", "combined");
@@ -565,6 +574,12 @@ MappingWriteResult writeMapping(const std::string_view base, const MappingModel&
     }
     result.text = ini.text();
     return result;
+}
+
+std::string withShifterMode(const std::string_view base, const bool sequential) {
+    IniEditor ini(base);
+    ini.set("g25", "shifter", sequential ? "sequential" : "h_pattern");
+    return ini.text();
 }
 
 }  // namespace wheelbri

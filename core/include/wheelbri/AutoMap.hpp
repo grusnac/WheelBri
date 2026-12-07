@@ -15,7 +15,8 @@
 // The inputs every target has, mapped from the Rig by what each control "is" (the Rig tab's "It is"): the steering, the
 // throttle, brake and clutch, the handbrake (only on a target with one: the TMX's TSS, hasHandbrake), the D-pad and the
 // core buttons (CoreButton: A, B, X, Y and the paddles; on the G25 and G27 A, B, X, Y go on the black diamond) and the
-// H-pattern shifter's gears (kGearKinds: a Rig's Gear 7 maps only on a target that has one). Nothing else maps itself:
+// H-pattern shifter's gears (kGearKinds: a Rig's Gear 7 maps only on a target that has one), and Shift up and Shift
+// down on a target with a sequential mode (kAutoShiftKinds, SequentialButtons: the G25). Nothing else maps itself:
 // every other button is the user's to map on the Mapping tab. An input follows the Rig only in a mapping with
 // [emulator] from_rig = true and no line of its own (EmulatorConfig::autoInputs); a line, -1 included, always wins.
 // Which way a pedal reads (Invert) is never taken from the Rig: the Mapping tab sets it.
@@ -35,6 +36,9 @@ inline constexpr std::array<std::string_view, 5> kAutoAxisKinds = {"Steering", "
                                                                    "Handbrake"};
 inline constexpr std::size_t kAutoHandbrake = 4;   // kAutoAxisKinds' handbrake (MappingModel::kHandbrake)
 inline constexpr std::array<std::string_view, 4> kAutoHatKinds = {"D Up", "D Right", "D Down", "D Left"};
+// A sequential shifter's, for SequentialButtons' shiftUp and shiftDown. Not in isAutoKind: on every other target they
+// map nothing, so the Rig tab lets more than one control be them (then the G25 uses none, with a notice).
+inline constexpr std::array<std::string_view, 2> kAutoShiftKinds = {"Shift up", "Shift down"};
 
 // Whether `kind` is one the Rig maps by itself (an axis kind, a D-pad one, a core button's, a gear's): only one control
 // of a rig may be it (on two, neither is used), so the Rig tab moves it rather than giving it to a second control.

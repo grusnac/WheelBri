@@ -18,7 +18,9 @@ const TargetEntry& g25Entry() {
                     {"R Paddle", 5, 4},    {"L Paddle", 6, 5},   {"R Wheel", 7, 6},     {"L Wheel", 8, 7},
                     {"Gear 1", 9, 12},     {"Gear 2", 10, 13},   {"Gear 3", 11, 14},    {"Gear 4", 12, 15},
                     {"Gear 5", 13, 16},    {"Gear 6", 14, 17},   {"Gear R", 15, 18},    {"Blk top", 16, 3},
-                    {"Blk left", 17, 1},   {"Blk bottom", 18, 0}, {"Blk right", 19, 2}},
+                    {"Blk left", 17, 1},   {"Blk bottom", 18, 0}, {"Blk right", 19, 2},
+                    // The sequential mode's (docs/plans/g25-sequential-mode.md): WheelBri's own, never reported.
+                    {"Shifter +", 20, 19, false}, {"Shifter -", 21, 20, false}, {"Mode switch", 22, 21, false}},
         .unused = {},
         .hidButtons = 19,
         .axes = {{ProbeAxis::Steering, kUsageX, -32768, 32767, false},

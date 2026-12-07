@@ -121,13 +121,20 @@ TEST(DeviceProfile, G25IsTheNativeModeWheel) {
 
 TEST(DeviceProfile, G25ButtonsHaveTheGearsAtLogitechsNumbers) {
     const DeviceProfile profile(g25Spec());
-    EXPECT_EQ(profile.buttonCount(), kG25Buttons);
+    // 19 reported, then the sequential mode's three (WheelBri's own, never reported).
+    EXPECT_EQ(profile.buttonCount(), kG25Buttons + 3);
+    EXPECT_EQ(profile.reportedButtonCount(), kG25Buttons);
     EXPECT_EQ(kG25Buttons, 19U);
     EXPECT_EQ(profile.buttonName(kG25FirstGear), "Gear 1");      // joy.cpl 9
     EXPECT_EQ(profile.buttonName(kG25FirstGear + 5), "Gear 6");
     EXPECT_EQ(profile.buttonName(kG25FirstGear + 6), "Gear R");  // joy.cpl 15
-    for (std::size_t i = 0; i < kG25Buttons; ++i) EXPECT_FALSE(profile.buttonName(i).empty()) << i;
-    EXPECT_TRUE(profile.buttonName(kG25Buttons).empty());
+    for (std::size_t i = 0; i < kG25Buttons + 3; ++i) EXPECT_FALSE(profile.buttonName(i).empty()) << i;
+    EXPECT_TRUE(profile.buttonName(kG25Buttons + 3).empty());
+    EXPECT_EQ(profile.sequentialButtons(), (SequentialButtons{kG25Buttons, kG25Buttons + 1, kG25Buttons + 2}));
+    EXPECT_EQ(profile.buttonName(kG25Buttons), "Shifter +");
+    EXPECT_EQ(profile.buttonName(kG25Buttons + 1), "Shifter -");
+    EXPECT_EQ(profile.buttonName(kG25Buttons + 2), "Mode switch");
+    EXPECT_FALSE(DeviceProfile(g27Spec()).sequentialButtons().has_value());   // the G27 has no sequential mode
 }
 
 // The real G25's order as games of its time saw it on Windows (docs/target-g25.md): red 0-3, paddles 4 right / 5
@@ -156,7 +163,9 @@ TEST(DeviceProfile, G25EncodesLikeTheG920) {
     EXPECT_EQ(report.brake, 0);          // fully pressed: the bottom of the range
     EXPECT_EQ(report.clutch, 65535);     // released: the top
     EXPECT_EQ(report.hat, 3);
-    EXPECT_EQ(report.buttons, (1U << kG25Buttons) - 1U);   // all 19, nothing above
+    // All 19 and the sequential mode's three, nothing above: those three stay for the Live tab, as the RGT's Force
+    // (the wheel reports reportedButtonCount(), 19).
+    EXPECT_EQ(report.buttons, (1U << (kG25Buttons + 3)) - 1U);
 }
 
 // The G923 for Xbox and PC: the G920 (same axes, same first 19 buttons) with 5 more, its PC-mode ids.
@@ -496,7 +505,7 @@ TEST(DeviceProfile, RgtIsThrustmastersName) {
     EXPECT_EQ(rgt->buttonName(11), "Button 12");
     EXPECT_EQ(rgt->buttonName(kRgtForceButton), "Force");
     EXPECT_EQ(makeProfile("g25")->forceButton(), std::nullopt);
-    EXPECT_EQ(makeProfile("g25")->reportedButtonCount(), makeProfile("g25")->buttonCount());
+    EXPECT_EQ(makeProfile("g27")->reportedButtonCount(), makeProfile("g27")->buttonCount());
     EXPECT_FALSE(rgt->hasNativeButtonOrder());
     EXPECT_EQ(rgt->coreButton(CoreButton::A), 5);
     EXPECT_EQ(rgt->coreButton(CoreButton::B), 4);

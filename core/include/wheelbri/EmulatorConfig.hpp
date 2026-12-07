@@ -52,6 +52,9 @@ struct EmulatorConfig {
     // swapped): throttle and clutch swap places before anything else (Pipeline::setPedalsSwapped); other targets
     // ignore it.
     bool tmxPedalsSwapped = false;
+    // [g25] shifter = h_pattern | sequential: the G25 shifter's mode, as its dial (SequentialButtons); its Mode switch
+    // flips it while running and the app saves it (Pipeline::setSequential). Other targets ignore it.
+    bool g25Sequential = false;
     // [steering] anti_deadzone = 0..50: the anti-dead zone in percent for every game, 0 = off (AntiDeadZone.hpp); a
     // game's profile or the user's values for it ([game_tuning] <game>.anti_deadzone) may say otherwise while it runs.
     float antiDeadZonePercent = 0.0F;

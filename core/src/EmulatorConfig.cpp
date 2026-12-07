@@ -344,6 +344,17 @@ EmulatorConfigResult loadEmulatorConfig(const IniDocument& ini, const std::span<
         reader.reportUnknownKeys();
     }
     {
+        SectionReader reader(ini, "g25", errors);
+        std::string shifter = config.g25Sequential ? "sequential" : "h_pattern";
+        reader.readString("shifter", shifter);
+        if (shifter == "h_pattern" || shifter == "sequential") {
+            config.g25Sequential = shifter == "sequential";
+        } else {
+            errors.push_back("[g25] shifter = '" + shifter + "': expected h_pattern or sequential");
+        }
+        reader.reportUnknownKeys();
+    }
+    {
         SectionReader reader(ini, "ffb", errors);
         // The force's strength and a cap of WheelBri's own (until 2026-11-02): the wheel's own app sets how strong,
         // WheelBri passes all the game asks (gain 1, cap 1). Older configs load, the keys are ignored.
@@ -497,7 +508,7 @@ EmulatorConfigResult loadEmulatorConfig(const IniDocument& ini, const std::span<
                                                          "brake",    "clutch",        "buttons",     "button_labels",
                                                          "axis_labels", "hat",        "pedals",      "ffb",
                                                          "tm_rgt",   "left_lever",    "right_lever", "tm_tmx",
-                                                         "handbrake", "logging",
+                                                         "handbrake", "g25",          "logging",
                                                          "telemetry", "retention",    "game_rotation",
                                                          "game_settings", "game_ffb_gain", "game_tuning"};
     for (const auto& [section, keys] : ini.sections()) {

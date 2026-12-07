@@ -269,7 +269,7 @@ const std::vector<ShapePoint>& g920Wings() {
 
 bool ShadowView::hasPicture(const IDeviceProfile& profile) {
     const std::string& name = profile.identity().shortName;
-    return (name == "G25" && profile.buttonCount() == kG25Buttons) ||
+    return (name == "G25" && profile.buttonCount() == kG25Buttons + 3) ||   // the sequential mode's three after
            (name == "G27" && profile.buttonCount() == kG27Buttons) ||
            (name == "G920" && profile.buttonCount() == kG920Buttons) ||
            (name == "G923" && profile.buttonCount() == kG923Buttons) ||
@@ -329,7 +329,16 @@ bool ShadowView::driven(const std::size_t target) const {
 }
 
 std::string ShadowView::number(const std::size_t target) const {
-    const int n = gameButtonNumber(profile_, order_, target);
+    // The G25's sequential mode, as its Mapping tab rows: Shifter + and Shifter - Gear 1's and Gear 2's numbers (what
+    // the game gets from them in Sequential), Mode switch none.
+    std::size_t numbered = target;
+    if (const std::optional<SequentialButtons> seq = profile_.sequentialButtons()) {
+        if (target == seq->modeSwitch) return {};
+        if (target == seq->shiftUp || target == seq->shiftDown) {
+            numbered = static_cast<std::size_t>(profile_.gearButton(target == seq->shiftUp ? 0 : 1));
+        }
+    }
+    const int n = gameButtonNumber(profile_, order_, numbered);
     return n < 0 ? std::string() : std::to_string(n);
 }
 
@@ -1215,6 +1224,39 @@ void ShadowView::drawShifter(const std::uint32_t pressed, const std::int8_t hat)
     const std::array<float, 4> cols = {bcx - 36, bcx - 12, bcx + 12, bcx + 36};
     const float gateTop = bcy - 21;
     const float gateBottom = bcy + 21;
+    const std::optional<SequentialButtons> seq = profile_.sequentialButtons();
+    if (picture_ == Picture::G25 && seq) {
+        // The G25's dial (push the knob down and turn it): its Sequential light, lit in sequential; the rig's label
+        // of Mode switch beside it. Not an input the game sees.
+        const bool on = sequential_;
+        const std::size_t mode = seq->modeSwitch;
+        window_.fillEllipse(x + 326, y + 30, 11, 11, bit(pressed, mode) ? style::kActive : style::kShadowEdge);
+        window_.fillEllipse(x + 326, y + 30, 10, 10, on ? style::kCaution : style::kShadowDeep);
+        textCentred(x + 326, y + 46, on ? "SEQ" : "H", on ? style::kCaution : style::kFaint);
+        const std::string rig = sourceLabel(mapper_.buttonDevice[mode], mapper_.buttonMap[mode], false);
+        if (!rig.empty()) window_.text(x + 342, y + 26, cut(rig, 10), labelColour(mode, pressed));
+    }
+    if (picture_ == Picture::G25 && seq && sequential_) {
+        // Sequential: a +/- slot over the boot, Gear 1 (+, pushed) on top and Gear 2 (-, pulled) below, each with its
+        // game number; the rig's labels of Shifter + and Shifter - outside the boot, as the gates' are.
+        window_.fill(bcx - 4, gateTop - 3, 8, gateBottom - gateTop + 6, style::kShadowDeep);
+        const std::array<std::pair<std::size_t, std::size_t>, 2> ends = {{{kGear1, seq->shiftUp},
+                                                                          {kGear1 + 1, seq->shiftDown}}};
+        for (std::size_t i = 0; i < ends.size(); ++i) {
+            const auto [target, source] = ends[i];
+            const float sy = i == 0 ? gateTop : gateBottom;
+            window_.fillEllipse(bcx, sy, 11, 11, controlColour(target, pressed, style::kShadowControl));
+            numberOn(bcx, sy, target, bit(pressed, target));
+            textLeftOf(bcx - 16, sy - 4, i == 0 ? "+" : "-", bit(pressed, target) ? style::kActive : style::kDim);
+            const std::string rig = sourceLabel(mapper_.buttonDevice[source], mapper_.buttonMap[source], false);
+            if (!rig.empty()) {
+                textCentred(bcx, i == 0 ? bcy - kBoot - 13 : bcy + kBoot + 6, gateLabel(rig),
+                            labelColour(source, pressed));
+            }
+        }
+        textCentred(x + kShifterW / 2, y + kShifterH + 8, "G25 Shifter", style::kDim);
+        return;
+    }
     window_.fill(cols[0] - 3, bcy - 3, cols[3] - cols[0] + 6, 6, style::kShadowDeep);
     for (std::size_t i = 0; i < cols.size(); ++i) {
         const float from = i == 3 ? bcy : gateTop;   // reverse: down only, right of 6
@@ -1246,8 +1288,8 @@ void ShadowView::drawShifter(const std::uint32_t pressed, const std::int8_t hat)
     } else {
         window_.fillEllipse(knob.x - 3, knob.y - 4, 4, 4, style::kShadowKnobTop);
     }
-    // The G25's H / sequential knob: not an input the game sees (dim). The G27 has none.
-    if (picture_ == Picture::G25) {
+    // The G25's H / sequential knob without a sequential mode (drawn above with one): dim. The G27 has none.
+    if (picture_ == Picture::G25 && !seq) {
         window_.fillEllipse(x + 326, y + 30, 11, 11, style::kShadowEdge);
         window_.fillEllipse(x + 326, y + 30, 10, 10, style::kShadowDeep);
         window_.text(x + 322, y + 46, "H", style::kFaint);

@@ -98,6 +98,10 @@ public:
     void setLocked(bool locked);
     // A session runs with the mapping this page edits: what is saved is in use at once.
     [[nodiscard]] bool inUseNow() const;
+    // The G25's Mode switch flipped the shifter's mode while running (UiFrame::shifterFlips): saved as the SHIFTER
+    // setting, alone (other unsaved changes stay as they are). Into the session's own file when this page edits
+    // another one; not when the session runs WheelBri's default and this page edits another.
+    void setShifterModeFromWheel(bool sequential);
 
     void onClick(float x, float y);
     void onKey(char key);
@@ -250,6 +254,10 @@ private:
     void writeRenumbered();
     void dropChangedRenumbered(const MappingModel& before, const MappingModel& after);
     [[nodiscard]] bool renumbered(std::size_t b) const;
+    // One of the target's gears (IDeviceProfile::gearButton).
+    [[nodiscard]] bool isGearButton(std::size_t b) const;
+    // The target has a sequential mode and the page has it on (the SHIFTER setting).
+    [[nodiscard]] bool sequentialShown() const;
     [[nodiscard]] const RigControl* rigControl(const SourceRef& source, bool axis) const;
 
     [[nodiscard]] const DeviceLabels* wheelLabels() const;
@@ -413,6 +421,8 @@ private:
     float drawRgtPedalSet(float x, float top, float w);
     // The TMX's MODE button ([tm_tmx] pedals): PEDAL MODE, throttle and clutch as they are or swapped.
     float drawTmxPedalMode(float x, float top, float w);
+    // The G25 shifter's dial ([g25] shifter): SHIFTER, H-pattern or Sequential.
+    float drawShifterMode(float x, float top, float w);
     // The RGT with its levers and one of them not mapped (Start waits: leversProblem).
     [[nodiscard]] bool leverMissing() const;
     // The anti-dead zone while `game` runs: the user's value for it, else its profile's (when it fits the target),
@@ -518,6 +528,7 @@ private:
     std::size_t pickIndex_ = 0;
     bool locked_ = false;
     std::string sessionPath_;   // the config the running session was started with (path_ at setLocked(true))
+    bool sessionBuiltIn_ = false;   // sessionPath_ is WheelBri's default (never written)
     std::string status_;
     std::string toast_;
     bool statusError_ = false;

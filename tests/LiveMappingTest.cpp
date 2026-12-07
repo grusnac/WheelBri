@@ -185,6 +185,26 @@ TEST(LiveMapping, TheTmxsPedalModeIsUsedAtOnce) {
     EXPECT_FALSE(liveMappingChange(now, next).any());
 }
 
+// [g25] shifter: used at once on the G25; another target's means nothing to it.
+TEST(LiveMapping, TheG25ShifterModeIsUsedAtOnce) {
+    EmulatorConfig now = running();
+    now.targetProfile = "g25";
+    EmulatorConfig next = now;
+    next.g25Sequential = true;
+    const LiveMappingChange change = liveMappingChange(now, next);
+    EXPECT_EQ(change.sequential, true);
+    EXPECT_TRUE(change.waiting.empty());
+    applyLiveMappingChange(now, change);
+    EXPECT_TRUE(now.g25Sequential);
+    EXPECT_FALSE(liveMappingChange(now, next).any());
+
+    EmulatorConfig other = running();
+    other.targetProfile = "g920";
+    EmulatorConfig otherNext = other;
+    otherNext.g25Sequential = true;
+    EXPECT_FALSE(liveMappingChange(other, otherNext).any());
+}
+
 // The TMX's accessories are devices made at Start: mapping one now is taken (its buttons), and said as waiting for
 // its device; once taken it is not said again.
 TEST(LiveMapping, AnAccessoryMappedWhileRunningGetsItsDeviceAtTheNextStart) {

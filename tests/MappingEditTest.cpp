@@ -603,6 +603,29 @@ TEST(MappingEdit, TheTmxPedalModeIsWrittenWhenItChanges) {
     EXPECT_TRUE(mappingModel(load(text)).tmxPedalsSwapped);
 }
 
+// [g25] shifter: no line while H-pattern (every other target keeps its file as it was); written when sequential, read
+// back; back to H-pattern written too, since the file now says sequential.
+TEST(MappingEdit, TheG25ShifterModeIsWrittenWhenItChanges) {
+    MappingModel model = mappingModel(load(kConfig));
+    EXPECT_FALSE(model.g25Sequential);
+    EXPECT_EQ(writeMapping(kConfig, model).text.find("[g25]"), std::string::npos);
+    model.g25Sequential = true;
+    const std::string text = writeMapping(kConfig, model).text;
+    EXPECT_TRUE(load(text).g25Sequential) << text;
+    EXPECT_TRUE(mappingModel(load(text)).g25Sequential);
+    model.g25Sequential = false;
+    EXPECT_FALSE(load(writeMapping(text, model).text).g25Sequential);
+}
+
+// The Mode switch's own save (withShifterMode): only [g25] shifter changes, the rest of the text as it was.
+TEST(MappingEdit, TheShifterModeAloneCanBeSet) {
+    const std::string text = withShifterMode(kConfig, true);
+    EXPECT_TRUE(load(text).g25Sequential);
+    EXPECT_EQ(mappingModel(load(text)).buttons, mappingModel(load(kConfig)).buttons);
+    EXPECT_EQ(text.find(kConfig), 0U) << text;   // a new section goes at the end
+    EXPECT_FALSE(load(withShifterMode(text, false)).g25Sequential);
+}
+
 TEST(MappingEdit, TheAntiDeadZoneIsWrittenWhenItChanges) {
     MappingModel model = mappingModel(load(kConfig));
     EXPECT_EQ(model.antiDeadZonePercent, 0.0F);

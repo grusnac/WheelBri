@@ -126,6 +126,16 @@ inline constexpr std::size_t kReverseGear = kGearCount - 1;
 inline constexpr std::array<std::string_view, kGearCount> kGearKinds = {"Gear 1", "Gear 2", "Gear 3", "Gear 4",
                                                                        "Gear 5", "Gear 6", "Gear 7", "Reverse"};
 
+// A target's sequential mode, as the real G25's shifter dial: Mode switch flips H-pattern and Sequential; in
+// Sequential, Shifter + (shiftUp) presses Gear 1 and Shifter - (shiftDown) Gear 2, and the H-pattern's gears press
+// nothing (Pipeline). Target buttons (0-based), the three after the reported ones.
+struct SequentialButtons {
+    std::size_t shiftUp = 0;
+    std::size_t shiftDown = 0;
+    std::size_t modeSwitch = 0;
+    friend bool operator==(const SequentialButtons&, const SequentialButtons&) = default;
+};
+
 // An accessory a target has as a USB device of its own next to the wheel, as on a real PC (the TMX's TH8A shifter,
 // docs/target-tmx.md): a virtual device of its own (VirtualAccessory, HidWheelDevice.hpp). Its buttons are the last of
 // the target's, after the wheel's own (never reported by the wheel), and that device reports them from its button 1.
@@ -163,6 +173,9 @@ public:
     // The Force button (the RGT's, docs/target-rgt.md): the last target button, never reported to the game; each press
     // switches the target's centring spring off or on (ForceButton.hpp). nullopt: the target has none.
     [[nodiscard]] virtual std::optional<std::size_t> forceButton() const { return std::nullopt; }
+    // The sequential mode's buttons (the G25's, docs/plans/g25-sequential-mode.md): the last three target buttons,
+    // WheelBri's own, never reported to the game. nullopt: the target has no sequential mode.
+    [[nodiscard]] virtual std::optional<SequentialButtons> sequentialButtons() const { return std::nullopt; }
     // How the Mapping tab groups its named buttons (related ones together); empty: in number order.
     [[nodiscard]] virtual std::vector<ButtonGroup> buttonGroups() const { return {}; }
     // Whether its buttons have a native order besides the one they are named in (ButtonOrder::Native).
@@ -239,6 +252,9 @@ struct DeviceProfileSpec {
     std::array<int, kGearCount> gearButtons = {-1, -1, -1, -1, -1, -1, -1, -1};
     // The last of buttonNames is the Force button (IDeviceProfile::forceButton): not reported.
     bool forceButton = false;
+    // The last three of buttonNames are the sequential mode's Shifter +, Shifter - and Mode switch
+    // (IDeviceProfile::sequentialButtons): not reported. Not with forceButton or accessories.
+    bool sequentialMode = false;
     // Its accessories (IDeviceProfile::accessories): their buttons are the last of buttonNames, not reported by the
     // wheel. Not with forceButton.
     std::vector<Accessory> accessories;
@@ -258,6 +274,11 @@ public:
     [[nodiscard]] std::optional<std::size_t> forceButton() const override {
         if (!spec_.forceButton || spec_.buttonNames.empty()) return std::nullopt;
         return spec_.buttonNames.size() - 1;
+    }
+    [[nodiscard]] std::optional<SequentialButtons> sequentialButtons() const override {
+        if (!spec_.sequentialMode || spec_.buttonNames.size() < 3) return std::nullopt;
+        const std::size_t n = spec_.buttonNames.size();
+        return SequentialButtons{n - 3, n - 2, n - 1};
     }
     [[nodiscard]] std::vector<ButtonGroup> buttonGroups() const override { return spec_.buttonGroups; }
     [[nodiscard]] bool hasNativeButtonOrder() const override { return !spec_.nativeButtonOrder.empty(); }

@@ -34,6 +34,8 @@ struct SessionInfo {
     // The RGT's axis mode and pedal set at Start (Pipeline::rgtMode, [tm_rgt]; then UiFrame::rgtMode); nullopt for
     // every other target.
     std::optional<RgtMode> rgtMode;
+    // The G25 shifter's mode at Start (Pipeline::sequential, [g25] shifter; then UiFrame::sequential).
+    bool sequential = false;
     // The accessories the mapping reads (device 1, 2, ...; empty ids = none), named from the Wheel setup tab.
     std::array<DeviceLabels, MapperConfig::kMaxAccessories> accessories{};
     FilesDisplay files;
@@ -71,6 +73,10 @@ struct UiFrame {
     // The RGT's axis mode and pedal set now (Pipeline::rgtMode: Start's, then the Mapping tab's while running);
     // nullopt for every other target.
     std::optional<RgtMode> rgtMode;
+    // The G25 shifter's mode now (Pipeline::sequential), and how many times its Mode switch flipped it this session:
+    // the app's Mapping tab takes the mode as its setting when the count moves (UiHost::savesShifterMode).
+    bool sequential = false;
+    std::uint32_t shifterFlips = 0;
     // For the app's Games tab (GameWatch::live).
     std::string gameId;                           // the known game running now, empty when none
     bool gameProfileApplies = false;              // its built-in profile is in use (it fits the target)
@@ -102,6 +108,10 @@ public:
     // While the session starts: what it is doing now when that can take a while ("hiding the wheel for the first
     // time"); empty when that is over. The app shows it next to Start. Called on the session's thread.
     virtual void step(const std::string& what) { (void)what; }
+
+    // Whether the host saves the G25 shifter's mode when its Mode switch flips it (UiFrame::shifterFlips: the app's
+    // Mapping tab). false: the session writes it into its config itself.
+    [[nodiscard]] virtual bool savesShifterMode() const { return false; }
 };
 
 }  // namespace wheelbri::service
