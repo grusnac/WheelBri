@@ -185,6 +185,25 @@ TEST(LiveMapping, TheTmxsPedalModeIsUsedAtOnce) {
     EXPECT_FALSE(liveMappingChange(now, next).any());
 }
 
+// [tm_rgt] force: used at once on the RGT; another target's means nothing to it.
+TEST(LiveMapping, TheRgtsForceSwitchIsUsedAtOnce) {
+    EmulatorConfig now = running();
+    now.targetProfile = "tm_rgt";
+    EmulatorConfig next = now;
+    next.rgtForceOn = false;
+    const LiveMappingChange change = liveMappingChange(now, next);
+    EXPECT_EQ(change.forceOn, false);
+    EXPECT_TRUE(change.waiting.empty());
+    applyLiveMappingChange(now, change);
+    EXPECT_FALSE(now.rgtForceOn);
+    EXPECT_FALSE(liveMappingChange(now, next).any());
+
+    EmulatorConfig other = running();
+    EmulatorConfig otherNext = other;
+    otherNext.rgtForceOn = false;
+    EXPECT_FALSE(liveMappingChange(other, otherNext).any());
+}
+
 // [g25] shifter: used at once on the G25; another target's means nothing to it.
 TEST(LiveMapping, TheG25ShifterModeIsUsedAtOnce) {
     EmulatorConfig now = running();

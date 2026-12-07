@@ -74,9 +74,13 @@ struct UiFrame {
     // nullopt for every other target.
     std::optional<RgtMode> rgtMode;
     // The G25 shifter's mode now (Pipeline::sequential), and how many times its Mode switch flipped it this session:
-    // the app's Mapping tab takes the mode as its setting when the count moves (UiHost::savesShifterMode).
+    // the app's Mapping tab takes the mode as its setting when the count moves (UiHost::savesWheelSwitches).
     bool sequential = false;
     std::uint32_t shifterFlips = 0;
+    // The RGT's Force button: its centring spring switched on or off now (LoopShared::forceOn), and how many presses
+    // switched it this session: the same, [tm_rgt] force.
+    bool forceOn = true;
+    std::uint32_t forcePresses = 0;
     // For the app's Games tab (GameWatch::live).
     std::string gameId;                           // the known game running now, empty when none
     bool gameProfileApplies = false;              // its built-in profile is in use (it fits the target)
@@ -109,9 +113,10 @@ public:
     // time"); empty when that is over. The app shows it next to Start. Called on the session's thread.
     virtual void step(const std::string& what) { (void)what; }
 
-    // Whether the host saves the G25 shifter's mode when its Mode switch flips it (UiFrame::shifterFlips: the app's
-    // Mapping tab). false: the session writes it into its config itself.
-    [[nodiscard]] virtual bool savesShifterMode() const { return false; }
+    // Whether the host saves the wheel's switches pressed while running, the G25's Mode switch and the RGT's Force
+    // button (UiFrame::shifterFlips, forcePresses: the app's Mapping tab). false: the session writes them into its
+    // config itself.
+    [[nodiscard]] virtual bool savesWheelSwitches() const { return false; }
 };
 
 }  // namespace wheelbri::service

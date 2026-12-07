@@ -102,6 +102,9 @@ public:
     // setting, alone (other unsaved changes stay as they are). Into the session's own file when this page edits
     // another one; not when the session runs WheelBri's default and this page edits another.
     void setShifterModeFromWheel(bool sequential);
+    // The RGT's Force button switched its centring spring while running (UiFrame::forcePresses): saved the same way
+    // as [tm_rgt] force, so the next Start has it as it was left. No control of its own on the page.
+    void setForceFromWheel(bool on);
 
     void onClick(float x, float y);
     void onKey(char key);
@@ -423,6 +426,10 @@ private:
     float drawTmxPedalMode(float x, float top, float w);
     // The G25 shifter's dial ([g25] shifter): SHIFTER, H-pattern or Sequential.
     float drawShifterMode(float x, float top, float w);
+    // A wheel switch pressed while running (setShifterModeFromWheel, setForceFromWheel): `set` applied to the model and
+    // saved alone when the session reads this page's mapping, else `line` written into the session's own file.
+    void saveSwitchFromWheel(const std::function<void(MappingModel&)>& set, const WheelSwitch& line,
+                             const std::string& toast);
     // The RGT with its levers and one of them not mapped (Start waits: leversProblem).
     [[nodiscard]] bool leverMissing() const;
     // The anti-dead zone while `game` runs: the user's value for it, else its profile's (when it fits the target),

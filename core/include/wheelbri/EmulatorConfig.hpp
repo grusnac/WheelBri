@@ -48,6 +48,9 @@ struct EmulatorConfig {
     // [tm_rgt] axes = 2 | 3 | 5, pedal_set = levers | clutch: the RGT's axis mode and pedal set (RgtMode, DeviceProfile.hpp);
     // other targets ignore it. The clutch always means 5 axes, as the real wheel.
     RgtMode rgt;
+    // [tm_rgt] force = on | off: whether the RGT's Force button has its centring spring switched on (ForceButton), as
+    // the last session left it; each press saves it. Off: no spring whatever centring_spring says. Others ignore it.
+    bool rgtForceOn = true;
     // [tm_tmx] pedals = normal | swapped: the TMX's MODE button (held 2 s on the real wheel, its LED green when
     // swapped): throttle and clutch swap places before anything else (Pipeline::setPedalsSwapped); other targets
     // ignore it.

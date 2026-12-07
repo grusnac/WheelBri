@@ -234,32 +234,45 @@ bool MappingEditView::sequentialShown() const {
 }
 
 void MappingEditView::setShifterModeFromWheel(const bool sequential) {
-    const char* const mode = sequential ? "sequential" : "h_pattern";
+    saveSwitchFromWheel([sequential](MappingModel& m) { m.g25Sequential = sequential; },
+                        shifterModeSwitch(sequential), sequential ? "Shifter: sequential" : "Shifter: H-pattern");
+}
+
+void MappingEditView::setForceFromWheel(const bool on) {
+    saveSwitchFromWheel([on](MappingModel& m) { m.rgtForceOn = on; }, forceSwitch(on),
+                        on ? "Centring spring: on" : "Centring spring: off");
+}
+
+void MappingEditView::saveSwitchFromWheel(const std::function<void(MappingModel&)>& set, const WheelSwitch& line,
+                                          const std::string& toast) {
     if (loaded_ && inUseNow()) {
-        if (saved_.g25Sequential == sequential && edit_.g25Sequential == sequential) return;
-        // As saveGameValues: only this one setting is saved, the page's other unsaved changes stay unsaved.
+        MappingModel wanted = saved_;
+        set(wanted);
         MappingModel pending = edit_;
-        edit_ = saved_;
-        edit_.g25Sequential = sequential;
+        set(pending);
+        if (wanted == saved_ && pending == edit_) return;   // already so
+        // As saveGameValues: only this one setting is saved, the page's other unsaved changes stay unsaved.
+        edit_ = std::move(wanted);
         save();
-        pending.g25Sequential = sequential;
         edit_ = std::move(pending);
-        if (!statusError_) toast_ = sequential ? "Shifter: sequential" : "Shifter: H-pattern";
-        WE_LOG_INFO(log(), "shifter: the G25's Mode switch: [g25] shifter = {}{}", mode,
+        if (!statusError_) toast_ = toast;
+        WE_LOG_INFO(log(), "wheel switch: [{}] {} = {}{}", line.section, line.key, line.value,
                     statusError_ ? " (not saved: " + status_ + ")" : std::string());
         return;
     }
     if (sessionPath_.empty() || sessionBuiltIn_) {
-        WE_LOG_WARN(log(), "shifter: [g25] shifter = {} not saved: the session runs WheelBri's default mapping", mode);
+        WE_LOG_WARN(log(), "wheel switch: [{}] {} = {} not saved: the session runs WheelBri's default mapping",
+                    line.section, line.key, line.value);
         return;
     }
     const std::filesystem::path path = pathFromUtf8(sessionPath_);
     const std::optional<std::string> text = readFileText(path);
-    if (!text || !writeFileReplacing(path, withShifterMode(*text, sequential))) {
-        WE_LOG_WARN(log(), "shifter: cannot save [g25] shifter = {} in {}", mode, sessionPath_);
+    if (!text || !writeFileReplacing(path, withSwitch(*text, line))) {
+        WE_LOG_WARN(log(), "wheel switch: cannot save [{}] {} = {} in {}", line.section, line.key, line.value,
+                    sessionPath_);
         return;
     }
-    WE_LOG_INFO(log(), "shifter: [g25] shifter = {} saved in {}", mode, sessionPath_);
+    WE_LOG_INFO(log(), "wheel switch: [{}] {} = {} saved in {}", line.section, line.key, line.value, sessionPath_);
 }
 
 void MappingEditView::autoSave() {
@@ -1574,7 +1587,7 @@ float MappingEditView::drawCentringSpring(const float top) {
             "0 to 100%): a spring around the centre on top of the game's forces, whatever the game sends (Race Driver: "
             "GRID sends none, so the wheel stays where it was left). 0 = off. In use at once, while running too." +
             (force ? " While running, the Force button (Buttons, FORCE) switches it off and on (a new strength "
-                     "keeps it as it is); on again at each Start."
+                     "keeps it as it is); the next Start keeps it as it was left."
                    : ""));
     const float y = section(top, "CENTRING SPRING",
                             "the " + target + "'s own, in every game: pulls the wheel to the centre" +

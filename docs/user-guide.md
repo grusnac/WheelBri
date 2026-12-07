@@ -132,7 +132,7 @@ car twitches as the wheel crosses the centre. Best set per game (Games tab).
   pedal set stay until both are mapped. The rows the pedal set does not report are
   greyed: the clutch's with Levers, the levers' with Clutch.
 - **Centring spring**: as the G25's above. The RGT's **Force** button (Buttons, FORCE) switches it off and on while
-  running, on again at each Start.
+  running; the next Start keeps it as you left it.
 - With Thrustmaster's own driver installed, the gear after the Mode buttons is amber: it drives the virtual RGT's force
   feedback, in 64-bit games only ([target-rgt.md](target-rgt.md#force-feedback)).
 

@@ -387,7 +387,9 @@ int PushLoopRig::run(const std::uint64_t endNs) {
     pipeline_ = &pipeline;
     System system(*this, endNs);
     std::unique_ptr<GameFfb> ffb = socket_ != nullptr ? std::make_unique<GameFfb>(*socket_, sink_) : nullptr;
-    if (ffb != nullptr && spring) ffb->setCentringSpring(options_.centringSpringPercent);
+    // As runLoop: with the RGT's Force button switched off ([tm_rgt] force = off) no spring at Start.
+    const bool switchedOff = profile.forceButton().has_value() && !options_.forceOn;
+    if (ffb != nullptr && spring) ffb->setCentringSpring(switchedOff ? 0.0F : options_.centringSpringPercent);
     std::vector<std::string> names;
     for (std::size_t i = 0; i < accessoryCount_; ++i) names.push_back(accessories_[i]->name());
     loop_ = std::make_unique<service::ServiceLoop>(service::ServiceLoop::Parts{
@@ -399,6 +401,7 @@ int PushLoopRig::run(const std::uint64_t endNs) {
         .ffb = ffb.get(),
         .forceButton = profile.forceButton(),
         .centringSpringPercent = spring ? options_.centringSpringPercent : 0.0F,
+        .forceOn = options_.forceOn,
         .telemetry = nullptr,
         .print = false,
         .window = options_.windowOpen,

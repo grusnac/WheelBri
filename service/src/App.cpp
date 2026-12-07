@@ -247,8 +247,8 @@ public:
         step_ = what;
     }
 
-    // The Mapping tab saves it (MappingEditView::setShifterModeFromWheel).
-    [[nodiscard]] bool savesShifterMode() const override { return true; }
+    // The Mapping tab saves them (MappingEditView::setShifterModeFromWheel, setForceFromWheel).
+    [[nodiscard]] bool savesWheelSwitches() const override { return true; }
 
     [[nodiscard]] std::string currentStep() {
         const std::lock_guard lock(mutex_);
@@ -742,6 +742,11 @@ private:
                     shifterFlipsSeen_ = frame->shifterFlips;
                     mapping_->setShifterModeFromWheel(frame->sequential);
                 }
+                // The RGT's Force button switched its centring spring: the same, kept for the next Start.
+                if (frame->forcePresses != forcePressesSeen_) {
+                    forcePressesSeen_ = frame->forcePresses;
+                    mapping_->setForceFromWheel(frame->forceOn);
+                }
                 const std::optional<std::string> started = gameFollower_.onFrame(frame->gameStarts, frame->gameId);
                 if (started) {
                     mapping_->selectGame(*started);
@@ -1136,6 +1141,7 @@ private:
                 view_->setSequential(info->sequential);
                 mappingShown_ = 0;   // the session's count starts again with it
                 shifterFlipsSeen_ = 0;
+                forcePressesSeen_ = 0;
                 view_->setHeaderChars(kHeaderChars);
                 view_->setShimMode(sessionShim_);
                 view_->setSessionLine(std::string("Target ") + ConfigPicker::targetName(picker_->target()) +
@@ -1668,6 +1674,7 @@ private:
     std::unique_ptr<MappingView> view_;
     std::uint64_t mappingShown_ = 0;   // UiFrame::mappingVersion the live view shows
     std::uint32_t shifterFlipsSeen_ = 0;   // UiFrame::shifterFlips the Mapping tab has taken
+    std::uint32_t forcePressesSeen_ = 0;   // UiFrame::forcePresses the Mapping tab has taken
     // Where the editor (and its Target row) and the live view draw: the whole window, or its halves (placePanes).
     std::unique_ptr<ui::PaneWindow> editorPane_;
     std::unique_ptr<ui::PaneWindow> livePane_;

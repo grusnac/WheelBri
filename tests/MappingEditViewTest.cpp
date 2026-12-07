@@ -3397,6 +3397,24 @@ TEST_F(EditView, TheG25ShifterMode) {
     EXPECT_FALSE(window_.has("H-pattern"));
 }
 
+// The RGT's Force button switched while running: saved as [tm_rgt] force alone, with a toast, so the next Start has it
+// as it was left; nothing on the page changes (no control of its own).
+TEST_F(EditView, TheRgtsForceButtonIsKept) {
+    useRig(testRig());
+    open();
+    picker_->useTarget(ConfigPicker::Target::RGT);
+    frame();
+    view_->setLocked(true);
+    view_->setForceFromWheel(false);
+    EXPECT_NE(own().find("force = off"), std::string::npos) << own();
+    EXPECT_EQ(view_->takeToast(), "Centring spring: off");
+    view_->setForceFromWheel(false);   // already so: nothing to save
+    EXPECT_TRUE(view_->takeToast().empty());
+    view_->setForceFromWheel(true);
+    EXPECT_NE(own().find("force = on"), std::string::npos) << own();
+    view_->setLocked(false);
+}
+
 // The sequential mode's rows, named as the TMX's and RGT's shifters: Shifter + and Shifter - with Gear 1's and Gear 2's
 // numbers (what the game gets in Sequential), side by side on the last row; Mode switch without one (as the RGT's
 // Force), beside Gear R. Native order: Gear 1's and Gear 2's native numbers.

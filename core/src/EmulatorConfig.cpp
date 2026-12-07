@@ -330,6 +330,13 @@ EmulatorConfigResult loadEmulatorConfig(const IniDocument& ini, const std::span<
         } else {
             errors.push_back("[tm_rgt] pedal_set = '" + pedalSet + "': expected levers or clutch");
         }
+        std::string force = config.rgtForceOn ? "on" : "off";
+        reader.readString("force", force);
+        if (force == "on" || force == "off") {
+            config.rgtForceOn = force == "on";
+        } else {
+            errors.push_back("[tm_rgt] force = '" + force + "': expected on or off");
+        }
         reader.reportUnknownKeys();
     }
     {

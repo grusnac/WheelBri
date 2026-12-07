@@ -24,6 +24,8 @@
 //     leversProblem).
 //   [tm_tmx] pedals, the TMX's (Pipeline::setPedalsSwapped).
 //   [g25] shifter, the G25's (Pipeline::setSequential); its Mode switch's own save reads back as no change.
+//   [tm_rgt] force, the RGT's Force button switched on or off (handed to the loop, LoopShared); its own save on a press
+//     reads back as no change.
 // Everything else waits for the next Start and is said once per change: the target, the wheel, the ports and state
 // rate, TrueForce (another device), [buttons] order (the G25's and G27's: the game and Logitech's driver read the
 // order once), and the rest of [ffb] (force feedback is set in the wheel's own app; those keys are read at Start).
@@ -41,12 +43,13 @@ struct LiveMappingChange {
     std::optional<RgtMode> rgtMode;               // [tm_rgt] from now on (the RGT), when it changed and can be used
     std::optional<bool> pedalsSwapped;            // [tm_tmx] pedals from now on (the TMX), when it changed
     std::optional<bool> sequential;               // [g25] shifter from now on (the G25), when it changed
+    std::optional<bool> forceOn;                  // [tm_rgt] force from now on (the RGT), when it changed
     bool rotationChanged = false;                 // mapper's steering rotation differs from the running one
     std::vector<std::string> waiting;             // what changed but waits for the next Start, one line each
 
     [[nodiscard]] bool any() const {
         return mapper || combinedPedals || antiDeadZonePercent || centringSpringPercent || rgtMode || pedalsSwapped ||
-               sequential || !waiting.empty();
+               sequential || forceOn || !waiting.empty();
     }
 };
 

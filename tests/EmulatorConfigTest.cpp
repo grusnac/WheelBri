@@ -644,6 +644,16 @@ TEST(EmulatorConfig, ReadsTheTmxPedalMode) {
     }
 }
 
+// [tm_rgt] force: on by default, off as written; anything else reported and on kept.
+TEST(EmulatorConfig, ReadsTheRgtsForceSwitch) {
+    EXPECT_TRUE(load("").config.rgtForceOn);
+    EXPECT_FALSE(load("[tm_rgt]\nforce = off\n").config.rgtForceOn);
+    EXPECT_TRUE(load("[tm_rgt]\nforce = on\n").config.rgtForceOn);
+    const auto bad = load("[tm_rgt]\nforce = maybe\n");
+    EXPECT_FALSE(bad.errors.empty());
+    EXPECT_TRUE(bad.config.rgtForceOn);
+}
+
 // [g25] shifter: H-pattern by default, sequential as written; anything else reported and H-pattern kept.
 TEST(EmulatorConfig, ReadsTheG25ShifterMode) {
     EXPECT_FALSE(load("").config.g25Sequential);

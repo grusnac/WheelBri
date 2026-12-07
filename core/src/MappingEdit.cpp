@@ -204,6 +204,7 @@ MappingModel mappingModel(const EmulatorConfig& config) {
     model.invert = {mapper.steering.invert,  mapper.throttle.invert,  mapper.brake.invert,     mapper.clutch.invert,
                     mapper.handbrake.invert, mapper.leftLever.invert, mapper.rightLever.invert};
     model.rgt = config.rgt;
+    model.rgtForceOn = config.rgtForceOn;
     model.tmxPedalsSwapped = config.tmxPedalsSwapped;
     model.g25Sequential = config.g25Sequential;
     for (std::size_t target = 0; target < model.buttons.size(); ++target) {
@@ -438,6 +439,11 @@ MappingWriteResult writeMapping(const std::string_view base, const MappingModel&
         const std::string set = model.rgt.pedalSet == RgtPedalSet::Clutch ? "clutch" : "levers";
         if (axesLine ? *axesLine != axes : model.rgt.axes != defaults.axes) ini.set("tm_rgt", "axes", axes);
         if (setLine ? *setLine != set : model.rgt.pedalSet != defaults.pedalSet) ini.set("tm_rgt", "pedal_set", set);
+        const std::optional<std::string> forceLine = before.get("tm_rgt", "force");
+        const std::string force = model.rgtForceOn ? "on" : "off";
+        if (forceLine ? *forceLine != force : model.rgtForceOn != EmulatorConfig{}.rgtForceOn) {
+            ini.set("tm_rgt", "force", force);
+        }
     }
     // [tm_tmx] pedals: the same way.
     {
@@ -576,9 +582,15 @@ MappingWriteResult writeMapping(const std::string_view base, const MappingModel&
     return result;
 }
 
-std::string withShifterMode(const std::string_view base, const bool sequential) {
+WheelSwitch shifterModeSwitch(const bool sequential) {
+    return {"g25", "shifter", sequential ? "sequential" : "h_pattern"};
+}
+
+WheelSwitch forceSwitch(const bool on) { return {"tm_rgt", "force", on ? "on" : "off"}; }
+
+std::string withSwitch(const std::string_view base, const WheelSwitch& set) {
     IniEditor ini(base);
-    ini.set("g25", "shifter", sequential ? "sequential" : "h_pattern");
+    ini.set(set.section, set.key, set.value);
     return ini.text();
 }
 

@@ -55,6 +55,9 @@ LiveMappingChange liveMappingChange(const EmulatorConfig& running, const Emulato
         if (running.targetProfile == "g25" && next.g25Sequential != running.g25Sequential) {
             change.sequential = next.g25Sequential;
         }
+        if (running.targetProfile == "tm_rgt" && next.rgtForceOn != running.rgtForceOn) {
+            change.forceOn = next.rgtForceOn;
+        }
     }
 
     const auto waits = [&change](const bool differs, const char* what) {
@@ -78,6 +81,7 @@ void applyLiveMappingChange(EmulatorConfig& running, const LiveMappingChange& ch
     if (change.rgtMode) running.rgt = *change.rgtMode;
     if (change.pedalsSwapped) running.tmxPedalsSwapped = *change.pedalsSwapped;
     if (change.sequential) running.g25Sequential = *change.sequential;
+    if (change.forceOn) running.rgtForceOn = *change.forceOn;
 }
 
 }  // namespace wheelbri

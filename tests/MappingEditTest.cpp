@@ -617,13 +617,32 @@ TEST(MappingEdit, TheG25ShifterModeIsWrittenWhenItChanges) {
     EXPECT_FALSE(load(writeMapping(text, model).text).g25Sequential);
 }
 
-// The Mode switch's own save (withShifterMode): only [g25] shifter changes, the rest of the text as it was.
-TEST(MappingEdit, TheShifterModeAloneCanBeSet) {
-    const std::string text = withShifterMode(kConfig, true);
+// A wheel switch's own save (withSwitch): only its key changes, the rest of the text as it was. The G25's Mode switch
+// ([g25] shifter) and the RGT's Force button ([tm_rgt] force).
+TEST(MappingEdit, AWheelSwitchAloneCanBeSet) {
+    const std::string text = withSwitch(kConfig, shifterModeSwitch(true));
     EXPECT_TRUE(load(text).g25Sequential);
     EXPECT_EQ(mappingModel(load(text)).buttons, mappingModel(load(kConfig)).buttons);
     EXPECT_EQ(text.find(kConfig), 0U) << text;   // a new section goes at the end
-    EXPECT_FALSE(load(withShifterMode(text, false)).g25Sequential);
+    EXPECT_FALSE(load(withSwitch(text, shifterModeSwitch(false))).g25Sequential);
+
+    const std::string off = withSwitch(kConfig, forceSwitch(false));
+    EXPECT_FALSE(load(off).rgtForceOn);
+    EXPECT_EQ(off.find(kConfig), 0U) << off;
+    EXPECT_TRUE(load(withSwitch(off, forceSwitch(true))).rgtForceOn);
+}
+
+// [tm_rgt] force: no line while on (the default); written when off, read back; on again written, the file saying off.
+TEST(MappingEdit, TheForceButtonsSwitchIsWrittenWhenItChanges) {
+    MappingModel model = mappingModel(load(kConfig));
+    EXPECT_TRUE(model.rgtForceOn);
+    EXPECT_EQ(writeMapping(kConfig, model).text.find("force"), std::string::npos);
+    model.rgtForceOn = false;
+    const std::string text = writeMapping(kConfig, model).text;
+    EXPECT_NE(text.find("force = off"), std::string::npos) << text;
+    EXPECT_FALSE(mappingModel(load(text)).rgtForceOn);
+    model.rgtForceOn = true;
+    EXPECT_TRUE(load(writeMapping(text, model).text).rgtForceOn);
 }
 
 TEST(MappingEdit, TheAntiDeadZoneIsWrittenWhenItChanges) {
