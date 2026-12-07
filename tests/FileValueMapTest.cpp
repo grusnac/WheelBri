@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <string>
 
 namespace wheelbri {
@@ -338,6 +339,37 @@ TEST(FileValueMap, SaysWhatIsWrongWithASetLine) {
     has("set.2 = A | b | 1 | 2\nset.2.note = x\n", "without gaps");
     has("set.1 = A | b | 1 | 2\nset.1.note = x\nset.2 = A | b | 3 | 4\nset.2.note = y\n", "the same attribute twice");
     EXPECT_TRUE(problemsOf(head + "set.1 = A | b | 1 | 2\nset.1.note = x\n").empty());
+}
+
+// insert.<n>.button and .key: the target button the line adds (or a D-pad direction) and the key that still does it,
+// for the Games tab's table; both optional, inserts only.
+TEST(FileValueMap, ReadsEachInsertsWheelButtonAndKey) {
+    const FileValueMap map = mapFrom(kMap + "insert.1.button = 18\ninsert.1.key = F1\ninsert.2.button = D Left\n"
+                                            "insert.3.key = Page Up\n");
+    ASSERT_EQ(map.lines.size(), 4U);
+    EXPECT_EQ(map.lines[0].button, 18);
+    EXPECT_EQ(map.lines[0].hat, -1);
+    EXPECT_EQ(map.lines[0].key, "F1");
+    EXPECT_EQ(map.lines[1].button, 0);
+    EXPECT_EQ(map.lines[1].hat, 3);
+    EXPECT_TRUE(map.lines[1].key.empty());
+    EXPECT_EQ(map.lines[2].key, "Page Up");
+    EXPECT_EQ(map.lines[3].button, 0);   // none said
+    EXPECT_EQ(map.lines[3].hat, -1);
+
+    const auto refused = [](const std::string& extra, const std::string& part) {
+        const std::vector<std::string> problems = problemsOf(kMap + extra);
+        return std::any_of(problems.begin(), problems.end(),
+                           [&](const std::string& p) { return p.find(part) != std::string::npos; });
+    };
+    EXPECT_TRUE(refused("insert.1.button = 0\n", "insert.1.button: a target button 1 to 32"));
+    EXPECT_TRUE(refused("insert.1.button = 33\n", "insert.1.button"));
+    EXPECT_TRUE(refused("insert.1.button = 06\n", "insert.1.button"));
+    EXPECT_TRUE(refused("insert.1.button = D up\n", "insert.1.button"));
+    EXPECT_TRUE(refused("insert.1.key = F<1>\n", "insert.1.key: 1 to 12"));
+    EXPECT_TRUE(refused("insert.1.key = Thirteen chars\n", "insert.1.key"));
+    EXPECT_TRUE(refused("insert.5.button = 3\n", "insert.5 and insert.5.note go together"));   // no line of its own
+    EXPECT_TRUE(refused("set.1 = FFB[name=x] | f | 1 | 2\nset.1.note = n\nset.1.button = 3\n", "set.1.button"));
 }
 
 TEST(FileValueMap, CollapsesRunsOfSpacesAndTabs) {

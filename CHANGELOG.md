@@ -37,7 +37,9 @@
   plays the force it sends (64-bit games only).
 - Game files: a game profile can put lines into the game's own settings file and take them out again, from the Games
   tab (Game file). GRID: replay controls on the G25, and the G25's friction for the RGT (GRID's own RGT preset swings
-  the wheel lock to lock).
+  the wheel lock to lock). GRID's replay controls (Flashback too) on the RGT as well, in its own preset (preset 5).
+- Games tab, Game file: each set is a table (action, the Target's button, what drives it from the Rig, the key that
+  still does it) instead of the file's raw lines and notes, which are now in each row's hover.
 - The steering rotation stops at the Target's real maximum. Auto-map also maps an H-shifter's gears from the Rig.
 - Mapping tab: a gear after the Mode buttons (Mode Virtual) says which force feedback driver plays the virtual wheel's
   effects. The page scrolls when it is taller than the window (mouse wheel, Page Up / Page Down, Home / End, the bar

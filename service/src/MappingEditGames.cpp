@@ -1469,15 +1469,21 @@ float MappingEditView::drawGameFiles(const std::size_t index, float y) {
     const GameProfile& game = games_[index];
     const std::vector<const FileValueMap*> sets = gameFilesFor(game, picker_.profileName());
     if (sets.empty()) return y;
-    gameSection(y, "GAME FILE", "lines WheelBri adds to the game's own file, and takes out again");
+    gameSection(y, "GAME FILE", "changes WheelBri makes to the game's own files");
     y += 16;
     const std::filesystem::path folder = gameFolderOf(game);
+    const GameTuning* const own = tuningOf(game.id);
+    const float cw = ui::kCharWidth;
+    const float right = gameX() + static_cast<float>(gameChars()) * cw;
+    // The table's columns: a dot (in the file), Action, Wheel (the target's button), Rig (what drives it), Key still.
+    const float actionX = gameX() + 14;
+    const float wheelX = actionX + 20 * cw;
+    const float rigX = wheelX + 14 * cw;
+    const float keyX = right - 9 * cw;
+    const auto rigChars = static_cast<std::size_t>(std::max(4.0F, (keyX - rigX) / cw - 1));
     for (const FileValueMap* const set : sets) {
         const FileValueMap& map = *set;
         const auto setIndex = static_cast<std::size_t>(set - game.gameFiles.data());
-        window_.text(gameX(), y, fit(map.file + ": " + map.note, gameChars()), kDim);
-        tip(gameX(), y - 2, canvasW() - gameX() - 4, 14, map.file + " in the game's folder: " + map.note);
-        y += 16;
 
         // What the file holds now, read every 2 s, and again when the game or its folder changes.
         const std::uint64_t readNow = nowMs();
@@ -1491,56 +1497,70 @@ float MappingEditView::drawGameFiles(const std::size_t index, float y) {
         using Status = GameFilesState::Status;
         const std::size_t total = map.lines.size();
         const std::size_t in = state.lines.presentCount;
-        std::string line;
+        std::string status;
+        std::string statusTip;
         Colour colour = kDim;
         switch (state.status) {
             case Status::NoFolder:
-                line = "the game's folder is not known: Choose folder... (FOLDER, above)";
+                status = "folder not known";
+                statusTip = "The game's folder is not known: Choose folder... (FOLDER, above).";
                 colour = kCaution;
                 break;
             case Status::NoFile:
-                line = state.why;
+                status = "file not there";
+                statusTip = state.why;
                 colour = kCaution;
                 break;
             case Status::Unreadable:
-                line = "cannot be changed: " + state.why;
+                status = "cannot change it";
+                statusTip = "Cannot be changed: " + state.why;
                 colour = kWarning;
                 break;
             case Status::Read:
-                line = total == 1 ? std::string(in == 1 ? "in the file" : "not in the file")
-                       : in == total ? "all " + std::to_string(total) + " lines"
-                       : in == 0     ? std::string("none of the ") + std::to_string(total) + " lines"
-                                     : "some: " + std::to_string(in) + " of " + std::to_string(total) + " lines";
+                status = total == 1   ? std::string(in == 1 ? "in the file" : "not in the file")
+                         : in == total ? "all " + std::to_string(total) + " in the file"
+                         : in == 0     ? "none of " + std::to_string(total) + " in the file"
+                                       : std::to_string(in) + " of " + std::to_string(total) + " in the file";
                 colour = in == total ? kActive : in == 0 ? kDim : kCaution;
                 break;
         }
-        window_.text(gameX(), y + 4, "In the file", kText);
-        window_.text(gameValueX(), y + 4, fit(line, valueChars()), colour);
-        if (state.status == Status::Unreadable || state.status == Status::NoFile) {
-            tip(gameValueX(), y, canvasW() - gameValueX() - 4, 16, line);
-        }
-        y += 20;
-        // One button: Add to file (none in), Remove from file (all in); some in: Add the rest and Remove from file.
-        const bool can = !locked_ && state.status == Status::Read;
-        float x = gameValueX();
-        if (state.status != Status::Read || in < total) {
-            const char* const label = state.status == Status::Read && in > 0 ? "Add the rest" : "Add to file";
-            x += button(x, y, label, [this, index, setIndex] { changeGameFiles(index, setIndex, true); }, can, can,
-                        136) + 8;
-        }
-        if (state.status == Status::Read && in > 0) {
-            x += button(x, y, "Remove from file", [this, index, setIndex] { changeGameFiles(index, setIndex, false); },
-                        false, can, 136) + 8;
-        }
-        window_.text(x, y + 4,
-                     fit(locked_ ? "Stop first (the game reads the file when it starts)"
-                                 : "game closed; keeps the original as .before-wheelbri",
-                         valueChars() > 40 ? valueChars() - 36 : 4),
-                     kDim);
-        y += 26;
 
-        // Each line: where it goes and the element (a set line: the attribute, from -> to), green when in the file;
-        // below it, what it does in the game.
+        // The set's line: its note, then (at the right) what the file holds and its button(s).
+        const bool can = !locked_ && state.status == Status::Read;
+        const bool canAdd = state.status != Status::Read || in < total;
+        const bool canRemove = state.status == Status::Read && in > 0;
+        const float buttonsW = (canAdd ? 144.0F : 0.0F) + (canRemove ? 144.0F : 0.0F);
+        float x = right - buttonsW;
+        const std::string buttonTip = locked_ ? "Stop first: the game reads the file when it starts."
+                                              : "Game closed. The first change keeps the original as " +
+                                                    map.file + ".before-wheelbri.";
+        if (canAdd) {
+            const char* const label = state.status == Status::Read && in > 0 ? "Add the rest" : "Add to file";
+            button(x, y, label, [this, index, setIndex] { changeGameFiles(index, setIndex, true); }, can, can, 136);
+            tip(x, y, 136, 16, buttonTip);
+            x += 144;
+        }
+        if (canRemove) {
+            button(x, y, "Remove from file", [this, index, setIndex] { changeGameFiles(index, setIndex, false); },
+                   false, can, 136);
+            tip(x, y, 136, 16, buttonTip);
+        }
+        const float statusX = right - buttonsW - (static_cast<float>(status.size()) + 1) * cw;
+        window_.text(statusX, y + 4, status, colour);
+        tip(statusX, y, static_cast<float>(status.size()) * cw, 16,
+            statusTip.empty() ? map.file + " in the game's folder: " + status : statusTip);
+        const auto titleChars = static_cast<std::size_t>(std::max(4.0F, (statusX - gameX()) / cw - 1));
+        window_.text(gameX(), y + 4, fit(map.note, titleChars), kText);
+        tip(gameX(), y, statusX - gameX() - cw, 16, map.file + " in the game's folder: " + map.note);
+        y += 22;
+
+        window_.text(actionX, y, "Action", style::kFaint);
+        window_.text(wheelX, y, "Wheel", style::kFaint);
+        window_.text(rigX, y, "Rig", style::kFaint);
+        window_.text(keyX, y, "Key still", style::kFaint);
+        window_.fill(gameX(), y + 12, right - gameX(), 1, style::kRule);
+        y += 16;
+
         for (std::size_t i = 0; i < total; ++i) {
             if (y > contentH() - 52 - 24) {
                 window_.text(gameX(), y,
@@ -1553,21 +1573,76 @@ float MappingEditView::drawGameFiles(const std::size_t index, float y) {
             const bool present =
                 state.status == Status::Read && i < state.lines.present.size() && state.lines.present[i];
             const bool setLine = entry.kind == FileValueLine::Kind::Set;
-            const std::string what = setLine ? entry.attribute + " " + entry.from + " -> " + entry.to
-                                             : collapseSpaces(entry.value);
-            window_.text(gameX(), y, fit(parentLabel(entry.parent), 19), present ? kActive : kText);
-            window_.text(gameValueX(), y, fit(what, valueChars()), present ? kActive : kDim);
-            tip(gameX(), y - 2, canvasW() - gameX() - 4, 14,
-                (setLine ? shownFileValueLine(entry) : entry.parent + ": " + what) +
-                    (present ? " (in the file)" : " (not in the file)"));
-            y += 12;
-            for (const std::string& noteLine : wrap(entry.note, valueChars(), 3)) {
-                window_.text(gameValueX(), y, noteLine, kText);
-                y += 12;
+            window_.fill(gameX() + 2, y + 2, 7, 7, present ? kActive : style::kFrame);
+
+            // Wheel: the target's button (or D-pad direction) the line adds; a set line: from -> to.
+            std::string wheel;
+            if (setLine) {
+                wheel = entry.from + " -> " + entry.to;
+            } else if (entry.hat >= 0 && entry.hat < static_cast<int>(kHatNames.size())) {
+                wheel = std::string("D-pad ") + kHatNames[static_cast<std::size_t>(entry.hat)];
+            } else if (entry.button > 0) {
+                const auto b = static_cast<std::size_t>(entry.button - 1);
+                wheel = profile_ != nullptr && b < profile_->buttonCount() ? std::string(profile_->buttonName(b))
+                                                                          : "Button " + std::to_string(entry.button);
+            } else {
+                wheel = collapseSpaces(entry.value);
             }
-            y += 6;
+            window_.text(actionX, y, fit(setLine ? entry.attribute : parentLabel(entry.parent), 19),
+                         present ? kActive : kText);
+            window_.text(wheelX, y, fit(wheel, 13), present ? kActive : kText);
+
+            // Rig: what drives that button in this game (its own, else the Mapping tab's), secondaries after it.
+            std::string rig;
+            std::string rigTip;
+            Colour rigColour = kText;
+            if (!setLine && (entry.button > 0 || entry.hat >= 0)) {
+                if (entry.button > 0 && edit_.buttonOrder == ButtonOrder::Native) {
+                    rig = "Order Logitech";
+                    rigTip = "The file's lines use the Logitech order's button numbers: with Order Native they "
+                             "reach other buttons.";
+                    rigColour = kCaution;
+                } else {
+                    SourceRef source;
+                    std::vector<ButtonRef> alts;
+                    if (entry.hat >= 0) {
+                        source = edit_.hat[static_cast<std::size_t>(entry.hat)];
+                    } else if (const auto b = static_cast<std::size_t>(entry.button - 1); b < edit_.buttons.size()) {
+                        source = edit_.buttons[b];
+                        alts = edit_.secondaries[b];
+                        const auto bKey = static_cast<int>(b);
+                        if (own != nullptr) {
+                            if (const auto it = own->buttons.find(bKey); it != own->buttons.end()) source = it->second;
+                            if (const auto it = own->secondaries.find(bKey); it != own->secondaries.end()) {
+                                alts = it->second;
+                            }
+                        }
+                    }
+                    if (source.mapped()) {
+                        rig = describe(source, false);
+                        rigTip = describeFull(source, false);
+                    }
+                    for (const ButtonRef& alt : alts) {
+                        rig += (rig.empty() ? "" : ", ") + shortAlt(alt);
+                        rigTip += (rigTip.empty() ? "" : ", ") + describeAlt(alt);
+                    }
+                    if (rig.empty()) {
+                        rig = "not mapped";
+                        rigTip = "Nothing drives " + wheel + ": map it (Mapping tab, or Axes and buttons for this "
+                                 "game) or the line does nothing.";
+                        rigColour = kCaution;
+                    }
+                }
+                window_.text(rigX, y, fit(rig, rigChars), rigColour);
+            }
+            if (!entry.key.empty()) window_.text(keyX, y, fit(entry.key, 9), style::kFaint);
+            tip(gameX(), y - 2, right - gameX(), 14,
+                entry.note + (rigTip.empty() ? "" : " Rig: " + rigTip + ".") + " File: " +
+                    (setLine ? shownFileValueLine(entry) : entry.parent + ": " + collapseSpaces(entry.value)) +
+                    (present ? " (in the file)" : " (not in the file)"));
+            y += 14;
         }
-        y += 8;   // a gap before the next set
+        y += 12;   // a gap before the next set
     }
     return y;
 }

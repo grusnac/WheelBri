@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "wheelbri/FileValueMap.hpp"
 
+#include "wheelbri/MapperConfig.hpp"
+
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <utility>
 
@@ -366,6 +369,35 @@ std::size_t insertNumber(const std::string_view digits) {
     return n <= kMaxFileValueLines ? n : 0;
 }
 
+// insert.<n>.button: a target button number from 1 (no leading 0), or a D-pad direction; false when neither.
+bool parseWheelButton(const std::string_view text, FileValueLine& out) {
+    static constexpr std::array<std::string_view, 4> kHat{"D Up", "D Right", "D Down", "D Left"};
+    for (std::size_t i = 0; i < kHat.size(); ++i) {
+        if (text == kHat[i]) {
+            out.hat = static_cast<int>(i);
+            return true;
+        }
+    }
+    if (text.empty() || text.size() > 2 || text.front() == '0') return false;
+    int n = 0;
+    for (const char c : text) {
+        if (c < '0' || c > '9') return false;
+        n = n * 10 + (c - '0');
+    }
+    if (n > static_cast<int>(MapperConfig::kMaxTargetButtons)) return false;
+    out.button = n;
+    return true;
+}
+
+// insert.<n>.key: a key's name as the keyboard shows it (F12, Esc, Page Up): letters, digits, spaces, + and -.
+bool validKeyName(const std::string_view text) {
+    if (text.empty() || text.size() > 12) return false;
+    return std::all_of(text.begin(), text.end(), [](const char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '+' ||
+               c == '-';
+    });
+}
+
 // The map's lines and their parents (a set line: the element it changes), resolved in `s`: -1 for a line whose
 // parent is not found once.
 std::vector<int> resolveParents(const Scan& s, const FileValueMap& map, std::vector<std::string>& problems) {
@@ -477,6 +509,8 @@ ParsedFileValueMap parseFileValueMap(const std::map<std::string, std::string>& k
     struct Raw {
         std::optional<std::string> insert;
         std::optional<std::string> note;
+        std::optional<std::string> button;   // inserts only
+        std::optional<std::string> key;      // inserts only
     };
     std::map<std::size_t, Raw> raw;
     std::map<std::size_t, Raw> rawSets;   // set.<n>: `insert` holds the set line
@@ -490,17 +524,32 @@ ParsedFileValueMap parseFileValueMap(const std::map<std::string, std::string>& k
         } else if (key.starts_with("insert.") || key.starts_with("set.")) {
             const bool isSet = key.starts_with("set.");
             std::string_view rest = std::string_view(key).substr(isSet ? 4 : 7);
-            const bool isNote = rest.ends_with(".note");
-            if (isNote) rest.remove_suffix(5);
+            enum class Part { Line, Note, Button, Key };
+            Part part = Part::Line;
+            if (rest.ends_with(".note")) {
+                part = Part::Note;
+                rest.remove_suffix(5);
+            } else if (!isSet && rest.ends_with(".button")) {
+                part = Part::Button;
+                rest.remove_suffix(7);
+            } else if (!isSet && rest.ends_with(".key")) {
+                part = Part::Key;
+                rest.remove_suffix(4);
+            }
             const std::size_t n = insertNumber(rest);
             const char* const kind = isSet ? "set" : "insert";
             if (n == 0) {
                 problems.push_back(std::string(kSection) + key + ": " + kind + ".<1.." +
-                                   std::to_string(kMaxFileValueLines) + "> or " + kind + ".<n>.note");
+                                   std::to_string(kMaxFileValueLines) + "> or " + kind +
+                                   (isSet ? ".<n>.note" : ".<n>.note, .button, .key"));
                 continue;
             }
             Raw& line = (isSet ? rawSets : raw)[n];
-            (isNote ? line.note : line.insert) = value;
+            std::optional<std::string>& slot = part == Part::Note     ? line.note
+                                               : part == Part::Button ? line.button
+                                               : part == Part::Key    ? line.key
+                                                                      : line.insert;
+            slot = value;
         } else {
             problems.push_back(std::string(kSection) + key + ": unknown key");
         }
@@ -543,6 +592,17 @@ ParsedFileValueMap parseFileValueMap(const std::map<std::string, std::string>& k
         const std::string_view position = trim(std::string_view(text).substr(bar1 + 1, bar2 - bar1 - 1));
         out.value = std::string(trim(std::string_view(text).substr(bar2 + 1)));
         out.note = *line.note;
+        if (line.button && !parseWheelButton(*line.button, out)) {
+            problems.push_back(who + ".button: a target button 1 to " +
+                               std::to_string(MapperConfig::kMaxTargetButtons) + ", or D Up, D Right, D Down, D Left");
+        }
+        if (line.key) {
+            if (validKeyName(*line.key)) {
+                out.key = *line.key;
+            } else {
+                problems.push_back(who + ".key: 1 to 12 letters, digits, spaces, + or -");
+            }
+        }
         if (!parseKey(out.parent)) {
             problems.push_back(who + ": parent '" + out.parent + "' is not Element or Element[attr=value]");
         }
