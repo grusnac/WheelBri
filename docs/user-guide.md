@@ -207,7 +207,7 @@ red).
 2. Press **Start**. Each listed game gets the right shim (32 or 64-bit, next to the Ultimate ASI Loader if present).
    Another mod's `dinput8.dll` (a Widescreen Fix, ReShade) is chained, never overwritten: it is renamed to
    `dinput8-chain.dll`, the shim goes in its place and hands DirectInput on to it, so the mod keeps working. **Remove
-   shim** gives it its name back. An old Ultimate ASI Loader (a Widescreen Fix from 2023, for Windows 7) is renamed
+   shim** gives it its name back. An old Ultimate ASI Loader (a Widescreen Fix from July 2023) is renamed
    to `d3d9.dll` instead. Only a mod built for the other processor than the game is left alone (that game is left
    out), or an old ASI Loader when `d3d9.dll` is taken.
 3. Start the game and pick the Target's wheel. If it runs 2 minutes without a word from the shim, WheelBri warns you:
@@ -463,7 +463,7 @@ Administrator Command Prompt:
 "C:\Program Files\WheelBri\wheelbri-service.exe" --unhide
 ```
 
-**The app does not start on Windows 7, 8 or 8.1.** The Universal C Runtime (KB2999226) is missing: run the setup again
+**The app does not start on Windows 8.1.** The Universal C Runtime (KB2999226) is missing: run the setup again
 (it installs it), or install KB2999226 with Windows Update, and restart.
 
 ### Linux

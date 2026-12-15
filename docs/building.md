@@ -117,10 +117,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File driver\uninstall-driver.ps1 
 Needs `build`, `build-x86`, `build-setup` (`scripts/make/setup-msvcrt.sh`) and both drivers built. Writes
 `dist\windows\WheelBri-<version>.zip` and `WheelBri-<version>-setup.exe`, after checking every file, each program's
 processor, that the installer needs no Universal C Runtime, and that both drivers have the same signer; the first time
-it downloads Microsoft's KB2999226 for Windows 7, 8 and 8.1 into `installer\ucrt` (`download-ucrt.ps1`, signatures
+it downloads Microsoft's KB2999226 (the Universal C Runtime update) into `installer\ucrt` (`download-ucrt.ps1`, signatures
 checked). `WheelBri-<version>-setup.exe` is an IExpress package: the files flat with `package-files.txt`, and
 `wheelbri-setup.exe`, the installer, started there; installed as `Uninstaller.exe`, the same program uninstalls
-([install.md](install.md)). It is built with MSYS2 MINGW64 against `msvcrt.dll`, so it starts on a bare Windows 7.
+([install.md](install.md)). It is built with MSYS2 MINGW64 against `msvcrt.dll`, so it starts on a bare Windows 8.1.
 The version is `project(... VERSION)` in `CMakeLists.txt`; CI releases a `v<version>` tag only when the two match.
 
 ```powershell
