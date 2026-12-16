@@ -206,6 +206,8 @@ CMake options and outputs: the table in `docs/building.md`. Not there: the CLI's
 - Anything privileged without the user pressing Start.
 - Advice to restart Windows for the hide filter: say close what uses the wheel, or replug it. (The installer's one
   restart, which finishes installing the drivers, is not this.)
+- Naming Windows 7 or 8 in user docs, or dropping them from the code: the code (setup, `ucrt\`, tests) keeps
+  supporting them, the docs name Windows 8.1 and newer only.
 
 ## Conventions
 

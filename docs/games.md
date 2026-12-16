@@ -141,25 +141,23 @@ G920 only, by themselves while the game runs.
   pedals their menus scroll by themselves. Underground and Most Wanted are both `speed.exe`: the Games tab lists them
   apart (**NFS U1**, **NFS MW**). A `speed.exe` with `dimap.dll` in its folder is Underground, any other Most Wanted.
 - **Carbon:** no built-in profile.
-- **Known:** Windows 7, Mode Shim, G25: all four work. Separate pedals scrolled the menus in Underground and Most
+- **Known:** Mode Shim, G25: all four work. Separate pedals scrolled the menus in Underground and Most
   Wanted; combined pedals fix it.
 - **Steering dead zone:** the games ignore the first part of the turn each way (the Widescreen Fix's
   `LeftStickDeadzone = 0` and taking the Fix out changed nothing). Set **Anti-dead zone** for the game (Games tab) to
-  just under where the car starts to turn: checked in all four, Windows 7, Mode Shim, G25.
+  just under where the car starts to turn: checked in all four, Mode Shim, G25.
 
 ## Widescreen Fixes (ThirteenAG)
 
 - Mode Shim works next to them: Start puts the shim in as `dinput8Hooked.dll` beside their Ultimate ASI Loader.
-- **Windows 7:** the current Fixes need Windows 8 or newer (error "GetSystemTimePreciseAsFileTime could not be
-  located"). Use the July 2023 builds, the last for Windows 7: their loader is older, and Start renames it to
-  `d3d9.dll` (**Remove shim** gives it its name back). Checked in NFS Carbon and NFS Most Wanted (32-bit, G25).
+- **July 2023 builds and older:** their loader is older, and Start renames it to `d3d9.dll` (**Remove shim** gives
+  it its name back). Checked in NFS Carbon and NFS Most Wanted (32-bit, G25).
 
 ## Not yet tried
 
 - **On Linux:** DiRT Rally 2.0, NFS Heat, Unbound and Payback (Payback is not expected to work: Proton has no
   Logitech DLL).
-- **Windows 7:** games other than the old NFS ones above.
-- **Windows 8, 8.1 and 10** (Mode Shim only).
+- **Windows 8.1 and 10** (Mode Shim only).
 - **Other games** that support one of the Targets' wheels should work in Mode Virtual. One that reads the pedals differently
   needs a small game profile, as NFS 2015 does.
 

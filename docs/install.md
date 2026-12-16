@@ -5,7 +5,7 @@ Short version in the [README](../README.md#install). Next, once installed: [user
 | System | Download | What you get |
 |---|---|---|
 | Windows 11, 64-bit | `WheelBri-<version>-setup.exe` (or the `.zip`) | everything: Mode Virtual and Mode Shim |
-| Windows 7 SP1, 8, 8.1, 10, 64-bit | the same | Mode Shim only (no drivers, no restart) |
+| Windows 8.1, 10, 64-bit | the same | Mode Shim only (no drivers, no restart) |
 | Linux x86-64 (glibc 2.39 or newer), Steam Deck | `wheelbri-linux-x86_64.tar.gz` | Mode Virtual and Mode Shim |
 
 Releases: <https://github.com/grusnac/WheelBri/releases>
@@ -68,10 +68,10 @@ Your rig, mappings and settings live in `%LOCALAPPDATA%\wheelbri`, the logs in `
 
 Run the new setup. The Welcome page names the version it upgrades; your rig, mappings and settings stay.
 
-### Windows 7 SP1, 8, 8.1 and 10
+### Windows 8.1 and 10
 
 The same setup installs Mode Shim only: no drivers, no Helper, no restart. It needs nothing installed first: on
-Windows 7, 8 and 8.1 without Microsoft's Universal C Runtime (update KB2999226), setup installs it from the package
+Windows 8.1 without Microsoft's Universal C Runtime (update KB2999226), setup installs it from the package
 (`ucrt\`). Windows 8.1 needs its April 2014 update (KB2919355) for that; Windows Update has it, and setup says so.
 
 ### Without the wizard

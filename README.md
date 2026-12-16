@@ -9,7 +9,7 @@ accept it, with force feedback. It is not tied to one wheel maker. Windows and L
 
 | Page | Read it for |
 |---|---|
-| [Install](docs/install.md) | setup wizard, uninstaller, scripted install, Windows 7 to 10, Linux |
+| [Install](docs/install.md) | setup wizard, uninstaller, scripted install, Windows 8.1 and 10, Linux |
 | [User guide](docs/user-guide.md) | set up the rig, map it, play, force feedback, troubleshoot |
 | [Capabilities](docs/capabilities.md) | everything WheelBri can do, on one page |
 | [Targets](docs/targets.md) | which wheel to pick: [G920](docs/target-g920.md), [G923](docs/target-g923.md), [G25](docs/target-g25.md), [G27](docs/target-g27.md), [RGT](docs/target-rgt.md), [TMX](docs/target-tmx.md) |
@@ -30,7 +30,7 @@ Two Modes:
   Windows 11 and Linux.
 - **Shim**: a `dinput8.dll` next to one game's `.exe` answers as the wheel inside that game. For older DirectInput
   games only: modern ones (ACC, DiRT Rally 2.0) and games that read the wheel through Logitech's SDK DLL don't take
-  it. The only Mode on Windows 7, 8, 8.1 and 10.
+  it. The only Mode on Windows 8.1 and 10.
 
 ## Status
 
@@ -44,8 +44,7 @@ Two Modes:
 | Steam Deck (SteamOS 3.8, Proton), Mode Virtual | **works** in ACC (all four Targets), NFS 2015 (G920) and Race Driver: GRID (G25), Game Mode too |
 | Steam Deck (SteamOS 3.8, Proton), Mode Shim | **works** in NFS 2015 (G920) and Race Driver: GRID (G25, 32-bit), Game Mode too |
 | Linux, not tried | DiRT Rally 2.0, NFS Heat, Unbound, Payback |
-| Windows 7 SP1, Mode Shim | **works** in NFS Underground, Underground 2, Most Wanted (2005) and Carbon (G25) |
-| Windows 8, 8.1 and 10 (Mode Shim only) | built, **not yet tried** |
+| Windows 8.1 and 10 (Mode Shim only) | built, **not yet tried** |
 | Target RGT (Thrustmaster), Windows 11 | **works** in Race Driver: GRID, Mode Virtual: a lap driven, force feedback as with the G25 once the Games tab put the G25's friction in GRID's file (GRID's own RGT preset swings a low-friction wheel lock to lock); Mode Shim, its levers and other games **not yet tried** |
 | Target TMX (Thrustmaster), Windows 11 | **works** in DiRT Rally 2.0, GRID (2019) and ACC, Mode Virtual, with its TH8A shifter and TSS Handbrake in DiRT Rally 2.0 and GRID; NFS Heat in Mode Virtual and Mode Shim; with Thrustmaster's own driver (manual steps) its force feedback plays at about half strength; Linux **not yet tried** |
 | Button orders | from public sources; **not yet checked on real wheels** (the RGT's rim buttons: not known) |
@@ -69,7 +68,7 @@ Two Modes:
   **anti-dead zone** for their steering dead zone, on the Mapping tab or per game.
 - **Underground and Most Wanted** are two games on the Games tab, though both are `speed.exe`.
 - **Mapping tab**: sliders for the centring spring and anti-dead zone; the lower options in a two-column grid.
-- **Windows installer without PowerShell**: starts on a bare Windows 7 SP1, 8, 8.1, 10 or 11.
+- **Windows installer without PowerShell**: needs nothing installed first.
 - **Logs**: new files at every Start.
 
 ## What's new in 1.0.2
@@ -113,7 +112,7 @@ Releases: <https://github.com/grusnac/WheelBri/releases>. Full details: [docs/in
 | System | File |
 |---|---|
 | Windows 11, 64-bit | `WheelBri-<version>-setup.exe` (or the `.zip`: run `wheelbri-setup.exe`, or [without installing](docs/install.md#windows-run-from-the-zip-without-installing)) |
-| Windows 7 SP1, 8, 8.1, 10, 64-bit | the same; Mode Shim only |
+| Windows 8.1, 10, 64-bit | the same; Mode Shim only |
 | Linux x86-64 (glibc 2.39 or newer), Steam Deck | `wheelbri-linux-x86_64.tar.gz` |
 
 ### Windows
@@ -124,8 +123,8 @@ Releases: <https://github.com/grusnac/WheelBri/releases>. Full details: [docs/in
 3. Restart Windows when the Finish page asks (Windows 11).
 
 It installs the app, the virtual wheel and hiding filter drivers with their certificate, and the **WheelBri Helper**
-service, so the app runs as a normal user. Windows 7, 8, 8.1 and 10 get Mode Shim only, with nothing to install
-first: setup brings the Universal C Runtime they may lack ([install.md](docs/install.md#windows-7-sp1-8-81-and-10)).
+service, so the app runs as a normal user. Windows 8.1 and 10 get Mode Shim only, with nothing to install
+first: setup brings the Universal C Runtime they may lack ([install.md](docs/install.md#windows-81-and-10)).
 
 **Upgrade:** run the new setup; your rig, mappings and settings stay.
 
