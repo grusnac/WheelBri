@@ -24,8 +24,8 @@ Added since sweep 1 (1.0.1), never run on Linux, every Target:
 
 | Feature | Since | Linux note |
 |---|---|---|
-| Rig up to 128 buttons; HGP gears on the R3's buttons 112-119 | 1.0.4 | kernel joysticks stop at 80 buttons (`EvdevLayout.hpp`), so through the base the gears are expected not to reach WheelBri; not checked on the Deck's kernel |
-| Handbrake (HBP) | rig, 2026-12-04 | through the base: R3 axis 7 on Windows; Linux axis number unknown |
+| Rig up to 128 buttons; HGP gears on the R3's buttons 112-119 | 1.0.4 | the Deck's kernel 7.2.7 gives the R3 128 buttons: through the base the gears reach WheelBri as on Windows (S0.3) |
+| Handbrake (HBP) | rig, 2026-12-04 | through the base: R3 axis 7, on Linux too (S0.3) |
 | Rig of 16 devices; every rig device hidden | Unreleased | `wheelbri.sh` hides every `id` of the active rig |
 | Anti-dead zone, Combined pedals | 1.0.3 | Mode Virtual: `--virtual-wheel-outside` |
 | Game file (GRID replay controls, RGT friction) | 1.0.5 | the file is in the game's folder (`steamapps/common/Grid`), not the prefix |
@@ -190,9 +190,11 @@ flow: Rig and Mapping tabs in the app (Desktop Mode), the game from its launch o
 
 ### S1: ACC (G920, G923, G27, TMX)
 
-1. G920 Virtual: H-pattern gears from the HGP (ACC: H-shifter); the Xbox button mapped, pressed in a menu.
+ACC has no H-pattern shifter (gears up / down only): the H-pattern gears are in S2 (G25, G27) and S5 (G920, G923).
+
+1. G920 Virtual: the per-run checklist; the Xbox button mapped, pressed in a menu.
 2. G923 Virtual: as point 1 (Xbox button too).
-3. G27 Virtual, Order Logitech: inputs, buttons, H-pattern gears.
+3. G27 Virtual, Order Native (ACC's presets read the wheel's own numbers): inputs, buttons.
 4. TMX: `linux-thrustmaster-test-plan.md` steps 1 and 3 (Xbox button too).
 5. Live editing (G920, game running, launch option with `--ui`): change a button, Combined pedals, steering rotation;
    the game gets each at once; after quit the change is still in the Mapping tab.
@@ -219,15 +221,22 @@ flow: Rig and Mapping tabs in the app (Desktop Mode), the game from its launch o
 1. Game Mode, launch option only: one RGT run (GRID), one TMX run (ACC): `linux-thrustmaster-test-plan.md` step 6.
 2. One kill test (`pkill -9 -f wheelbri-service`) with the spring force on (G25, GRID): no force left.
 
-### S5: DiRT Rally 2.0 (only if it fits: `df -h`)
+### S5: DiRT Rally or DiRT Rally 2.0 (whichever fits: `df -h`)
 
-1. G920, G923, G25, G27 Virtual (step 3 above); TMX with TH8A and TSS (`linux-thrustmaster-test-plan.md` step 4).
+The G920 and G923 H-pattern gears are tested here, not in GRID (decided 2026-12-21).
+
+1. G920 and G923 Virtual: H-pattern from the HGP (gears 1-7 and R, with clutch), the per-run checklist.
+2. G25, G27 Virtual (step 3 above); TMX with TH8A and TSS (`linux-thrustmaster-test-plan.md` step 4, DiRT Rally 2.0).
 
 S0 results:
 
 | Check | Result | Pass |
 |---|---|---|
-| | | |
+| S0.1 build | `f04892d` (1.0.5): 2363 tests pass (a run beside a second `deck-build.sh` failed `AppRun.ShimsKeptAtStop`: the two share `build-deck/` and the UI tests' `/tmp` folders; alone, twice, all pass) | yes |
+| S0.2 system | SteamOS 3.9.5 (20261023.100), kernel 7.2.7-valve2-2-neptune, glibc 2.43; udev rules again (044F B653, B660, B67F, B695 in) | yes |
+| S0.3 HGP, HBP through the base | R3 lists 128 buttons on this kernel (not 80); gears reach WheelBri: R button 112, gears 1-7 buttons 113-119 (0-based, as on Windows); HBP is axis 7 (full range). `--print` shows only axes 0-3 and 32 buttons: checked with a raw evdev capture | yes |
+| S0.4 own USB | not needed: both through the base | n/a |
+| S0.5 Rig tab | `My rig`: Reverse, Gear 1-7, Handbrake named; Logs Level debug | yes |
 
 ## Done when
 
