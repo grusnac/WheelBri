@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Linux: when WheelBri's system setup is missing (a SteamOS update removes it) or the service or the virtual wheel
+  cannot start, the game's launch option says so on screen, in Game Mode too, and what to run; before, the game
+  just did not start.
+- Linux: `wheelbri.sh` (the game's launch option) logs at the app's Logs tab Level, as the app does; it logged at warn before, whatever the tab said. `--log-level` sets it for one game.
 - Force feedback: a WheelBri closed by force or crashed no longer leaves its last force on the wheel (a Moza R3 held
   it until switched off): on Windows every effect now ends on the wheel within 0.4 s (a slow vibration: 1.2 s)
   unless WheelBri renews it.

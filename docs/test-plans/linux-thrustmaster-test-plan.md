@@ -6,9 +6,10 @@ the RGT (its Linux step, `rgt-test-plan.md` step 7) and the TMX with its TH8A an
 B3 and step 7). Both pass on Windows 11 (their plans' Results). Results go here; the two plans point to this one.
 
 Rig: Moza R3 base and pedals with the clutch add-on, Moza HGP shifter and HBP handbrake. On Windows they come in
-through the R3 (gears on its buttons 112-119, the handbrake on axis 7). On Linux the kernel gives a joystick at most
-80 buttons, so through the base the gears are expected to be lost: `linux-test-plan.md` S0 checks it and, if so,
-the HGP (and the HBP if needed) goes over its own USB. The TH8A and TSS need those Rig controls.
+through the R3 (gears on its buttons 112-119, the handbrake on axis 7), on the Deck too (`linux-test-plan.md` S0:
+kernel 7.2.7 gives the R3 128 buttons). The TH8A and TSS need those Rig controls.
+
+Order: the RGT first (270 degrees, the R3 at 270 in Moza's app): steps 1.5, 2, 6. Then the TMX with the R3 at 900.
 
 Test only through the app's normal flow on Linux: the Rig and Mapping tabs set up in the app (Desktop Mode), the game
 started by its Steam launch option `wheelbri.sh` (both Modes). Before any "no input": the order in
@@ -113,11 +114,15 @@ Step 0:
 
 | Check | Result | Pass |
 |---|---|---|
-| | | |
+| 1-6 | as `linux-test-plan.md` S0 (`f04892d`, SteamOS 3.9.5, kernel 7.2.7, udev rules with the 044F ids, 95 GB free: DiRT Rally 2.0 does not fit) | yes |
 
 | # | Step | Target | Game | Mode | Inputs | Buttons | FFB | Notes |
 |---|---|---|---|---|---|---|---|---|
-| | | | | | | | | |
+| 1 | 1.5 | RGT | none | Virtual (app Start) | | | | yes: one device, 0006:044F:B653 "RGT Force Feedback Pro" (hidraw13, kernel: hid-generic, no errors); pipeline R3 -> RGT; 5 axes with clutch; Force button off at Start; `wheelbri-uhid` at debug from the app's Level. One "kernel dropped input events" warning at Start (state read again). `wheelbri-uhid`'s status line said "the G920" for every Target: fixed (names the Target) |
+| 2 | 2.1 | RGT | Race Driver: GRID | Virtual, 5 / Clutch | yes: steering 270 lock to lock, throttle, brake (telemetry `out_*` 0..65535); clutch not used (the RGT has no shifter; `out_clutch` stayed released) | yes, as on Windows; replay controls: flashback, X jumps in, back and forward (user) | yes (user): constant only, 11165 packets, 0 failed. Force button: spring on / off three times (service log) | Game file: both sets in (`devicesetup.xml` RGT `baseFriction` 0.0; preset 5 with the RGT's replay lines; `.before-wheelbri` copies next to them). Launch option with `--log-level debug`: the service ran on `wheelbri-tm_rgt-run.ini`, 75 debug lines. Game profile `grid` is the G25's: not used for the RGT (as meant). Quit clean (wheelbri.sh log: RGT removed, service stopped at 14:09:54) |
+| 3 | 2.2 | RGT | Race Driver: GRID | Virtual, 5 / Levers | yes: left lever (rig HBP, axis 7) as the second brake, Slider 0 0..65535; right lever (rig clutch pedal, axis 6) as the second throttle, Slider 1 0..65535 (telemetry); steering | | yes; Force button spring on / off three times (service log); 6836 packets, 0 failed | The R3's 270-degree hard stop did not hold while the centring spring was on (telemetry: the wheel at the axis' end 5.6% of rows, run 2.1: 0.5%); with nothing running it stops. The user has seen this before with the spring: not an issue (user, 2026-12-21). WheelBri never sets the wheel's lock. Game ended with code 130 |
+| 4 | 2.3 | RGT | Race Driver: GRID | Shim (32-bit), 5 / Clutch | yes: the RGT by name; steering, throttle (`out_*` 0..65535), brake (max 0.97 pressed) | yes, replay controls too (user) | yes (user); 11076 packets, 0 failed; Force button spring on / off (service log) | Shim put in and taken out (wheelbri.sh log); shim log at debug (from the service), no `-2147483648`; one warning: Wine's dinput8 has no `GetdfDIJoystick` (GRID does not call it). Watchdog stops in menus (1.4% of rows). Quit from the game's menu: code 0 |
+| 5 | 6.1, 6.2 | RGT | Race Driver: GRID | Game Mode, Virtual, 5 / Clutch | yes: steering, throttle, brake full range (`out_*` 0..65535), clutch released | yes: Deck controls in the game's menus (user) | constant only, 18148 packets, 0 failed, 0 watchdog stops; Force button spring on / off (service log); felt: user to confirm | Launch option only: service, virtual RGT, rig hidden, game, then on quit (code 0) RGT removed and service stopped in the same second (wheelbri.sh log, 14:50:29-14:55:42); all effects stopped; `/dev/hidraw*` back to hidraw0-12. Service log: no warnings or errors. The Deck's `wheelbri-uhid` is from 13:59, before the status-line fix: still says "the G920". 6.3 (`pkill -9` at 16:36:23, throttle held down): the force stopped at once, no force left on the wheel (user); `wheelbri-uhid` went neutral 1.5 s later (its log, 16:36:24.947), but GRID kept the throttle full: `neutralReport()` left the levers at 0, and the RGT's Slider 1 (the right lever, GRID's second throttle) read held down. Fixed (the levers at rest); 6.3 run again on the new build: after the kill GRID let go of the throttle, nothing stuck (user). Later run (16:12): Continue pressed on the Deck's A at the title screen: GRID took Steam's pad, ignored the wheel and the keyboard (it asked no force, level 0); pressed on the keyboard, the wheel works (user). The game's choice, in `games.md` |
 
 ## Done when
 

@@ -316,7 +316,8 @@ Steam start WheelBri with the game: in the game's **Properties > Launch Options*
 the game ends, in Game Mode too. If the app (Start) or `wheelbri-service` is already running, it uses that session
 and leaves it running. If your rig's wheel is not connected, it waits 10 s for it, then does not start the game and says so
 on screen (Game Mode too; also in `~/.local/state/wheelbri/wheelbri-sh.log`): plug the wheel in and start the game
-again.
+again. The same goes when WheelBri's system setup is missing (a SteamOS update removes it): run
+`~/wheelbri/install-udev-rules.sh` again in Desktop Mode.
 
 In both Modes it also hides from the game any keyboard or mouse that has a part Linux takes for a joystick (e.g. a
 Keychron's "System Control"): Wine lists it as a game controller, and NFS 2015 then takes it instead of the wheel.
@@ -336,6 +337,7 @@ Options go between `wheelbri.sh` and `%command%`, e.g.
 | `--game-folder DIR` | the folder of the game's `.exe` in `%command%`, else its Steam install folder | Where `--shim` puts the shim. Needed when the game starts through a launcher that hides the real folder. |
 | `--keep-shim` | | Leaves the shim in the game's folder after the game ends (for testing). |
 | `--ui` / `--no-ui` | window only when run from a terminal | Shows the WheelBri window while the game runs, or not. |
+| `--log-level warn\|info\|debug\|trace` | the app's Logs tab Level, else the mapping's | How much the service, `wheelbri-uhid` and the shim log while the game runs. |
 | `--help` | | Prints these options. |
 
 From a terminal (Desktop Mode) without `%command%`, `wheelbri.sh` starts WheelBri and waits for Enter or Ctrl+C to

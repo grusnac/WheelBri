@@ -119,8 +119,9 @@ G920 only, by themselves while the game runs.
   Mapping tab.
 - **Linux:** both Modes under Proton (Steam Deck, Game Mode too). First run OpenAL's installer in the game's prefix:
   without it the game does not start (`OpenAL32.dll` missing).
-- **Steam Deck, Game Mode:** if the wheel does nothing, switch the game's controls from the secondary controller to
-  the primary, where the wheel is listed.
+- **Steam Deck, Game Mode:** the game takes as its controller whatever presses Continue at the title screen: press it
+  on the wheel (A), not on the Deck's controls or the wheel and the keyboard are ignored. If the wheel does nothing,
+  switch the game's controls from the secondary controller to the primary, where the wheel is listed.
 - **Buttons:** Instant Replay is Red 3. In a replay the wheel and pedals rewind and fast forward; pause, cameras and
   the Flashback are keys only (F1, F7/F8, F12).
 - **Replay controls on the wheel:** Games tab, GRID, **Game file**, the replay set, **Add to file** (game closed).

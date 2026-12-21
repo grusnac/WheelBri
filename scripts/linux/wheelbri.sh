@@ -27,7 +27,9 @@
 #          --order logitech|native (G25 and G27: the order of the buttons the game sees, as Logitech's driver
 #          numbers them or as the wheel does without it; default: the app's Mapping tab pick, else the config's),
 #          --hide VID/PID[,VID/PID...] (the devices to hide from the game; default: every device of the active rig,
-#          set up in the app's Rig tab: bin/wheelbri).
+#          set up in the app's Rig tab: bin/wheelbri),
+#          --log-level warn|info|debug|trace (what the service, wheelbri-uhid and the shim log; default: the app's
+#          Logs tab Level, else the config's).
 # Once before the first use: install-udev-rules.sh (needs sudo). Logs: ~/.local/state/wheelbri.
 
 set -u
@@ -62,6 +64,7 @@ mode=uhid
 target=   # empty: the app's Target (below)
 config=   # empty: the target's built-in config (below)
 order=    # empty: the app's pick for the target, else the config's (below)
+log_level=   # empty: the app's Logs tab Level, else the config's (below)
 ui=
 hide=   # empty: the active rig's devices (below)
 game=()
@@ -79,6 +82,7 @@ while [ $# -gt 0 ]; do
         --config) shift; config=${1:-} ;;
         --hide) shift; hide=${1:-} ;;
         --order) shift; order=${1:-} ;;
+        --log-level) shift; log_level=${1:-} ;;
         -h|--help) sed -n '2,/^# Once before/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         --) shift; game=("$@"); break ;;
         -*) echo "wheelbri.sh: unknown option $1 (see --help)" >&2; exit 2 ;;
@@ -161,6 +165,18 @@ fi
 
 state="${XDG_STATE_HOME:-$HOME/.local/state}/wheelbri"
 mkdir -p "$state"
+# A copy of $config with [section] key = value (the key's line replaced, else added to the section), in $state:
+# $config becomes the copy. Changes saved in the app then wait for the next start.
+config_with() {
+    local section=$1 key=$2 value=$3 copy=$4
+    awk -v section="[$section]" -v key="$key" -v want="$value" '{sub(/\r$/, "")}
+        /^\[/ {if (in_s && !done) {print key " = " want; done = 1}
+               h = $0; sub(/[ \t]+$/, "", h); in_s = (h == section); print; next}
+        in_s && $0 ~ "^[ \t]*" key "[ \t]*=" {if (!done) print key " = " want; done = 1; next}
+        {print}
+        END {if (!done) {if (!in_s) print section; print key " = " want}}' "$config" >"$copy.tmp" &&
+        mv "$copy.tmp" "$copy" && config=$copy
+}
 # The button order (G25 and G27 only: the others have one): --order, else the app's Mapping tab pick (app.ini
 # [app] order_<target>, which the app's Start uses over the config's). When it is not the config's own, the service
 # gets a copy of the config with it in [buttons], in $state (changes saved in the app then wait for the next start).
@@ -172,17 +188,19 @@ if [ "$target" = g25 ] || [ "$target" = g27 ]; then
                             END {print o}' "$config" 2>/dev/null)
     [ -n "$config_order" ] || config_order=driver
     if [ -n "$order" ] && [ "$order" != "$config_order" ] && [ -f "$config" ]; then
-        ordered="$state/wheelbri-$target-$order.ini"
-        awk -v want="$order" '{sub(/\r$/, "")}
-            /^\[/ {if (buttons && !done) {print "order = " want; done = 1}; buttons = ($0 ~ /^\[buttons\][ \t]*$/); print; next}
-            buttons && /^[ \t]*order[ \t]*=/ {if (!done) print "order = " want; done = 1; next}
-            {print}
-            END {if (!done) {if (!buttons) print "[buttons]"; print "order = " want}}' "$config" >"$ordered.tmp" &&
-            mv "$ordered.tmp" "$ordered" && config=$ordered
+        config_with buttons order "$order" "$state/wheelbri-$target-$order.ini"
     fi
 elif [ -n "$order" ]; then
     echo "wheelbri.sh: --order $order_asked: the $target has one button order only (ignored)" >&2
 fi
+# The log level: --log-level, else the app's Logs tab Level (app.ini [app] log_level; warn is the config's own, so
+# nothing changes), into a copy of the config ([logging] level). The service hands it on to wheelbri-uhid and the shim.
+[ -n "$log_level" ] || { log_level=$(app_setting log_level); [ "$log_level" = warn ] && log_level=; }
+case "$log_level" in
+    '') ;;
+    warn|info|debug|trace) [ -f "$config" ] && config_with logging level "$log_level" "$state/wheelbri-$target-run.ini" ;;
+    *) echo "wheelbri.sh: --log-level $log_level: expected warn, info, debug or trace (ignored)" >&2 ;;
+esac
 # The shim's settings to put into the game's folder: WheelBri's, presenting the target (target_profile).
 shim_ini="$configs/wheelbri-shim.ini"
 if [ "$target" != g920 ] && [ -f "$configs/wheelbri-shim.ini" ]; then
@@ -514,6 +532,24 @@ tell_user() {
     "${clean_env[@]}" zenity --error --title=WheelBri --no-wrap --timeout=60 --text="$1" >/dev/null 2>&1
 }
 
+# install-udev-rules.sh's setup is there: its rules (and, for Mode Virtual, /dev/uhid open to us). A SteamOS update
+# removes what it put into /etc (seen with 3.9.8, 2026-12-21), and in Game Mode the only sign was the log. The group
+# survives such an update, so logging out and in is asked for only when this session is not in it yet.
+setup_ok() {
+    local problem=
+    if [ ! -e /etc/udev/rules.d/70-wheelbri.rules ]; then
+        problem="its udev rules are missing"
+    elif [ "$mode" = uhid ] && [ ! -w /dev/uhid ]; then
+        problem="/dev/uhid is not open to this user"
+    fi
+    [ -z "$problem" ] && return 0
+    local script="${here/#$HOME/\~}/install-udev-rules.sh" relog=
+    id -nG | tr ' ' '\n' | grep -qx wheelbri || relog=", then log out and in"
+    say "WheelBri's system setup is missing ($problem; a SteamOS update removes it): the game is not started. Run $script once$relog"
+    tell_user "WheelBri's system setup is missing.\nA SteamOS update removes it.\n\nIn Desktop Mode, run once in a terminal:\n$script\n\nThen start the game again${relog:+ (log out and in first)}."
+    return 1
+}
+
 # Never a game without the wheel: the game would start with nothing behind the virtual wheel (or the shim), and in
 # Game Mode nobody sees the service's warning. Waits a little for a wheel just plugged in.
 wheel_there() {
@@ -533,6 +569,7 @@ wheel_there() {
 
 start() {
     rm -f "$service_stop" "$uhid_stop"
+    setup_ok || return 1
     # A session already running has its wheel (or says why not); else no game without the wheel.
     if [ ${#game[@]} -gt 0 ] && ! session_running && ! wheel_there; then
         return 1
@@ -557,6 +594,7 @@ start() {
         sleep 1.5
         if ! kill -0 "$service_pid" 2>/dev/null; then
             say "wheelbri-service stopped at once: see $state/wheelbri-service-*.log"
+            tell_user "WheelBri could not start: the service stopped at once.\n\nIts log: ${state/#$HOME/\~}/wheelbri-service-*.log"
             return 1
         fi
         say "wheelbri-service started ($config)"
@@ -584,6 +622,7 @@ start() {
             sleep 1
             if ! kill -0 "$uhid_pid" 2>/dev/null; then
                 say "wheelbri-uhid stopped at once: see $state/wheelbri-uhid-*.log (install-udev-rules.sh run?)"
+                tell_user "WheelBri could not create the virtual $wheel.\n\nIts log: ${state/#$HOME/\~}/wheelbri-uhid-*.log"
                 return 1
             fi
             say "virtual $wheel created (wheelbri-uhid)${accessories:+ with $accessories}"

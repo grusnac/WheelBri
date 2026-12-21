@@ -171,12 +171,17 @@ first-run step (`OpenAL\oalinst.exe`) had not run in the prefix. Fix: run it the
 | 10 | Deck | NFS 2015, crash | G920 | Shim (64-bit) | | | forces stopped 0.43 s after the kill (watchdog, "no word from the game for 500 ms"); wheel went slack at once, no force left (user) | yes: game killed (`kill -9`) while driving with force on; 4 s later wheelbri.sh saw it end, stopped the service, took the shim out; the R3 lists again (`--list`) | Step 7 crash item |
 | 11 | Deck, Game Mode | NFS 2015 | G920 | Shim (64-bit) | yes (user) | yes; Deck controls work through the menus (user) | yes (user) | yes: quit, and once Steam's Exit game (wheelbri.sh: game ended 130, service stopped, shim taken out) | Launch option only |
 | 12 | Deck, Game Mode | Race Driver: GRID | G25 | Virtual | yes: wheel and pedals, once the game's controls were switched from the secondary controller to the primary, where the wheel is listed (user) | yes; Deck controls work (user) | yes (user) | yes (virtual G25 removed, service stopped) | First runs: no wheel input though telemetry run 48 showed steering sent (`out_steer` 20556..47145) and 82 force packets from the game: the game's controls were on the other controller (set up or picked earlier, user), not a WheelBri fault. A retry at 18:20 did not count: the R3 had dropped at 18:09:48 and not come back (kernel log) |
+| 13 | Deck | ACC | G920 | Virtual | yes: steering lock to lock (R3 at 270 deg in Moza's app), throttle, brake; clutch 0 to max in the game's settings (telemetry: every `out_*` 0..65535) | yes: D-pad, A/B/X/Y, paddles (user). Xbox (rig MENU, button 37) reaches the game as the G920's button 11 (telemetry raw bit 37 -> `out_buttons` 0x400, 24 rows); ACC does nothing with it | yes, as before (user); 116354 packets, 0 failed; constant and damper | yes (wheelbri.sh log: game ended 13:13:56, virtual G920 removed, service stopped) | S1.1, 1.0.5 `f04892d`. Launch option `wheelbri.sh --virtual --target g920 %command%`. The service log stays empty: a launch-option run logs at the config's level (warn), not the Logs tab's |
 
 ## Sweep 2: every Target, one session (2026-12-21)
 
 One pass on the Deck, grouped by game so each game is set up once. Every run: the per-run checklist above; results
 as rows 13 on in Results (RGT and TMX rows in `linux-thrustmaster-test-plan.md`). Test only through the app's normal
 flow: Rig and Mapping tabs in the app (Desktop Mode), the game from its launch option `wheelbri.sh`.
+
+Order (decided 2026-12-21): the 270-degree Target first, with the R3 at 270 in Moza's app: the RGT
+(`linux-thrustmaster-test-plan.md` steps 1.5, 2, 6 for the RGT). Then the R3 to 900 for the others (G25, G27,
+G920, G923, TMX). Launch options carry `--log-level debug`.
 
 ### S0: build and rig (Desktop Mode)
 

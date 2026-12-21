@@ -177,7 +177,8 @@ The quiet uninstall runs from a copy under `%SystemRoot%\Temp` and returns at on
    ```
 
    They add you to the group `wheelbri`, which alone may use `/dev/uhid` to create the virtual wheel, let games open
-   it and let WheelBri read the rig.
+   it and let WheelBri read the rig. A SteamOS update removes them: the game's launch option then says so on screen;
+   run the script again (no logging out needed this time).
 
 3. Force feedback on the R3 needs the kernel's `hid-universal-pidff` (Linux 6.15 and later):
 
