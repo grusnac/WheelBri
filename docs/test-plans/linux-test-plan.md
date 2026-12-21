@@ -1,9 +1,39 @@
-# Linux test plan (plan, 2026-11-07)
+# Linux test plan (plan, 2026-11-07; sweep 2 added 2026-12-21)
 
-Status: **done for the installed games (2026-11-07): ACC all four Targets, NFS 2015 and GRID both Modes, Game Mode and crash test. Not done: DiRT Rally 2.0 (no space), NFS Heat, Unbound, Payback (not installed).** Goal: prove WheelBri 1.0.1 on Linux beyond the one known result (ACC, Mode Virtual, under
-Proton) and close the README's "not yet tried on a Steam Deck" gap.
+Status: **sweep 1 done (2026-11-07, build 1.0.1): rows 1-12 below. Sweep 2 (every Target and everything added since
+1.0.1) not run yet: [Sweep 2](#sweep-2-every-target-one-session-2026-12-21).** Not done: DiRT Rally 2.0 (no space),
+NFS Heat, Unbound, Payback (not installed).
 
-Rig: Moza R3 base and pedals with the clutch add-on (VID/PID 0x346E/0x0005 for the base).
+Rig: Moza R3 base and pedals with the clutch add-on (VID/PID 0x346E/0x0005 for the base); since sweep 1 also the Moza
+HGP shifter (346e:001e) and HBP handbrake (346e:001f), each through the base or over its own USB.
+
+## Status per Target on Linux (2026-12-21)
+
+From the Results below, `linux-thrustmaster-test-plan.md` and CHANGELOG (1.0.2 to Unreleased). Proven = a row below.
+
+| Target | Proven on the Deck | Not tried on Linux |
+|---|---|---|
+| G920 | ACC Virtual; NFS 2015 Virtual and Shim; Game Mode; crash | Xbox button; H-pattern gears; live editing |
+| G923 | ACC Virtual; Game Mode | Mode Shim; Xbox button; H-pattern gears (TrueForce: Windows only) |
+| G25 | ACC Virtual (both Orders); GRID Virtual and Shim; Game Mode | Sequential mode; H-pattern from the HGP; GRID replay controls (Game file); handbrake |
+| G27 | ACC Virtual (Order Native) | Order Logitech; Mode Shim; H-pattern from the HGP |
+| RGT | nothing | everything: `linux-thrustmaster-test-plan.md` |
+| TMX + TH8A + TSS | nothing | everything: `linux-thrustmaster-test-plan.md` |
+
+Added since sweep 1 (1.0.1), never run on Linux, every Target:
+
+| Feature | Since | Linux note |
+|---|---|---|
+| Rig up to 128 buttons; HGP gears on the R3's buttons 112-119 | 1.0.4 | kernel joysticks stop at 80 buttons (`EvdevLayout.hpp`), so through the base the gears are expected not to reach WheelBri; not checked on the Deck's kernel |
+| Handbrake (HBP) | rig, 2026-12-04 | through the base: R3 axis 7 on Windows; Linux axis number unknown |
+| Rig of 16 devices; every rig device hidden | Unreleased | `wheelbri.sh` hides every `id` of the active rig |
+| Anti-dead zone, Combined pedals | 1.0.3 | Mode Virtual: `--virtual-wheel-outside` |
+| Game file (GRID replay controls, RGT friction) | 1.0.5 | the file is in the game's folder (`steamapps/common/Grid`), not the prefix |
+| Centring spring played as a force (not a spring effect) | Unreleased | changed after the GRID rows 6, 7, 12 |
+| Live editing while a game runs | Unreleased | the launch option starts the service without a window (`--ui` adds it) |
+| Xbox button (G920, G923, TMX) | Unreleased | |
+| G25 sequential mode | Unreleased | |
+| One log file set per Start | 1.0.3 | |
 
 ## What is known today (from the docs)
 
@@ -31,13 +61,6 @@ Rig: Moza R3 base and pedals with the clutch add-on (VID/PID 0x346E/0x0005 for t
    `/dev/uhid` is group `wheelbri`.
 
 Stop here if any check fails; fix or record before step 1.
-
-Resume here (2026-11-07):
-
-1. Branch `test-plans` predates the `deck-setup.sh` fix: `git merge main` before setting the container up again.
-2. Steps 4 and 6 done for NFS 2015 (rows 8, 9); NFS Heat, Unbound, Payback and DiRT Rally 2.0 need installing. Step 7
-   done for the installed games (rows 10 to 12).
-3. Nothing else open outside Game Mode and the games not installed.
 
 Step 0 results (2026-11-07, Steam Deck):
 
@@ -149,7 +172,64 @@ first-run step (`OpenAL\oalinst.exe`) had not run in the prefix. Fix: run it the
 | 11 | Deck, Game Mode | NFS 2015 | G920 | Shim (64-bit) | yes (user) | yes; Deck controls work through the menus (user) | yes (user) | yes: quit, and once Steam's Exit game (wheelbri.sh: game ended 130, service stopped, shim taken out) | Launch option only |
 | 12 | Deck, Game Mode | Race Driver: GRID | G25 | Virtual | yes: wheel and pedals, once the game's controls were switched from the secondary controller to the primary, where the wheel is listed (user) | yes; Deck controls work (user) | yes (user) | yes (virtual G25 removed, service stopped) | First runs: no wheel input though telemetry run 48 showed steering sent (`out_steer` 20556..47145) and 82 force packets from the game: the game's controls were on the other controller (set up or picked earlier, user), not a WheelBri fault. A retry at 18:20 did not count: the R3 had dropped at 18:09:48 and not come back (kernel log) |
 
+## Sweep 2: every Target, one session (2026-12-21)
+
+One pass on the Deck, grouped by game so each game is set up once. Every run: the per-run checklist above; results
+as rows 13 on in Results (RGT and TMX rows in `linux-thrustmaster-test-plan.md`). Test only through the app's normal
+flow: Rig and Mapping tabs in the app (Desktop Mode), the game from its launch option `wheelbri.sh`.
+
+### S0: build and rig (Desktop Mode)
+
+1. `git pull` on `main`, `deck-setup.sh` container, `deck-build.sh`: tests pass; note the commit.
+2. `uname -r`, `ldd --version`, SteamOS version; `install-udev-rules.sh` again (the TH8A and TSS ids are new).
+3. HGP and HBP through the base: `wheelbri-service --list` (button count) and `--print` while shifting into each gear
+   and pulling the handbrake. Record: do gears 1-7 and R show (buttons 112-119)? Which axis is the handbrake?
+4. If the gears do not show: plug the HGP over its own USB (gears on buttons 5-11, R on 4); Rig tab: the HGP as its
+   own device. Same for the HBP if its axis does not show (own USB: axis 2). Record which way each went.
+5. Rig tab: name Reverse, Gear 1-7, Handbrake; save. Logs tab Level debug.
+
+### S1: ACC (G920, G923, G27, TMX)
+
+1. G920 Virtual: H-pattern gears from the HGP (ACC: H-shifter); the Xbox button mapped, pressed in a menu.
+2. G923 Virtual: as point 1 (Xbox button too).
+3. G27 Virtual, Order Logitech: inputs, buttons, H-pattern gears.
+4. TMX: `linux-thrustmaster-test-plan.md` steps 1 and 3 (Xbox button too).
+5. Live editing (G920, game running, launch option with `--ui`): change a button, Combined pedals, steering rotation;
+   the game gets each at once; after quit the change is still in the Mapping tab.
+6. Anti-dead zone 20% on the Mapping tab: the Live tab shows the jump off centre; back to 0.
+
+### S2: Race Driver: GRID (G25, G27, RGT)
+
+1. G25 Virtual, Order Logitech, Centring spring 50%: the spring felt (now a force), no turn past the lock.
+2. G25 Game file: Games tab, GRID's folder found, **Add** the replay controls; in a race: A pauses a flashback, X jumps
+   in; **Remove**: the file back as it was (diff against a copy).
+3. G25 H-pattern from the HGP: gears 1-6 and R in GRID.
+4. G25 sequential mode: Mode switch button to Sequential, Shifter + / - change gear; back to H-pattern; the mode kept
+   after a new Start.
+5. G25 handbrake (mapped to a button past a set point or as GRID binds it): pulls the handbrake.
+6. G27 Virtual, Order Logitech: GRID sees the G27; inputs, H-pattern.
+7. RGT: `linux-thrustmaster-test-plan.md` step 2 (its Game file sets too).
+
+### S3: NFS 2015 (G923 Shim)
+
+1. G923 Mode Shim (64-bit): inputs, buttons, FFB; the shim out after quit.
+
+### S4: Game Mode and robustness
+
+1. Game Mode, launch option only: one RGT run (GRID), one TMX run (ACC): `linux-thrustmaster-test-plan.md` step 6.
+2. One kill test (`pkill -9 -f wheelbri-service`) with the spring force on (G25, GRID): no force left.
+
+### S5: DiRT Rally 2.0 (only if it fits: `df -h`)
+
+1. G920, G923, G25, G27 Virtual (step 3 above); TMX with TH8A and TSS (`linux-thrustmaster-test-plan.md` step 4).
+
+S0 results:
+
+| Check | Result | Pass |
+|---|---|---|
+| | | |
+
 ## Done when
 
 Every row above has a result; README Status and games.md updated with what was proven (with the Deck, kernel and
-SteamOS version noted).
+SteamOS version noted). Sweep 2: every S step has a row or a recorded blocker; the status tables at the top updated.

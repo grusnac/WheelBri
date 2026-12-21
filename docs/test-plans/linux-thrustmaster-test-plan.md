@@ -1,11 +1,14 @@
 # Linux test plan: Targets RGT and TMX (plan, 2026-12-06)
 
-Status: **plan, nothing run yet.** Goal: prove the Thrustmaster Targets on Linux (Steam Deck, Proton) in one session:
+Status: **plan, nothing run yet (2026-12-21).** Run as part of `linux-test-plan.md` Sweep 2 (S0 first, then S1.4,
+S2.7, S4.1, S5). Goal: prove the Thrustmaster Targets on Linux (Steam Deck, Proton) in one session:
 the RGT (its Linux step, `rgt-test-plan.md` step 7) and the TMX with its TH8A and TSS Handbrake (`tmx-test-plan.md`
 B3 and step 7). Both pass on Windows 11 (their plans' Results). Results go here; the two plans point to this one.
 
-Rig: Moza R3 base and pedals with the clutch add-on, Moza HGP shifter and HBP handbrake (they come in through the
-R3: gears on its buttons 112-119, the handbrake on axis 7).
+Rig: Moza R3 base and pedals with the clutch add-on, Moza HGP shifter and HBP handbrake. On Windows they come in
+through the R3 (gears on its buttons 112-119, the handbrake on axis 7). On Linux the kernel gives a joystick at most
+80 buttons, so through the base the gears are expected to be lost: `linux-test-plan.md` S0 checks it and, if so,
+the HGP (and the HBP if needed) goes over its own USB. The TH8A and TSS need those Rig controls.
 
 Test only through the app's normal flow on Linux: the Rig and Mapping tabs set up in the app (Desktop Mode), the game
 started by its Steam launch option `wheelbri.sh` (both Modes). Before any "no input": the order in
@@ -24,7 +27,7 @@ started by its Steam launch option `wheelbri.sh` (both Modes). Before any "no in
 
 ## Step 0: preconditions (check, don't assume)
 
-1. The Deck has this branch's build: `deck-setup.sh` container, then `deck-build.sh`; tests pass there; programs
+1. The Deck has `main`'s build: `deck-setup.sh` container, then `deck-build.sh`; tests pass there; programs
    start on SteamOS. Note the commit.
 2. `uname -r` 6.15 or later; `ldd --version` glibc 2.39 or later; SteamOS version.
 3. `install-udev-rules.sh` run again (the TH8A's and TSS's ids came with B3); `/dev/uhid` group `wheelbri`; `id` lists
@@ -50,8 +53,10 @@ Stop here if a check fails; fix or record it first.
 
 GRID starts in its prefix (`oalinst.exe` run there once, `linux-test-plan.md` step 5); VSync on.
 
-1. Mode Virtual, AXES 5 / Clutch, GRID's RGT friction set in the Linux prefix's `forcefeedback/devicesetup.xml`
-   (Games tab). Launch option: `/home/deck/wheelbri/wheelbri.sh --target tm_rgt %command%`.
+1. Mode Virtual, AXES 5 / Clutch, GRID's RGT friction set in the game folder's `forcefeedback/devicesetup.xml`
+   (Games tab, Game file: **Add**; the file is under `steamapps/common/Grid`, not the prefix). Also **Add** the RGT's
+   replay controls (preset 5): flashback and jump-in from the wheel's buttons in a race. The Force button switches
+   the centring spring off and on, and its state is kept at the next Start. Launch option: `/home/deck/wheelbri/wheelbri.sh --target tm_rgt %command%`.
    - Log: `PROTON_ENABLE_HIDRAW=0x044F/0xB653`; the virtual RGT made; the rig hidden.
    - GRID: the RGT by name, its preset; steering (270), throttle, brake, clutch; buttons as on Windows.
    - FFB: felt, no lock-to-lock swing; the ffb log's levels change.
@@ -65,7 +70,8 @@ GRID starts in its prefix (`oalinst.exe` run there once, `linux-test-plan.md` st
 2. ACC: its TMX preset; steering 900 (450 each side), direction, full lock; throttle, brake, clutch full range, not
    inverted; buttons and hat as on Windows (`target-tmx.md`: 4 LB, 6 LSB, 11 RSB, 12 RB).
 3. A short drive: FFB felt; telemetry: the effects ACC plays (Windows: constant and damper) reach the wheel.
-4. PEDAL MODE Swapped (next Start): throttle and clutch swap in ACC; back to Normal.
+4. PEDAL MODE Swapped while running (used at once): throttle and clutch swap in ACC; back to Normal.
+5. The Xbox button mapped (its own group): pressed in a menu, ACC sees it; never pressed by itself.
 
 ## Step 4: TMX with the TH8A and TSS in DiRT Rally 2.0 or GRID (2019) (B3 in a game)
 
