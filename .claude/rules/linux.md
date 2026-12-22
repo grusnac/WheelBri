@@ -22,8 +22,10 @@ paths:
   game. The preload goes to the game only (WheelBri's own commands stall with it), and no game starts without the
   service and the virtual wheel running.
 - Mode Virtual starts the service with `--virtual-wheel-outside`, so game profiles apply without a shim.
-- Log level: `--log-level`, else the app's Logs tab Level (`app.ini` `log_level`), set in a copy of the config in
-  `~/.local/state/wheelbri`; the service hands it on to `wheelbri-uhid` and the shim.
+- Log level: `--log-level`, else the app's Logs tab Level (`app.ini` `log_level`), to the service's `--log-level`, so
+  the run keeps the app's config file and live changes reach it; the service hands it on to `wheelbri-uhid` and the
+  shim. `--order` (when not the config's), `--pedals` (TMX) and `--pedal-set` (RGT) go into a copy of the config in
+  `~/.local/state/wheelbri` (`config_with`): the app's changes then wait for the next start.
 
 ## Steam Deck
 

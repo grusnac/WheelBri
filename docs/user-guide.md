@@ -197,7 +197,8 @@ red).
    has the wheel open and will not let go (often a web browser: Firefox opens every game controller), Start
    reconnects the wheel's USB port, as if it were unplugged, and the program loses it. Only if the USB hub cannot do
    that does Start fail, naming the program: close it and press Start again.
-3. Start the game and pick the Target's wheel in its controller settings.
+3. Start the game and pick the Target's wheel in its controller settings. On Linux the game still sees your rig too,
+   unless it starts with WheelBri's launch option ([Linux](#linux-and-the-steam-deck)).
 4. **Stop** reconnects the wheel unhidden.
 
 **Mode Shim**
@@ -314,7 +315,12 @@ Steam start WheelBri with the game: in the game's **Properties > Launch Options*
 
 (with your own home folder if it is not `/home/deck`). `wheelbri.sh` starts WheelBri before the game and stops it when
 the game ends, in Game Mode too. If the app (Start) or `wheelbri-service` is already running, it uses that session
-and leaves it running. If your rig's wheel is not connected, it waits 10 s for it, then does not start the game and says so
+and leaves it running.
+
+**Keep the launch option also when you use the app's Start.** On Linux nothing hides the rig for the whole system as
+WheelBri's driver does on Windows: the launch option hides it from that one game. Without it the game lists both the
+Target and your rig. With the app running, the launch option only hides the rig and starts the game; the app's
+Mapping and Live tabs work as usual. If your rig's wheel is not connected, it waits 10 s for it, then does not start the game and says so
 on screen (Game Mode too; also in `~/.local/state/wheelbri/wheelbri-sh.log`): plug the wheel in and start the game
 again. The same goes when WheelBri's system setup is missing (a SteamOS update removes it): run
 `~/wheelbri/install-udev-rules.sh` again in Desktop Mode.
@@ -338,10 +344,16 @@ Options go between `wheelbri.sh` and `%command%`, e.g.
 | `--keep-shim` | | Leaves the shim in the game's folder after the game ends (for testing). |
 | `--ui` / `--no-ui` | window only when run from a terminal | Shows the WheelBri window while the game runs, or not. |
 | `--log-level warn\|info\|debug\|trace` | the app's Logs tab Level, else the mapping's | How much the service, `wheelbri-uhid` and the shim log while the game runs. |
+| `--pedals normal\|swapped` | the mapping's | TMX: its pedal mode (MODE button), throttle and clutch swapped or not. |
+| `--pedal-set clutch\|levers` | the mapping's | RGT: its pedal base's switch, the clutch pedal or the two levers. |
 | `--help` | | Prints these options. |
 
 From a terminal (Desktop Mode) without `%command%`, `wheelbri.sh` starts WheelBri and waits for Enter or Ctrl+C to
 stop it. Logs: `~/.local/state/wheelbri/`.
+
+Changes saved in the app's Mapping tab reach the running game, except with `--order` (when not your mapping's),
+`--pedals` or `--pedal-set`: the game then runs on a copy of your mapping in `~/.local/state/wheelbri/`, and the
+changes reach it at the next start.
 
 ## Force feedback
 
@@ -420,6 +432,7 @@ session without the app; `--help` prints this list. Stop the app first: one sess
 | `--unhide` | after a crash: makes the rig visible to games again, then exits (Administrator on Windows) |
 | `--stop-file FILE` | stops cleanly when FILE appears |
 | `--old-files delete\|archive\|keep` | logs older than 2 days: deleted (default), compressed or kept |
+| `--log-level LEVEL` | trace, debug, info, warn, error, critical or off, instead of the mapping's `[logging] level` (the file is not changed) |
 | `--app` | the app's window with Start / Stop (what `wheelbri` runs) |
 
 `--prepare-hide` is for the installer, `--virtual-wheel-outside` for `wheelbri.sh`, `--telemetry-tab` and `--ffb-tab` for development. Log detail per part:

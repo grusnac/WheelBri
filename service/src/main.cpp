@@ -49,7 +49,7 @@ const Logger& log() {
 void printUsage() {
     std::puts(
         "usage: wheelbri-service [--config FILE] [--list] [--mapped-accessories] [--print] [--ui] [--ffb-test]\n"
-        "                        [--old-files ACTION]\n"
+        "                        [--old-files ACTION] [--log-level LEVEL]\n"
         "                        [--stop-file FILE] [--virtual-wheel [--no-hide]] [--virtual-wheel-outside]\n"
         "                        [--unhide] [--prepare-hide]\n"
         "                        [--app [--no-virtual-wheel]] [--telemetry-tab] [--ffb-tab]\n"
@@ -80,6 +80,8 @@ void printUsage() {
         "  --old-files delete|archive|keep\n"
         "                 logs and telemetry older than [retention] older_than_days (2): delete them (default),\n"
         "                 compress them (7-Zip, xz, zstd, zip or gzip, the best one found) or keep them\n"
+        "  --log-level trace|debug|info|warn|error|critical|off\n"
+        "                 instead of the config's [logging] level; the config file is not changed\n"
         "logging: [logging] section of the config; per component with SPDLOG_LEVEL, e.g.\n"
         "  SPDLOG_LEVEL=\"info,core.pipeline=trace,service.ffb=debug\"");
 }
@@ -127,6 +129,13 @@ bool parseOptions(const int argc, char** argv, Options& options) {
             options.oldFiles = argv[++i];
             if (!wheelbri::parseOldFilesAction(options.oldFiles)) {
                 std::fprintf(stderr, "--old-files %s: expected delete, archive or keep\n", options.oldFiles.c_str());
+                return false;
+            }
+        } else if (arg == "--log-level" && i + 1 < argc) {
+            options.logLevel = argv[++i];
+            if (!wheelbri::logging::isValidLevel(options.logLevel)) {
+                std::fprintf(stderr, "--log-level %s: expected trace, debug, info, warn, error, critical or off\n",
+                             options.logLevel.c_str());
                 return false;
             }
         } else {

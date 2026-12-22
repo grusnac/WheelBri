@@ -29,7 +29,11 @@
 #          --hide VID/PID[,VID/PID...] (the devices to hide from the game; default: every device of the active rig,
 #          set up in the app's Rig tab: bin/wheelbri),
 #          --log-level warn|info|debug|trace (what the service, wheelbri-uhid and the shim log; default: the app's
-#          Logs tab Level, else the config's).
+#          Logs tab Level, else the config's),
+#          --pedals normal|swapped (TMX: its MODE button's pedal mode; default: the config's),
+#          --pedal-set clutch|levers (RGT: its pedal base's switch; default: the config's).
+#          --order (when not the config's), --pedals and --pedal-set run the service on a copy of the config, in
+#          ~/.local/state/wheelbri: changes saved in the app then wait for the next start.
 # Once before the first use: install-udev-rules.sh (needs sudo). Logs: ~/.local/state/wheelbri.
 
 set -u
@@ -65,6 +69,8 @@ target=   # empty: the app's Target (below)
 config=   # empty: the target's built-in config (below)
 order=    # empty: the app's pick for the target, else the config's (below)
 log_level=   # empty: the app's Logs tab Level, else the config's (below)
+pedals=      # empty: the config's (TMX: [tm_tmx] pedals)
+pedal_set=   # empty: the config's (RGT: [tm_rgt] pedal_set)
 ui=
 hide=   # empty: the active rig's devices (below)
 game=()
@@ -83,6 +89,8 @@ while [ $# -gt 0 ]; do
         --hide) shift; hide=${1:-} ;;
         --order) shift; order=${1:-} ;;
         --log-level) shift; log_level=${1:-} ;;
+        --pedals) shift; pedals=${1:-} ;;
+        --pedal-set) shift; pedal_set=${1:-} ;;
         -h|--help) sed -n '2,/^# Once before/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         --) shift; game=("$@"); break ;;
         -*) echo "wheelbri.sh: unknown option $1 (see --help)" >&2; exit 2 ;;
@@ -194,12 +202,33 @@ elif [ -n "$order" ]; then
     echo "wheelbri.sh: --order $order_asked: the $target has one button order only (ignored)" >&2
 fi
 # The log level: --log-level, else the app's Logs tab Level (app.ini [app] log_level; warn is the config's own, so
-# nothing changes), into a copy of the config ([logging] level). The service hands it on to wheelbri-uhid and the shim.
+# nothing changes), to the service's --log-level: the config file stays the app's, so its changes reach the game while
+# it runs. The service hands it on to wheelbri-uhid and the shim.
 [ -n "$log_level" ] || { log_level=$(app_setting log_level); [ "$log_level" = warn ] && log_level=; }
 case "$log_level" in
+    ''|warn|info|debug|trace) ;;
+    *) echo "wheelbri.sh: --log-level $log_level: expected warn, info, debug or trace (ignored)" >&2; log_level= ;;
+esac
+# The TMX's pedal mode and the RGT's pedal set, into a copy of the config.
+case "$pedals" in
     '') ;;
-    warn|info|debug|trace) [ -f "$config" ] && config_with logging level "$log_level" "$state/wheelbri-$target-run.ini" ;;
-    *) echo "wheelbri.sh: --log-level $log_level: expected warn, info, debug or trace (ignored)" >&2 ;;
+    normal|swapped)
+        if [ "$target" = tm_tmx ]; then
+            [ -f "$config" ] && config_with tm_tmx pedals "$pedals" "$state/wheelbri-$target-run.ini"
+        else
+            echo "wheelbri.sh: --pedals $pedals: for the TMX only (ignored)" >&2
+        fi ;;
+    *) echo "wheelbri.sh: --pedals $pedals: expected normal or swapped (ignored)" >&2 ;;
+esac
+case "$pedal_set" in
+    '') ;;
+    clutch|levers)
+        if [ "$target" = tm_rgt ]; then
+            [ -f "$config" ] && config_with tm_rgt pedal_set "$pedal_set" "$state/wheelbri-$target-run.ini"
+        else
+            echo "wheelbri.sh: --pedal-set $pedal_set: for the RGT only (ignored)" >&2
+        fi ;;
+    *) echo "wheelbri.sh: --pedal-set $pedal_set: expected clutch or levers (ignored)" >&2 ;;
 esac
 # The shim's settings to put into the game's folder: WheelBri's, presenting the target (target_profile).
 shim_ini="$configs/wheelbri-shim.ini"
@@ -585,6 +614,7 @@ start() {
     else
         local args=(--config "$config" --stop-file "$service_stop")
         [ "$ui" = 1 ] && args+=(--ui)
+        [ -n "$log_level" ] && args+=(--log-level "$log_level")
         # This script starts wheelbri-uhid itself: the service then applies game profiles (NFS 2015's pedals) as
         # with --virtual-wheel. Without it the service leaves them to the shim, which Mode Virtual does not have.
         [ "$mode" = uhid ] && args+=(--virtual-wheel-outside)

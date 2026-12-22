@@ -32,6 +32,7 @@ struct SessionOptions {
     bool ui = false;
     bool ffbTest = false;
     std::string oldFiles;                       // --old-files: overrides [retention] old_files
+    std::string logLevel;                       // --log-level: overrides [logging] level (wheelbri.sh)
     std::string stopFile;                       // --stop-file: stop when this file appears
     bool virtualDevice = false;                   // --virtual-wheel: our own driver's G920 (driver/)
     bool uhid = false;                          // Linux --virtual-wheel: wheelbri-uhid's G920 (tools/uhid)

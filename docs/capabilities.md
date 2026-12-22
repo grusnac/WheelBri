@@ -10,7 +10,8 @@ A one-page list. How to use each: [user-guide.md](user-guide.md).
   (Linux: 80, the kernel's limit). Built and tested with a Moza R3; other wheels should work but are untried.
 - **Two Modes**:
   - **Virtual**: a virtual wheel (the Target) every game sees, with your rig hidden from games while it runs (Windows 11:
-    WheelBri's own drivers; Linux: `/dev/uhid`). Works with modern games.
+    WheelBri's own drivers, for every program; Linux: `/dev/uhid`, the rig hidden from each game started with
+    WheelBri's launch option). Works with modern games.
   - **Shim**: a `dinput8.dll` next to one game's `.exe`, for older DirectInput games; 32 and 64-bit; chains another
     mod's `dinput8.dll` (ReShade, Widescreen Fix) instead of overwriting it; works next to the Ultimate ASI Loader.
     The only Mode on Windows 8.1 and 10.

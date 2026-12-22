@@ -142,7 +142,8 @@ tar -xzf wheelbri-linux-x86_64.tar.gz -C ~
 ```
 
 Log out and in, then set up the rig in `~/wheelbri/bin/wheelbri` and add the game's Steam launch option
-([user-guide.md](docs/user-guide.md#linux-and-the-steam-deck)). Force feedback on the R3 needs Linux 6.15 or later
+([user-guide.md](docs/user-guide.md#linux-and-the-steam-deck)), also when you start WheelBri from the app: it is what
+hides your rig from the game. Force feedback on the R3 needs Linux 6.15 or later
 (`hid-universal-pidff`). Uninstall: [install.md](docs/install.md#linux-and-the-steam-deck).
 
 Next: [User guide](docs/user-guide.md).

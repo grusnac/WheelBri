@@ -1,8 +1,11 @@
 # Linux test plan (plan, 2026-11-07; sweep 2 added 2026-12-21)
 
-Status: **sweep 1 done (2026-11-07, build 1.0.1): rows 1-12 below. Sweep 2 (every Target and everything added since
-1.0.1) not run yet: [Sweep 2](#sweep-2-every-target-one-session-2026-12-21).** Not done: DiRT Rally 2.0 (no space),
-NFS Heat, Unbound, Payback (not installed).
+Status: **sweep 1 done (2026-11-07, build 1.0.1): rows 1-12 below. Sweep 2 in progress
+([Sweep 2](#sweep-2-every-target-one-session-2026-12-21)): S0, S1.1 (G920), S1.2 (G923, rows 14-15), S1.4 (TMX:
+`linux-thrustmaster-test-plan.md` rows 6-8, PEDAL MODE live too) done. Next: S1.3 G27 in ACC, Order Native
+(`wheelbri.sh --virtual --target g27 --order native --log-level debug %command%`), then S1.5 live editing, S1.6
+anti-dead zone, S2 (GRID), S3 (NFS 2015 Shim), S4 (Game Mode, kill).** Every R3 rotation in the user's mappings is
+the Target's (900; the RGT 270). Not done: DiRT Rally 2.0 (no space), NFS Heat, Unbound, Payback (not installed).
 
 Rig: Moza R3 base and pedals with the clutch add-on (VID/PID 0x346E/0x0005 for the base); since sweep 1 also the Moza
 HGP shifter (346e:001e) and HBP handbrake (346e:001f), each through the base or over its own USB.
@@ -13,12 +16,12 @@ From the Results below, `linux-thrustmaster-test-plan.md` and CHANGELOG (1.0.2 t
 
 | Target | Proven on the Deck | Not tried on Linux |
 |---|---|---|
-| G920 | ACC Virtual; NFS 2015 Virtual and Shim; Game Mode; crash | Xbox button; H-pattern gears; live editing |
-| G923 | ACC Virtual; Game Mode | Mode Shim; Xbox button; H-pattern gears (TrueForce: Windows only) |
+| G920 | ACC Virtual, Xbox button; NFS 2015 Virtual and Shim; Game Mode; crash | H-pattern gears; live editing |
+| G923 | ACC Virtual, Xbox button; Game Mode | Mode Shim; H-pattern gears (TrueForce: Windows only) |
 | G25 | ACC Virtual (both Orders); GRID Virtual and Shim; Game Mode | Sequential mode; H-pattern from the HGP; GRID replay controls (Game file); handbrake |
 | G27 | ACC Virtual (Order Native) | Order Logitech; Mode Shim; H-pattern from the HGP |
-| RGT | nothing | everything: `linux-thrustmaster-test-plan.md` |
-| TMX + TH8A + TSS | nothing | everything: `linux-thrustmaster-test-plan.md` |
+| RGT | GRID Virtual and Shim, both PEDAL SETs, Game file; Game Mode; kill | ACC (the RGT has no ACC preset) |
+| TMX + TH8A + TSS | ACC Virtual, Xbox button, PEDAL MODE at start (`--pedals`) and while running | TH8A, TSS in a game; Game Mode: `linux-thrustmaster-test-plan.md` |
 
 Added since sweep 1 (1.0.1), never run on Linux, every Target:
 
@@ -30,7 +33,7 @@ Added since sweep 1 (1.0.1), never run on Linux, every Target:
 | Anti-dead zone, Combined pedals | 1.0.3 | Mode Virtual: `--virtual-wheel-outside` |
 | Game file (GRID replay controls, RGT friction) | 1.0.5 | the file is in the game's folder (`steamapps/common/Grid`), not the prefix |
 | Centring spring played as a force (not a spring effect) | Unreleased | changed after the GRID rows 6, 7, 12 |
-| Live editing while a game runs | Unreleased | the launch option starts the service without a window (`--ui` adds it) |
+| Live editing while a game runs | Unreleased | the launch option starts the service without a window (`--ui` adds it); the run uses the app's own mapping file unless `--order` (not the mapping's), `--pedals` or `--pedal-set` |
 | Xbox button (G920, G923, TMX) | Unreleased | |
 | G25 sequential mode | Unreleased | |
 | One log file set per Start | 1.0.3 | |
@@ -172,6 +175,8 @@ first-run step (`OpenAL\oalinst.exe`) had not run in the prefix. Fix: run it the
 | 11 | Deck, Game Mode | NFS 2015 | G920 | Shim (64-bit) | yes (user) | yes; Deck controls work through the menus (user) | yes (user) | yes: quit, and once Steam's Exit game (wheelbri.sh: game ended 130, service stopped, shim taken out) | Launch option only |
 | 12 | Deck, Game Mode | Race Driver: GRID | G25 | Virtual | yes: wheel and pedals, once the game's controls were switched from the secondary controller to the primary, where the wheel is listed (user) | yes; Deck controls work (user) | yes (user) | yes (virtual G25 removed, service stopped) | First runs: no wheel input though telemetry run 48 showed steering sent (`out_steer` 20556..47145) and 82 force packets from the game: the game's controls were on the other controller (set up or picked earlier, user), not a WheelBri fault. A retry at 18:20 did not count: the R3 had dropped at 18:09:48 and not come back (kernel log) |
 | 13 | Deck | ACC | G920 | Virtual | yes: steering lock to lock (R3 at 270 deg in Moza's app), throttle, brake; clutch 0 to max in the game's settings (telemetry: every `out_*` 0..65535) | yes: D-pad, A/B/X/Y, paddles (user). Xbox (rig MENU, button 37) reaches the game as the G920's button 11 (telemetry raw bit 37 -> `out_buttons` 0x400, 24 rows); ACC does nothing with it | yes, as before (user); 116354 packets, 0 failed; constant and damper | yes (wheelbri.sh log: game ended 13:13:56, virtual G920 removed, service stopped) | S1.1, 1.0.5 `f04892d`. Launch option `wheelbri.sh --virtual --target g920 %command%`. The service log stays empty: a launch-option run logs at the config's level (warn), not the Logs tab's |
+| 14 | Deck | ACC | G923 | Virtual | yes: ACC's G923 preset; steering lock to lock (R3 at 270: `my-g923.ini` `target_rotation_deg = 270`, service log "rotation 270 deg, set on the wheel too"; ACC's G923 entry assumes 900, so the steering was about 3x quick), throttle, brake; clutch sent but unused in ACC (telemetry: every `out_*` 0..65535) | yes: D-pad, A/B/X/Y, paddles (user). Xbox (rig MENU, button 37) reaches the game as the G923's button 11 (telemetry raw bit 37 -> `out_buttons` 0x400, 68 rows); ACC does nothing with it, in menus or driving | yes (user); 161941 packets, 0 failed, watchdog 0%; constant and damper | yes (wheelbri.sh log: game ended 16:22:36 code 0, virtual G923 removed, service stopped) | S1.2, code of `7ae4995`. Launch option `wheelbri.sh --virtual --target g923 --log-level debug %command%`; service log at debug, no warnings or errors |
+| 15 | Deck | ACC | G923 | Virtual | yes: steering now at 900 (`my-g923.ini` back to 900; service log "rotation 900 deg, set on the wheel too"); feels right, like the RGT in GRID (user): the quick steering of row 14 was the 270 | as row 14 | yes (user) | yes (wheelbri.sh log: game ended 19:26:18 code 0) | S1.2 again, code of this branch: the run on `my-g923.ini` itself (`--log-level` to the service, no copy). Closed: the G923 steering issue |
 
 ## Sweep 2: every Target, one session (2026-12-21)
 
@@ -201,8 +206,10 @@ ACC has no H-pattern shifter (gears up / down only): the H-pattern gears are in 
 2. G923 Virtual: as point 1 (Xbox button too).
 3. G27 Virtual, Order Native (ACC's presets read the wheel's own numbers): inputs, buttons.
 4. TMX: `linux-thrustmaster-test-plan.md` steps 1 and 3 (Xbox button too).
-5. Live editing (G920, game running, launch option with `--ui`): change a button, Combined pedals, steering rotation;
-   the game gets each at once; after quit the change is still in the Mapping tab.
+5. Live editing (G920, game running, launch option with `--log-level debug`, no `--pedals` or `--order`): in the app
+   (`bin/wheelbri`, Mapping tab, Target G920) change a button, Combined pedals, steering rotation; the game gets each
+   at once (service log: the config read again); after quit the change is still in the Mapping tab. Needs the build
+   where `wheelbri.sh` passes `--log-level` to the service instead of copying the config.
 6. Anti-dead zone 20% on the Mapping tab: the Live tab shows the jump off centre; back to 0.
 
 ### S2: Race Driver: GRID (G25, G27, RGT)

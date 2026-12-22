@@ -1364,12 +1364,13 @@ int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const 
 
 }  // namespace
 
-// The config, with --old-files applied and the rig's wheel when it names none.
+// The config, with --old-files and --log-level applied and the rig's wheel when it names none.
 LoadedConfig wheelbri::service::loadForRun(const Options& options) {
     LoadedConfig loaded = loadConfig(options.configPath);
     if (!options.oldFiles.empty()) {
         loaded.config.retention.action = *wheelbri::parseOldFilesAction(options.oldFiles);
     }
+    if (wheelbri::logging::isValidLevel(options.logLevel)) loaded.config.logging.level = options.logLevel;
 #if defined(_WIN32)
     // Only when running as Administrator: the config is a file any program of the user can edit, so it must not choose
     // where the Administrator writes; log and telemetry files then only go under the user's WheelBri folders. A
