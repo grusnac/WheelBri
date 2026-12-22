@@ -12,6 +12,17 @@ Test only through the app's normal flow: pick the Target, set the mapping, Start
 
 Decided (2026-12-22): the G923 is tested only in a game that uses TrueForce.
 
+| Target | Main game | Second game |
+|---|---|---|
+| **G920** | DiRT Rally 2.0 | GRID (2019), ACC |
+| **G923** | DiRT Rally 2.0 | ACC (both also do TrueForce) |
+| **G25** | Race Driver: GRID | DiRT Rally 2.0, GRID Autosport |
+| **G27** | DiRT Rally 2.0 | GRID Autosport |
+| **RGT** | Race Driver: GRID | GRID Autosport |
+| **TMX + TH8A + TSS** | DiRT Rally 2.0 | GRID (2019) |
+
+The main games, with the Mode to test and why:
+
 | Target | Game | Mode | Why this game |
 |---|---|---|---|
 | G923 | DiRT Rally 2.0 | Virtual | its own preset, and TrueForce |
