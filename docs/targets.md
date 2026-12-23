@@ -63,7 +63,7 @@ No button order has been checked against a real wheel.
   driver is supported once its files are copied into place by hand, at about half the force
   ([target-tmx.md](target-tmx.md#force-feedback)).
 
-  Linux: the kernel's HID PID driver, for every Target (the RGT and TMX not yet tested there).
+  Linux: the kernel's HID PID driver, for every Target.
 
 ## Changing a Target's layout
 

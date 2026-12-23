@@ -25,7 +25,8 @@ G920 only, by themselves while the game runs.
 - **Mode Shim:** not supported by the game; use Mode Virtual.
 - **Target TMX:** its preset is in the list; the game has no H-pattern shifter or handbrake, so the TH8A and TSS
   are not used here.
-- **Linux:** runs under Proton with Mode Virtual, all four Targets (Steam Deck, Game Mode too).
+- **Linux:** runs under Proton with Mode Virtual, all four Targets and the TMX
+  (Steam Deck, Game Mode too).
 - **TrueForce (Target G923, Windows):** ACC then plays its TrueForce force on your wheel. It sends no damping, as to
   a real G923.
   - The Mapping tab's **TrueForce: On** (under Target), and in `my-g923.ini` `[steering] target_rotation_deg` at the

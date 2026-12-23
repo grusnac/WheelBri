@@ -45,8 +45,8 @@ Two Modes:
 | Steam Deck (SteamOS 3.8, Proton), Mode Shim | **works** in NFS 2015 (G920) and Race Driver: GRID (G25, 32-bit), Game Mode too |
 | Linux, not tried | DiRT Rally 2.0, NFS Heat, Unbound, Payback |
 | Windows 8.1 and 10 (Mode Shim only) | built, **not yet tried** |
-| Target RGT (Thrustmaster), Windows 11 | **works** in Race Driver: GRID, Mode Virtual: a lap driven, force feedback as with the G25 once the Games tab put the G25's friction in GRID's file (GRID's own RGT preset swings a low-friction wheel lock to lock); Mode Shim, its levers and other games **not yet tried** |
-| Target TMX (Thrustmaster), Windows 11 | **works** in DiRT Rally 2.0, GRID (2019) and ACC, Mode Virtual, with its TH8A shifter and TSS Handbrake in DiRT Rally 2.0 and GRID; NFS Heat in Mode Virtual and Mode Shim; with Thrustmaster's own driver (manual steps) its force feedback plays at about half strength; Linux **not yet tried** |
+| Target RGT (Thrustmaster), Windows 11 | **works** in Race Driver: GRID, Mode Virtual: a lap driven, force feedback as with the G25 once the Games tab put the G25's friction in GRID's file (GRID's own RGT preset swings a low-friction wheel lock to lock); Mode Shim, its levers and other games **not yet tried**; on the Steam Deck in GRID, Mode Virtual (Game Mode too), Mode Shim and its levers |
+| Target TMX (Thrustmaster), Windows 11 | **works** in DiRT Rally 2.0, GRID (2019) and ACC, Mode Virtual, with its TH8A shifter and TSS Handbrake in DiRT Rally 2.0 and GRID; NFS Heat in Mode Virtual and Mode Shim; with Thrustmaster's own driver (manual steps) its force feedback plays at about half strength; on the Steam Deck in ACC, Mode Virtual, Game Mode too (its TH8A and TSS Handbrake **not yet tried** in a game there) |
 | Button orders | from public sources; **not yet checked on real wheels** (the RGT's rim buttons: not known) |
 | G25 sequential mode (SHIFTER, Mode switch) | **works** in Race Driver: GRID (Windows 11); in the tests (emulated rig, both orders) |
 
