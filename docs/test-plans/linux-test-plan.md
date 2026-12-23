@@ -3,7 +3,7 @@
 Status: **sweep 1 done (2026-11-07, build 1.0.1): rows 1-12 below. Sweep 2 in progress
 ([Sweep 2](#sweep-2-every-target-one-session-2026-12-21)): S0, S1.1 (G920), S1.2 (G923, rows 14-15), S1.3 (G27, row 16), S1.4 (TMX:
 `linux-thrustmaster-test-plan.md` rows 6-8, PEDAL MODE live too) done. Row 16's "steering 60-70%" was the
-car's lock (540, full at 270 deg each side), not WheelBri. S1.5 (live editing, row 17), S1.6 (anti-dead zone, row 18), S2.1, S2.2 (Remove skipped: user, 2026-12-23), S2.3-S2.5 (rows 19-22) done; S2.6 dropped (GRID has no G27 preset); S2.7 and S4.1's RGT run done (`linux-thrustmaster-test-plan.md` rows 2-5). Next: S3 (NFS 2015, G923 Shim), S4.1's TMX run in Game Mode (ACC), S4.2 (kill with the spring on, G25 in GRID).** Every R3 rotation in the user's mappings is
+car's lock (540, full at 270 deg each side), not WheelBri. S1.5 (live editing, row 17), S1.6 (anti-dead zone, row 18), S2.1, S2.2 (Remove skipped: user, 2026-12-23), S2.3-S2.5 (rows 19-22) done; S2.6 dropped (GRID has no G27 preset); S2.7 and S4.1's RGT run done (`linux-thrustmaster-test-plan.md` rows 2-5). S3 dropped: NFS 2015 does not use the G923 (row 23). Next: S4.1's TMX run in Game Mode (ACC), S4.2 (kill with the spring on, G25 in GRID).** Every R3 rotation in the user's mappings is
 the Target's (900; the RGT 270). Not done: DiRT Rally 2.0 (no space), NFS Heat, Unbound, Payback (not installed).
 
 Rig: Moza R3 base and pedals with the clutch add-on (VID/PID 0x346E/0x0005 for the base); since sweep 1 also the Moza
@@ -183,6 +183,7 @@ first-run step (`OpenAL\oalinst.exe`) had not run in the prefix. Fix: run it the
 | 20 | Deck | Race Driver: GRID | G25 (Order Logitech) | Virtual, Games tab **Add** | | yes: the flashback from the wheel: X jumps in, Y leaves, A pauses, D-pad rewinds and fast-forwards, paddles change camera (user); telemetry: G25 17 (X) and 16 (Y) sent | yes, 8754 packets, 0 failed (spring set to 0% at 16:28:11) | yes (game ended 16:32:30 code 0) | S2.2. Add at 16:27:51 on Linux: "put 12 lines into .../Grid/ActionMap/actionMapPreset1.xml (the original is kept as ...before-wheelbri)"; the file differs from the original by those 12 lines. Remove not tested: it does not test the emulator (user, 2026-12-23); the replay set stays in GRID's file |
 | 21 | Deck | Race Driver: GRID | G25 (Order Logitech) | Virtual (app Start, then the launch option) | HGP through the base (rig 112-118): S2.3 H-pattern, gear by gear R to 6 (user), each reaching the game as the G25's Gear R, 1-6 (telemetry 20:00:47-20:04:18); GRID set to manual (user) | S2.4, app only: Mode switch at 20:00:45 "H-pattern now", saved (`shifter = h_pattern`); the next Start (20:08:44) came up H-pattern (kept over a Start); Mode switch again at 20:08:46: Sequential, saved; in the game: row 22. S2.5: HBP lever (rig axis 7) on R Wheel, GRID's handbrake button, as the Games tab's `grid.button_6_or = axis 7 > 100%`: the lever reached its end, R Wheel sent (106 rows) | yes, 24965 packets, 0 failed | yes (game ended 20:07:40 code 0) | Handbrake felt in the game: user to confirm. 100% fires only at the lever's very end; 30-50% is the usual point |
 | 22 | Deck | Race Driver: GRID | G25 (Order Logitech), Sequential | Virtual (app Start, then the launch option) | | Sequential from Start (20:11:04): rig P (Shifter +) sent as Gear 1, rig N (Shifter -) as Gear 2, nothing else (telemetry 20:12:05-20:12:16); in GRID only 1st and 2nd (user): GRID's G25 preset (`actionMapPreset1.xml`) has Gear Up / Down on the paddles and reads Gear 1 / 2 as 1st / 2nd, as with a real G25 | | | S2.4: WheelBri as designed. Decided (user, 2026-12-23): Sequential stays as the real G25 (CLAUDE.md "Decided"); in GRID bind Gear Up / Down to the stick in the game (games.md) |
+| 23 | Deck | NFS 2015 | G923 | Shim (64-bit), then Virtual | not used by the game (user: it lists only the Deck's pad and the keyboard) | | | yes (shim taken out, 20:26:05; virtual G923 removed, 20:29:18) | S3. Shim (20:25:52): EnumDevices offered the Deck's pad (28DE:11FF) and the G923 (046D:C26E); the game read the G923's capabilities once, then set up and polled only the pad. Virtual: the game opened the G923 and sent its start-up effects (spring, damper, constant, sine; 15 changes), never a force while driving; pedals never pressed. The game's wheel support (`Update/Patch/Data/Win32/globals.sb`) names the G920, G29, T300 and T150 and a generic wheel; no G923 (2020, after the game's 2016 wheel update). Not a WheelBri fault |
 
 ## Sweep 2: every Target, one session (2026-12-21)
 
@@ -234,7 +235,7 @@ ACC has no H-pattern shifter (gears up / down only): the H-pattern gears are in 
 
 ### S3: NFS 2015 (G923 Shim)
 
-1. G923 Mode Shim (64-bit): inputs, buttons, FFB; the shim out after quit.
+1. G923 Mode Shim (64-bit): dropped, NFS 2015 does not use the G923 (row 23); the G920 is its Target (rows 8-11).
 
 ### S4: Game Mode and robustness
 

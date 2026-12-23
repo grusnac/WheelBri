@@ -63,6 +63,8 @@ G920 only, by themselves while the game runs.
 - **Known:** changed wheel controls show `NFS 2015: RESET ITS WHEEL CONTROLS`. Force feedback is sometimes off at the
   start of a race (`GAME FFB OFF: ALT-TAB`): Alt+Tab out and back. Keyboard button prompts, no rev lights.
 - **Linux:** both Modes under Proton (Steam Deck, Game Mode too).
+- **Target G923:** not used by the game in either Mode. Its wheel support knows the G920, G29, T300 and T150; it
+  takes another controller (the Deck's pad) instead. Use the G920.
 
 ## NFS Payback
 
