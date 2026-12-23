@@ -109,6 +109,43 @@ TEST(DeviceProfile, FactoryKnowsBuiltInProfiles) {
     EXPECT_EQ(makeProfile("t300"), nullptr);
 }
 
+// decode is encode's inverse on every target (to one unit of its range), whichever end its pedals rest at.
+TEST(DeviceProfile, DecodeReadsBackWhatEncodeWrote) {
+    for (const char* name : {"g920", "g923", "g25", "g27", "tm_rgt", "tm_tmx"}) {
+        SCOPED_TRACE(name);
+        const auto profile = makeProfile(name);
+        ASSERT_NE(profile, nullptr);
+        for (const float v : {0.0F, 0.2F, 0.5F, 0.73F, 1.0F}) {
+            WheelState state;
+            state.steering = v * 2.0F - 1.0F;
+            state.throttle = v;
+            state.brake = 1.0F - v;
+            state.clutch = v;
+            state.leftLever = v;
+            state.rightLever = 1.0F - v;
+            state.handbrake = v;
+            state.buttons = 0x5U;
+            state.hat = 2;
+            const TargetReport report = profile->encode(state);
+            const WheelState back = profile->decode(report);
+            constexpr float kUnit = 1.0F / 1000.0F;   // every range here has well over 1000 units
+            EXPECT_NEAR(back.steering, state.steering, kUnit);
+            EXPECT_NEAR(back.throttle, state.throttle, kUnit);
+            EXPECT_NEAR(back.brake, state.brake, kUnit);
+            EXPECT_NEAR(back.clutch, state.clutch, kUnit);
+            EXPECT_NEAR(back.leftLever, state.leftLever, kUnit);
+            EXPECT_NEAR(back.rightLever, state.rightLever, kUnit);
+            EXPECT_NEAR(back.handbrake, state.handbrake, kUnit);
+            EXPECT_EQ(back.buttons, report.buttons);
+            EXPECT_EQ(back.hat, report.hat);
+        }
+        // Combined pedals at rest: the throttle's axis in the middle reads as half pressed, as the game sees it.
+        const WheelState combined = profile->decode(withCombinedPedals(profile->encode(WheelState{})));
+        EXPECT_NEAR(combined.throttle, 0.5F, 0.001F);
+        EXPECT_NEAR(combined.brake, 0.5F, 0.001F);
+    }
+}
+
 TEST(DeviceProfile, G25IsTheNativeModeWheel) {
     const DeviceProfile profile(g25Spec());
     EXPECT_EQ(profile.identity().shortName, "G25");

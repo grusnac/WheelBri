@@ -26,7 +26,8 @@ namespace wheelbri::service {
 // what the real one has printed there (A, LSB, the View / Menu / Xbox symbols, the gears); beside it the rig's label
 // for what drives it (Rig tab, [button_labels]), or the target's own name when that control has none; a control
 // nothing drives is faint. On the right, what is pressed now ("yours -> target"). It shows what the game
-// gets (the mapped report), not the rig's raw input: the List view (MappingView's live page) has that.
+// gets (Pipeline::publishedState: the anti-dead zone, combined pedals, the RGT's mode, the TMX's swap and the game's
+// pedal layout applied; buttons by name), not the rig's raw input: the List view (MappingView's live page) has that.
 //
 // Every target has a picture (hasPicture), drawn from the maker's front views of the real wheel; MappingView keeps its
 // List view for a profile without one.

@@ -19,6 +19,13 @@ std::int32_t lerp(const AxisRange& range, const float fraction) {
     return static_cast<std::int32_t>(std::lround(range.min + span * static_cast<double>(fraction)));
 }
 
+// lerp's inverse: where `value` sits in `range`, 0..1 (clamped; an empty range: 0).
+float fractionOf(const AxisRange& range, const std::int32_t value) {
+    const double span = static_cast<double>(range.max) - static_cast<double>(range.min);
+    if (span == 0.0) return 0.0F;
+    return static_cast<float>(std::clamp((static_cast<double>(value) - range.min) / span, 0.0, 1.0));
+}
+
 // The G25's and G27's native button order (DeviceProfileSpec::nativeButtonOrder, kG25Buttons, kG27Buttons): for each
 // button as named (Logitech's driver's order), its place in the wheel's own HID order.
 const std::vector<std::uint8_t> kG25NativeOrder = {
@@ -149,6 +156,20 @@ TargetReport DeviceProfile::encode(const WheelState& state) const {
     return report;
 }
 
+WheelState DeviceProfile::decode(const TargetReport& report) const {
+    WheelState state;
+    state.steering = fractionOf(spec_.steeringRange, report.steering) * 2.0F - 1.0F;
+    state.throttle = decodePedal(report.throttle);
+    state.brake = decodePedal(report.brake);
+    state.clutch = decodePedal(report.clutch);
+    state.leftLever = decodePedal(report.leftLever);
+    state.rightLever = decodePedal(report.rightLever);
+    state.handbrake = decodePedal(report.handbrake);
+    state.buttons = report.buttons;
+    state.hat = report.hat;
+    return state;
+}
+
 TargetReport withRgtMode(TargetReport report, const RgtMode mode) {
     constexpr std::int32_t kRest = 65535;   // the RGT's pedals and levers rest at the top
     const bool levers = mode.pedalSet == RgtPedalSet::Levers;
@@ -252,6 +273,11 @@ std::string_view DeviceProfile::buttonName(const std::size_t index) const {
 std::int32_t DeviceProfile::encodePedal(const float travel) const {
     const float clamped = std::clamp(finiteOr(travel, 0.0F), 0.0F, 1.0F);   // not a number: released
     return lerp(spec_.pedalRange, spec_.pedalsReleasedAtMax ? 1.0F - clamped : clamped);
+}
+
+float DeviceProfile::decodePedal(const std::int32_t value) const {
+    const float fraction = fractionOf(spec_.pedalRange, value);
+    return spec_.pedalsReleasedAtMax ? 1.0F - fraction : fraction;
 }
 
 DeviceProfileSpec g920Spec() {

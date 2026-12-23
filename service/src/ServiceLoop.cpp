@@ -201,8 +201,8 @@ void ServiceLoop::handFrame() {
     UiFrame& frame = shared_.frame;
     frame.raw = pipeline_.lastRaw();
     frame.inputs = pipeline_.lastInputs();
-    frame.state = pipeline_.lastState();
-    frame.report = pipeline_.lastReport();
+    frame.state = pipeline_.publishedState();   // what the game reads: the Live tab shows that
+    frame.report = pipeline_.publishedReport();
     frame.ffb.reset();
     if (ffb_ != nullptr) {
         frame.ffb.emplace(ffb_->controller());

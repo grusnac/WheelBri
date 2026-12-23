@@ -158,6 +158,9 @@ public:
 
     [[nodiscard]] virtual const DeviceIdentity& identity() const = 0;
     [[nodiscard]] virtual TargetReport encode(const WheelState& state) const = 0;
+    // A report's axes back as a WheelState, encode's inverse to the nearest unit: what the game reads, as the Live tab
+    // draws it. Buttons and hat as the report has them.
+    [[nodiscard]] virtual WheelState decode(const TargetReport& report) const = 0;
 
     // Label printed on the emulated wheel for a target button (0-based), or empty if it has none.
     // For display and logs only; nothing is decided by it.
@@ -267,6 +270,7 @@ public:
 
     [[nodiscard]] const DeviceIdentity& identity() const override { return spec_.identity; }
     [[nodiscard]] TargetReport encode(const WheelState& state) const override;
+    [[nodiscard]] WheelState decode(const TargetReport& report) const override;
     [[nodiscard]] std::string_view buttonName(std::size_t index) const override;
     [[nodiscard]] std::size_t buttonCount() const override { return spec_.buttonNames.size(); }
     [[nodiscard]] std::size_t reportedButtonCount() const override;
@@ -288,6 +292,7 @@ public:
 
 private:
     [[nodiscard]] std::int32_t encodePedal(float travel) const;
+    [[nodiscard]] float decodePedal(std::int32_t value) const;
 
     DeviceProfileSpec spec_;
     std::uint32_t buttonMask_ = 0;   // the named buttons: only they reach the game

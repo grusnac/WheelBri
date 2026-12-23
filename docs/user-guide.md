@@ -95,7 +95,8 @@ them apart (ACC) sees throttle and brake both half pressed at rest.
 **Anti-dead zone** (every Target, 0 = off by default): for games that ignore the first part of the turn each way
 (old NFS games). As soon as the wheel leaves the centre, the game gets this much steering (0 to 50%), and the rest of
 the turn is scaled to fit, so full lock stays full lock. Set it at or just under the game's dead zone: above it, the
-car twitches as the wheel crosses the centre. Best set per game (Games tab).
+car twitches as the wheel crosses the centre. Best set per game (Games tab). The Live tab shows the steering the
+game gets.
 
 **G25 and G27 only:**
 

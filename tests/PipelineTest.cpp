@@ -142,6 +142,37 @@ TEST(Pipeline, AntiDeadZoneChangesOnlyWhatTheGameReads) {
     EXPECT_EQ(publisher.packets.back().report.steering, pipeline.lastReport().steering);
 }
 
+// The Live tab's view (publishedState, publishedReport): the axes as the game reads them, the buttons by name.
+TEST(Pipeline, PublishedStateIsWhatTheGameReads) {
+    FakeSource source;
+    RecordingPublisher publisher;
+    const Mapper mapper{MapperConfig{}};   // the G25's button 0 from the wheel's button 0
+    const DeviceProfile profile(g25Spec());
+    Pipeline pipeline(source, mapper, profile, publisher);
+
+    source.next.axes[0] = 0.02F;
+    source.next.buttons = SourceButtons::fromBits(1U);
+    pipeline.setAntiDeadZone(20.0F);
+    pipeline.setCombinedPedals(true);
+    pipeline.setButtonOrder(ButtonOrder::Native);
+    ASSERT_TRUE(pipeline.tick());
+
+    const WheelState shown = pipeline.publishedState();
+    EXPECT_NEAR(shown.steering, withAntiDeadZone(pipeline.lastState().steering, 20.0F), 0.001F);
+    EXPECT_NEAR(pipeline.lastState().steering, 0.02F, 0.001F);   // the mapped state stays the wheel's
+    EXPECT_NEAR(shown.throttle, 0.5F, 0.001F);   // combined: both pedals' axes rest in the middle
+    EXPECT_NEAR(shown.brake, 0.5F, 0.001F);
+    EXPECT_EQ(shown.buttons, pipeline.lastState().buttons);   // by name, not the native order the game gets
+    EXPECT_EQ(shown.hat, pipeline.lastState().hat);
+
+    const TargetReport report = pipeline.publishedReport();
+    EXPECT_EQ(report.steering, pipeline.lastPublished().steering);
+    EXPECT_EQ(report.throttle, pipeline.lastPublished().throttle);
+    EXPECT_EQ(report.brake, kPedalMiddle);
+    EXPECT_EQ(report.buttons, pipeline.lastReport().buttons);
+    EXPECT_NE(pipeline.lastPublished().buttons, pipeline.lastReport().buttons);   // the native order moved it
+}
+
 // The RGT's mode (setRgtMode): the published pedals are the mode's, combined pedals do not apply; lastReport() as
 // mapped. Off again with nullopt.
 TEST(Pipeline, TheRgtModeDecidesItsPedals) {

@@ -13,8 +13,8 @@
 //
 // [steering] anti_deadzone (the Mapping tab, every game); a game's profile ([steering] anti_deadzone) and the user's
 // value for it ([game_tuning] <game>.anti_deadzone) win while that game runs. Applied by the service to what the game
-// reads only (Pipeline::setAntiDeadZone): the window and telemetry's steer show the wheel as mapped, out_steer what the
-// game got. Not a dead zone or a curve of WheelBri's own: it makes up for the game's.
+// reads only (Pipeline::setAntiDeadZone): telemetry's steer shows the wheel as mapped; the Live tab and out_steer what
+// the game got. Not a dead zone or a curve of WheelBri's own: it makes up for the game's.
 namespace wheelbri {
 
 inline constexpr float kAntiDeadZoneMaxPercent = 50.0F;
