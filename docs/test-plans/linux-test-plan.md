@@ -3,7 +3,7 @@
 Status: **sweep 1 done (2026-11-07, build 1.0.1): rows 1-12 below. Sweep 2 in progress
 ([Sweep 2](#sweep-2-every-target-one-session-2026-12-21)): S0, S1.1 (G920), S1.2 (G923, rows 14-15), S1.3 (G27, row 16), S1.4 (TMX:
 `linux-thrustmaster-test-plan.md` rows 6-8, PEDAL MODE live too) done. Row 16's "steering 60-70%" was the
-car's lock (540, full at 270 deg each side), not WheelBri. S1.5 (live editing, row 17), S1.6 (anti-dead zone, row 18), S2.1, S2.2 (Remove skipped: user, 2026-12-23), S2.3-S2.5 (rows 19-22) done. Next: S2.6 (G27), S2.7 (RGT) (GRID): app Start, Target G25, Order Logitech, launch option `wheelbri.sh --log-level debug %command%`; then S3 (NFS 2015 Shim), S4 (Game Mode, kill).** Every R3 rotation in the user's mappings is
+car's lock (540, full at 270 deg each side), not WheelBri. S1.5 (live editing, row 17), S1.6 (anti-dead zone, row 18), S2.1, S2.2 (Remove skipped: user, 2026-12-23), S2.3-S2.5 (rows 19-22) done; S2.6 dropped (GRID has no G27 preset). Next: S2.7 (RGT in GRID, R3 at 270: `linux-thrustmaster-test-plan.md` step 2), app Start, launch option `wheelbri.sh --log-level debug %command%`; then S3 (NFS 2015 Shim), S4 (Game Mode, kill).** Every R3 rotation in the user's mappings is
 the Target's (900; the RGT 270). Not done: DiRT Rally 2.0 (no space), NFS Heat, Unbound, Payback (not installed).
 
 Rig: Moza R3 base and pedals with the clutch add-on (VID/PID 0x346E/0x0005 for the base); since sweep 1 also the Moza
@@ -228,7 +228,8 @@ ACC has no H-pattern shifter (gears up / down only): the H-pattern gears are in 
 4. G25 sequential mode: Mode switch button to Sequential, Shifter + / - change gear; back to H-pattern; the mode kept
    after a new Start.
 5. G25 handbrake (mapped to a button past a set point or as GRID binds it): pulls the handbrake.
-6. G27 Virtual, Order Logitech: GRID sees the G27; inputs, H-pattern.
+6. G27: dropped. GRID lists only controllers it has a preset for, and it has none for the G27 (it opened the virtual
+   G27 and sent it force feedback, but its controls showed only the Deck's pad and the keyboard: user, 2026-12-23).
 7. RGT: `linux-thrustmaster-test-plan.md` step 2 (its Game file sets too).
 
 ### S3: NFS 2015 (G923 Shim)

@@ -102,6 +102,8 @@ G920 only, by themselves while the game runs.
 ## Race Driver: GRID
 
 - **Target:** **G25**, Order Logitech (the game has its own G25 preset). Mode Shim uses the 32-bit shim.
+- **Target G27:** not listed in the game's controls: GRID offers only the controllers it has a preset for (G25, MOMO,
+  Driving Force Pro, RGT, RumblePad 2, Xbox pads), and has none for the G27. Use the G25.
 - **G25 shifter in Sequential:** GRID's G25 preset shifts up and down with the paddles and reads the stick's Gear 1
   and Gear 2 as 1st and 2nd, as with a real G25. To shift with the stick, bind Gear Up and Gear Down to it in the
   game's controls.
