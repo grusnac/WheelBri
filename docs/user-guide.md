@@ -89,7 +89,8 @@ wheel's rotation, in the wheel's own software. For a game with a dead zone of it
 **Combined pedals** (every Target but the RGT, off by default): throttle and brake on one axis, the throttle's, resting in the
 middle; the brake's axis rests in the middle. As Logitech's "Report Combined Pedals", for old games that read them so
 (NFS Underground, Most Wanted: their menus scroll by themselves otherwise). Those games have it on by themselves
-(Games tab); turn it on here only for another such game. Pressing both pedals cancels out.
+(Games tab); turn it on here only for another such game. Pressing both pedals cancels out. A game that reads
+them apart (ACC) sees throttle and brake both half pressed at rest.
 
 **Anti-dead zone** (every Target, 0 = off by default): for games that ignore the first part of the turn each way
 (old NFS games). As soon as the wheel leaves the centre, the game gets this much steering (0 to 50%), and the rest of
