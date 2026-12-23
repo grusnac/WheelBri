@@ -202,6 +202,8 @@ CMake options and outputs: the table in `docs/building.md`. Not there: the CLI's
   Invert is never taken from the Rig.
 - HidHide, ViGEm, HIDMaestro or any third-party runtime tool or driver.
 - Any SDK for the wheel's own software: WheelBri never reads or sets it.
+- The G25's Sequential mode pressing anything but Gear 1 / Gear 2, as the real G25 (not the paddles, not per game):
+  a game whose preset does not read them (GRID) is bound in the game.
 - Hiding Steam's virtual pad on the Deck, or advising to turn Steam Input off.
 - Anything privileged without the user pressing Start.
 - Advice to restart Windows for the hide filter: say close what uses the wheel, or replug it. (The installer's one

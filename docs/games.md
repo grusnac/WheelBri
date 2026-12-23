@@ -102,6 +102,9 @@ G920 only, by themselves while the game runs.
 ## Race Driver: GRID
 
 - **Target:** **G25**, Order Logitech (the game has its own G25 preset). Mode Shim uses the 32-bit shim.
+- **G25 shifter in Sequential:** GRID's G25 preset shifts up and down with the paddles and reads the stick's Gear 1
+  and Gear 2 as 1st and 2nd, as with a real G25. To shift with the stick, bind Gear Up and Gear Down to it in the
+  game's controls.
 - **Target RGT** (Mode Virtual: a lap driven, force feedback as with the G25 once its friction set is in; GRID's RGT
   preset, from the game's files, not yet checked for the rest): it reads the throttle on Rz or Slider 1
   and the brake on Y or Slider 0, and has no clutch: the layout of **5 axes** with **Levers**, where the levers are a
