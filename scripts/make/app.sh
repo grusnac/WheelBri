@@ -9,14 +9,15 @@
 # WheelBri runs: then the WheelBri Helper must run (wheelbri-helper.exe --console from an Administrator shell, for this
 # build folder).
 #
-# To start, the app needs the Target and the Mode (its other options may follow: wheelbri --help).
+# The app opens as you left it; its own options may follow (wheelbri --help).
 #
-#   scripts/make/app.sh --target g25 --mode virtual                 build everything, start as Administrator
-#   scripts/make/app.sh --test --target g25 --mode virtual          build everything, run all tests, then start
-#   scripts/make/app.sh --test-failed --target g25 --mode virtual   ... run the last run's failed tests, then start
-#   scripts/make/app.sh --as-user --target g25 --mode virtual       build and start as you (needs the helper)
-#   scripts/make/app.sh --no-start                                  only build (with --test: build and test)
-#   WE_BUILD_TYPE=Debug scripts/make/app.sh           a debug build
+#   scripts/make/app.sh                         build everything, start as Administrator
+#   scripts/make/app.sh --test                  build everything, run all tests, then start
+#   scripts/make/app.sh --test-failed           ... run the last run's failed tests, then start
+#   scripts/make/app.sh --as-user               build and start as you (needs the helper)
+#   scripts/make/app.sh --no-start              only build (with --test: build and test)
+#   scripts/make/app.sh --target g25            start it on the G25 (--mode shim: not in Mode Virtual)
+#   WE_BUILD_TYPE=Debug scripts/make/app.sh     a debug build
 
 # shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"
@@ -35,12 +36,6 @@ while [ $# -gt 0 ]; do
         *) break ;;
     esac
 done
-
-# Said before the build, not after it: the app does not start without them.
-if [ $start -eq 1 ]; then
-    case " $* " in *" --target "*) ;; *) fail "--target is missing (g25, g27, g920, g923, tm_rgt, tm_tmx), or --no-start to only build" ;; esac
-    case " $* " in *" --mode "*) ;; *) fail "--mode is missing (virtual, shim), or --no-start to only build" ;; esac
-fi
 
 cmake_build
 build_shim_x86

@@ -145,7 +145,7 @@ tar -xzf wheelbri-linux-x86_64.tar.gz -C ~
 Log out and in, then set up your rig and mapping in the app, once:
 
 ```bash
-~/wheelbri/bin/wheelbri --target g920 --mode virtual
+~/wheelbri/bin/wheelbri
 ```
 
 Each game needs a Steam launch option, which hides your real wheel from it:

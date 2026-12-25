@@ -102,11 +102,7 @@ private:
         }
         const auto* const target = given(kTarget);
         const auto* const mode = given(kMode);
-        if (target == nullptr && mode == nullptr) {
-            return "Say which wheel and mode to start with: --target and --mode are missing.";
-        }
-        if (target == nullptr) return "Say which wheel to start with: --target is missing.";
-        if (mode == nullptr) return "Say which mode to start with: --mode is missing.";
+        if (target == nullptr) return "Say which wheel the options are for: --target is missing.";
         for (const auto& [name, value] : args_.given) {
             const LaunchOption* const option = find(name);
             if (option == nullptr) return "unknown option " + name + ".";
@@ -118,7 +114,7 @@ private:
         const auto parsedTarget = ConfigPicker::parseTarget(**target);
         if (!parsedTarget) return expected(kTarget, **target, inWords(find(kTarget)->values));
         launch.target = *parsedTarget;
-        const std::string modeName = mode->value_or(std::string(find(kMode)->fallback));
+        const std::string modeName = mode != nullptr && *mode ? **mode : std::string(find(kMode)->fallback);
         const auto way = ConfigPicker::parseWay(modeName);
         if (!way) return expected(kMode, modeName, inWords(find(kMode)->values));
         launch.way = *way;
@@ -201,8 +197,9 @@ std::span<const LaunchOption> launchOptions() {
     static const std::vector<Target> all{Target::G25, Target::G27, Target::G920,
                                          Target::G923, Target::RGT, Target::TMX};
     static const std::vector<LaunchOption> options{
-        {kTarget, Value::Required, "g25|g27|g920|g923|tm_rgt|tm_tmx", "", "the wheel games see (required)", all},
-        {kMode, Value::Optional, "virtual|shim", "virtual", "how games see it (required)", all},
+        {kTarget, Value::Required, "g25|g27|g920|g923|tm_rgt|tm_tmx", "",
+         "the wheel games see; the other options need it", all},
+        {kMode, Value::Optional, "virtual|shim", "virtual", "how games see it", all},
         {kRotation, Value::Optional, "DEGREES", "", "90 to 900; the RGT 90 to 270", all},
         {kCombined, Value::None, "", "", "throttle and brake on one axis",
          {Target::G25, Target::G27, Target::G920, Target::G923, Target::TMX}},
@@ -232,10 +229,10 @@ bool takeLaunchOption(const int argc, const char* const* const argv, int& i, App
     return true;
 }
 
-AppLaunchResult parseAppLaunch(const AppLaunchArgs& args, const bool commandLine, const AppLaunchPc& pc,
+AppLaunchResult parseAppLaunch(const AppLaunchArgs& args, const bool targetNeeded, const AppLaunchPc& pc,
                                const LeftOut leftOut) {
     AppLaunchResult result;
-    if (!commandLine && !args.any()) return result;
+    if (!targetNeeded && !args.any()) return result;
     AppLaunch launch;
     const Reader reader(args, pc);
     result.error = reader.read(launch);
@@ -257,7 +254,8 @@ void applyLaunch(const AppLaunch& launch, EmulatorConfig& config) {
 }
 
 std::string appUsage() {
-    std::string text = "usage: wheelbri --target TARGET --mode MODE [options]\n";
+    std::string text = "usage: wheelbri [--target TARGET [options]]\n"
+                       "  Without options it opens as you left it.\n";
     for (const LaunchOption& option : launchOptions()) {
         const std::string values(option.values);
         text += "  " + std::string(option.name) +
@@ -269,9 +267,9 @@ std::string appUsage() {
         if (option.targets.size() < 6) text += " - " + namesOf(option.targets);
         text += "\n";
     }
-    text += "Left out: the most the wheel turns, separate pedals, no centring spring, logitech,\n"
+    text += "Left out: virtual, the most the wheel turns, separate pedals, no centring spring, logitech,\n"
             "h-pattern, no TrueForce, clutch, normal. The app keeps them as the Mapping tab's.\n"
-            "Example: wheelbri --target g25 --mode virtual --steering-rotation 540";
+            "Example: wheelbri --target g25 --steering-rotation 540";
     return text;
 }
 

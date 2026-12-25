@@ -5,7 +5,7 @@ detail. A new script sources `common.sh` and gets a line here.
 
 | Script | What |
 |---|---|
-| `app.sh` | incremental build + start the app with `--target T --mode virtual\|shim` (both needed). `--test` runs all tests first and starts nothing on a failure, `--test-failed` only the last run's failed ones, `--no-start`, `--as-user` (needs `wheelbri-helper --console`), `--config FILE` |
+| `app.sh` | incremental build + start the app as you left it (its own options may follow, as `--target T`). `--test` runs all tests first and starts nothing on a failure, `--test-failed` only the last run's failed ones, `--no-start`, `--as-user` (needs `wheelbri-helper --console`), `--config FILE` |
 | `rebuild.sh` | clean rebuild |
 | `ui.sh` | the window only |
 | `shim.sh [--off] <game folder>` | put or remove the shim |

@@ -172,6 +172,7 @@ G920 only, by themselves while the game runs.
 
 ## Reporting a game
 
-Set the Logs tab's **Level** to debug, play, and send that run's files (`wheelbri-service-...`, `telemetry-...`,
+Set the Logs tab's **Level** to debug (Linux, launch option alone: `--log-level debug`), play, and send that run's files
+(`wheelbri-service-...`, `telemetry-...`,
 `ffb-...`, and `wheelbri-shim-...` or `wheelbri-driver-...`) with the game, Target, Mode, date and what the wheel,
 pedals and buttons did.

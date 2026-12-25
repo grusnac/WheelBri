@@ -21,7 +21,8 @@ the [README](../README.md#status).
 1. **Configure once in the app**: your rig and the mapping. Only the app can do this.
 2. **Give each game a launch option** in Steam. It hides your real wheel from the game, so the game sees only the
    Target. Every game needs it, also when the app runs.
-3. **Play**, one of two ways:
+3. **Play**, one of two ways. They are separate: the app opens as you left it; the launch option alone, made for Game
+   Mode where the app's window is out of reach, says everything itself and starts from the defaults:
 
 | | With the app (recommended) | Launch option alone |
 |---|---|---|
@@ -71,11 +72,10 @@ time. The launch option says so on screen when it is missing.
 what the app saved. Without it, nothing is hidden from the game, and WheelBri's default mapping does not fit, because
 Linux numbers a wheel's axes differently from Windows, where that mapping was made.
 
-Open the app in Desktop Mode, with the Target you want games to see (`g25`, `g27`, `g920`, `g923`, `tm_rgt`,
-`tm_tmx`; [which one?](targets.md#which-one)):
+Open the app in Desktop Mode and pick the Target you want games to see ([which one?](targets.md#which-one)):
 
 ```bash
-~/wheelbri/bin/wheelbri --target g920 --mode virtual
+~/wheelbri/bin/wheelbri
 ```
 
 1. **Rig tab**: touch each control and say what it is ([how](user-guide.md#set-up-your-rig)).
@@ -90,9 +90,8 @@ Open the app in Desktop Mode, with the Target you want games to see (`g25`, `g27
 Changes are saved at once. **Each Target has a mapping of its own**: to use another Target later, pick it in the app
 and check its mapping once.
 
-From a terminal, `--target` and `--mode` are always needed, and a Target setting you leave out goes back to
-[its default](user-guide.md#the-app): add the option (`--centring-spring 50`) to keep it, or set it again in the
-Mapping tab. Your mapped controls stay as they are.
+The app opens as you left it. Started with `--target`, a Target setting you leave out goes back to
+[its default](user-guide.md#the-app); your mapped controls stay as they are.
 
 ## 2. Play
 
@@ -115,8 +114,8 @@ The app runs the virtual wheel; the launch option only hides your real wheel fro
   the game for a wheel that is not there.
 - **To change the Target**: quit the game, press Stop, pick it in the app, press Start. The launch option stays the
   same.
-- **Forgot to press Start?** The game still works: the launch option then runs WheelBri itself, with the Target,
-  settings and mapping the app has saved, and stops it when the game ends.
+- **Forgot to press Start?** The launch option then runs WheelBri itself, as [without the app](#with-the-launch-option-alone):
+  the G920 with every setting at its default, not what you picked in the app. Quit the game, press Start, play again.
 
 ### With the launch option alone
 
@@ -128,7 +127,8 @@ The app stays closed. The launch option starts WheelBri before the game and stop
 
 - **It depends on the app's configuration**: it uses your rig and your mapping for that Target, saved in the app. Set
   up each Target you name here [in the app](#1-configure-in-the-app) first.
-- **The Target's settings are not taken from the app.** One you leave out is its default, so add the ones you use:
+- **The Target and its settings are not taken from the app.** Left out, the Target is the G920 and a setting is its
+  default, so add the ones you use:
 
   ```
   ~/wheelbri/wheelbri.sh --target g25 --mode virtual --centring-spring 50 %command%
@@ -141,7 +141,7 @@ The app stays closed. The launch option starts WheelBri before the game and stop
 
 | Launch option | What the game gets |
 |---|---|
-| `wheelbri.sh %command%` | the app's running session; without one, the Target, settings and mapping the app has saved |
+| `wheelbri.sh %command%` | the app's running session; without one, the G920 with your G920 mapping, every setting at its default |
 | `wheelbri.sh --target g25 --mode virtual %command%` | the G25 with your G25 mapping, every setting at its default |
 | `wheelbri.sh --target g25 --mode virtual --button-order native %command%` | the same, with the G25's own button order (ACC) |
 | `wheelbri.sh --target tm_rgt --mode virtual --rgt-pedals levers-5 %command%` | the RGT with its two levers (map both first) |
@@ -152,7 +152,7 @@ Put `~/wheelbri/` in front of each.
 
 | Option | Left out | What it does |
 |---|---|---|
-| `--target g25\|g27\|g920\|g923\|tm_rgt\|tm_tmx` | the app's Target, else the G920 | The wheel the game sees. |
+| `--target g25\|g27\|g920\|g923\|tm_rgt\|tm_tmx` | `g920` | The wheel the game sees. |
 | `--mode virtual\|shim` (or `--virtual`, `--shim`) | `virtual`, whatever the app has | [Mode Shim](#mode-shim) must always be named. |
 | `--steering-rotation DEGREES` | 900; RGT: 270 | 90 to 900; RGT: 90 to 270. |
 | `--combined-pedals` | separate pedals | Throttle and brake on one axis. Not on the RGT. |
@@ -163,13 +163,13 @@ Put `~/wheelbri/` in front of each.
 | `--tmx-pedals normal\|swapped` | `normal` | TMX: throttle and clutch trade places. |
 | `--config FILE` | your mapping for the Target | Another mapping file. |
 | `--hide VID/PID[,VID/PID...]` | every device of your rig | What to hide from the game, e.g. `0x346E/0x0005` for a Moza R3. |
-| `--log-level warn\|info\|debug\|trace` | the Logs tab's Level | How much this run logs. |
+| `--log-level warn\|info\|debug\|trace` | `warn` | How much this run logs. |
 | `--game-folder DIR` | the folder of the game's `.exe` | Mode Shim: where the shim goes, for a game started through a launcher. |
 | `--keep-shim` | | Mode Shim: leaves the shim in the game's folder afterwards (testing). |
 | `--ui`, `--no-ui` | a window only from a terminal | Shows WheelBri's live window while the game runs, or not. |
 | `--help` | | Prints the options. |
 
-- **Without `--target`, or with `--config`**, a Target setting you leave out stays as saved, not at the default above.
+- **With `--config`**, the Target and the settings you leave out are that file's, not the defaults above.
 - **While the app's session runs**, only `--mode`, `--hide` and the shim's options count: the rest is the session's.
 - **TrueForce** (`--g923-trueforce`) works on Windows only; the G923 works here without it.
 - A wrong option is said on screen, and the game does not start.
@@ -179,8 +179,8 @@ Without `%command%`, from a terminal, `wheelbri.sh` starts WheelBri with its liv
 ## Game Mode
 
 The launch option is all it needs: WheelBri starts with the game and stops with it. Configure in Desktop Mode first,
-then use either launch option above (the short one runs what the app has saved). When something is wrong, it says so
-on screen instead of starting the game.
+then name the Target and its settings in the launch option: the app's are not used. When something is wrong, it says
+so on screen instead of starting the game.
 
 Steam's own pad is never hidden: the Deck's controls keep working in the game. Leave Steam Input on.
 
@@ -209,7 +209,7 @@ When the game does not start, the reason is on screen and in `~/.local/state/whe
 | The game lists two wheels | The launch option is missing, or no rig is saved in the app: only the rig's devices are hidden. |
 | The game sees no wheel | Playing with the app: press Start before the game, in Mode Virtual, and take `--target` out of the launch option. |
 | Wrong pedal or button | Check the mapping of *this* Target in the app; each has its own. |
-| A setting from the app has no effect | The launch option has `--target`: add the setting's option, or take `--target` out. |
+| A setting or the Target from the app has no effect | They count only while the app's session runs: press Start before the game, or add them to the launch option. |
 | No force feedback on a Moza R3 | `modinfo hid-universal-pidff`: it needs Linux 6.15 or newer. |
 | `--shim` refuses another mod's `dinput8.dll` | It is for the other processor and cannot run in that game: remove it, or use Mode Virtual. |
 

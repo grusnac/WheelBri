@@ -19,23 +19,25 @@
 # From a terminal (Desktop Mode), without a game: starts, waits for Enter or Ctrl+C, stops.
 #   ./wheelbri.sh            (the service with its --ui window)
 #
-# Options: --virtual / --shim, --target g25|g27|g920|g923|tm_rgt|tm_tmx (the game's wheel; default: the app's Mapping tab Target,
-#          else the G920), --keep-shim (leave the shim in the game's folder afterwards, for testing),
+# Options: --virtual / --shim, --target g25|g27|g920|g923|tm_rgt|tm_tmx (the game's wheel; default: g920),
+#          --keep-shim (leave the shim in the game's folder afterwards, for testing),
 #          --game-folder DIR (where --shim puts it; default: the folder of the .exe in %command%, else the Steam
 #          game's install folder),
 #          --ui / --no-ui (default: window only from a terminal), --config FILE (default: the mapping saved in
 #          the app's Mapping tab, else WheelBri's default for the target),
 #          --hide VID/PID[,VID/PID...] (the devices to hide from the game; default: every device of the active rig,
 #          set up in the app's Rig tab: bin/wheelbri),
-#          --log-level warn|info|debug|trace (what the service, wheelbri-uhid and the shim log; default: the app's
-#          Logs tab Level, else the config's),
+#          --log-level warn|info|debug|trace (what the service, wheelbri-uhid and the shim log; default: the
+#          config's, warn),
 #          --mode virtual|shim (as --virtual, --shim),
 #          and the Target's settings, for this run only, as the app's own options (without a value / left out):
 #          --steering-rotation DEGREES (90 to 900, tm_rgt 90 to 270; the most / the most),
 #          --combined-pedals (not tm_rgt; on / off), --centring-spring 0-100 (g25, g27, tm_rgt, tm_tmx; 100 / off),
 #          --button-order logitech|native (g25, g27; logitech), --g25-shifter-mode h-pattern|sequential (or h, s;
 #          h-pattern), --rgt-pedals clutch|levers-5|levers-3|levers-2 (clutch), --tmx-pedals normal|swapped (normal).
-#          "Left out" is so when --target is given; without --target, or with --config, it stays as saved in the app.
+#          With --config FILE, the Target and the settings left out are FILE's.
+#          The app's own Target, settings and Logs tab Level count only while its session runs (Start), which the game
+#          then uses; else only the rig and the mapped controls come from the app.
 #          A wrong one is said on screen, and the game does not start.
 # Once before the first use: install-udev-rules.sh (needs sudo). Logs: ~/.local/state/wheelbri.
 
@@ -68,11 +70,10 @@ else
 fi
 
 mode=uhid
-target=   # empty: the app's Target (below)
+target=   # empty: the running session's, else the G920 (below)
 config=   # empty: the target's built-in config (below)
-log_level=   # empty: the app's Logs tab Level, else the config's (below)
+log_level=   # empty: the config's
 option_problem=     # the first mistake in the options (options_ok says it on screen)
-target_named=0      # --target given
 config_named=0      # --config given
 target_options=()   # the Target's options, as wheelbri-service takes them (it checks them, below)
 ui=
@@ -97,7 +98,6 @@ while [ $# -gt 0 ]; do
                 shift
             fi ;;
         --target)
-            target_named=1
             target=""
             if is_value "${2:-}"; then target=$2; shift; fi
             [ -n "$target" ] || [ -n "$option_problem" ] ||
@@ -131,9 +131,24 @@ app_setting() {
              if (k == key) {v = substr($0, index($0, "=") + 1); sub(/[;#].*/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v)}}
         END {print v}' "$settings/app.ini" 2>/dev/null
 }
-# Default --target: the app's Mapping tab Target (app.ini [app] target), else the G920.
+# A session already running, the app's (wheelbri, Start) or wheelbri-service's: it holds this lock (SingleInstance).
+lock="${XDG_RUNTIME_DIR:-/tmp}/wheelbri-service-$(id -u).lock"
+session_running() {
+    [ -e "$lock" ] && ! flock -n "$lock" true 2>/dev/null
+}
+# The app and this script are separate. A running session (the app's Start) has the app's Target, which the game then
+# gets; without one the script starts from its own defaults, whatever the app has saved. Only the rig and the mapped
+# controls always come from the app: they have no default that fits.
+in_session=0
+session_running && in_session=1
 if [ -z "$target" ]; then
-    target=$(app_setting target)
+    if [ $in_session = 1 ]; then
+        target=$(app_setting target)
+    elif [ $config_named = 1 ]; then
+        target=$(awk -F= '{sub(/\r$/, "")} /^\[/{emu = ($0 ~ /^\[emulator\][ \t]*$/); next}
+                          emu && $1 ~ /^[ \t]*target_profile[ \t]*$/ {sub(/[;#].*/, "", $2); gsub(/^[ \t]+|[ \t]+$/, "", $2); t = $2}
+                          END {print t}' "$config" 2>/dev/null)
+    fi
     [ -n "$target" ] || target=g920
 fi
 case "$target" in
@@ -191,31 +206,17 @@ fi
 state="${XDG_STATE_HOME:-$HOME/.local/state}/wheelbri"
 mkdir -p "$state"
 options_given=${#target_options[@]}
-# The Target named: the launch option says it all, and what it leaves out is the default, whatever the app has saved
-# (--target-defaults). Else, or with a --config of your own, what it leaves out stays as saved; for the button order
-# (G25 and G27) that is the app's pick (app.ini [app] order_<target>), which wins over the config's as in the app.
-if [ $target_named = 1 ] && [ $config_named = 0 ]; then
+# The launch option says it all: what it leaves out is the default, whatever the app has saved (--target-defaults), or
+# as in a --config of your own. A running session has its own settings.
+if [ $in_session = 0 ] && [ $config_named = 0 ]; then
     target_options+=(--target-defaults)
-else
-    case " ${target_options[*]-} " in
-        *" --button-order "*) ;;
-        *)  if [ "$target" = g25 ] || [ "$target" = g27 ]; then
-                case "$(app_setting "order_$target")" in
-                    driver) target_options+=(--button-order logitech) ;;
-                    native) target_options+=(--button-order native) ;;
-                esac
-            fi ;;
-    esac
 fi
 # With any of them the service is told the Target and the Mode too, and lays them over the config for this run: the
 # file stays the app's, so its other changes reach the game while it runs.
 if [ ${#target_options[@]} -gt 0 ]; then
     target_options=(--target "$target" --mode "$([ "$mode" = shim ] && echo shim || echo virtual)" "${target_options[@]}")
 fi
-# The log level: --log-level, else the app's Logs tab Level (app.ini [app] log_level; warn is the config's own, so
-# nothing changes), to the service's --log-level: the config file stays the app's, so its changes reach the game while
-# it runs. The service hands it on to wheelbri-uhid and the shim.
-[ -n "$log_level" ] || { log_level=$(app_setting log_level); [ "$log_level" = warn ] && log_level=; }
+# --log-level goes to the service's --log-level, which hands it on to wheelbri-uhid and the shim.
 case "$log_level" in
     ''|warn|info|debug|trace) ;;
     *) [ -n "$option_problem" ] || option_problem="--log-level $log_level: expected warn, info, debug or trace." ;;
@@ -505,12 +506,6 @@ remove_leftover_shim() {
     fi
     [ -n "$removed" ] && say "--virtual: took the shim out of $folder ($removed)"
     return 0
-}
-
-# A session already running, the app's (wheelbri, Start) or wheelbri-service's: it holds this lock (SingleInstance).
-lock="${XDG_RUNTIME_DIR:-/tmp}/wheelbri-service-$(id -u).lock"
-session_running() {
-    [ -e "$lock" ] && ! flock -n "$lock" true 2>/dev/null
 }
 
 # The wheel the service reads, as VVVV:PPPP: the config's [emulator] source_device when it is a vid:pid, else the

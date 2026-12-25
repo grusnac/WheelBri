@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Target's options on the command line (service/src/AppCommandLine.cpp): the Target and the Mode are required from
-// a command prompt, each option works for the Targets that have it and is refused, by name, for the others, and every
-// value is checked, its bounds included.
+// The Target's options on the command line (service/src/AppCommandLine.cpp): none is needed, any needs the Target, the
+// Mode left out is virtual, each option works for the Targets that have it and is refused, by name, for the others, and
+// every value is checked, its bounds included.
 
 #include "AppCommandLine.hpp"
 
@@ -46,21 +46,27 @@ std::string error(const std::string& target, const std::vector<std::string>& mor
     return result.error;
 }
 
-TEST(AppCommandLine, TargetAndModeAreRequiredFromACommandPrompt) {
-    EXPECT_EQ(parseAppLaunch({}, true, kPc).error,
-              "Say which wheel and mode to start with: --target and --mode are missing.");
-    EXPECT_NE(parseAppLaunch(typed({"--target", "g25"}), true, kPc).error.find("--mode is missing"), std::string::npos);
-    EXPECT_NE(parseAppLaunch(typed({"--mode", "shim"}), true, kPc).error.find("--target is missing"),
+TEST(AppCommandLine, OptionsNeedTheTarget) {
+    EXPECT_NE(parseAppLaunch({}, true, kPc).error.find("--target is missing"), std::string::npos);   // --check-options
+    EXPECT_NE(parseAppLaunch(typed({"--mode", "shim"}), false, kPc).error.find("--target is missing"),
+              std::string::npos);
+    EXPECT_NE(parseAppLaunch(typed({"--centring-spring"}), false, kPc).error.find("--target is missing"),
               std::string::npos);
     EXPECT_NE(error("g29", {}).find("expected g25, g27, g920, g923, tm_rgt or tm_tmx"), std::string::npos);
     EXPECT_NE(error("g25", {}, kPc, "uhid").find("expected virtual or shim"), std::string::npos);
 }
 
-TEST(AppCommandLine, AClickNeedsNeitherButAnyOptionNeedsBoth) {
-    const AppLaunchResult click = parseAppLaunch({}, false, kPc);
-    EXPECT_FALSE(click.launch);
-    EXPECT_TRUE(click.error.empty());
-    EXPECT_FALSE(parseAppLaunch(typed({"--target", "g25"}), false, kPc).error.empty());
+TEST(AppCommandLine, NoOptionsOpenItAsLastLeft) {
+    const AppLaunchResult result = parseAppLaunch({}, false, kPc);
+    EXPECT_FALSE(result.launch);
+    EXPECT_EQ(result.error, "");
+}
+
+TEST(AppCommandLine, TheModeLeftOutIsVirtual) {
+    const AppLaunchResult result = parseAppLaunch(typed({"--target", "g25"}), false, kPc);
+    ASSERT_TRUE(result.launch) << result.error;
+    EXPECT_EQ(result.launch->target, Target::G25);
+    EXPECT_EQ(result.launch->way, Way::VirtualDevice);
 }
 
 // Left out: the defaults, for the settings the Target has, and nothing for the others.

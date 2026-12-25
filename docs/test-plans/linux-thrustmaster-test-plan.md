@@ -72,7 +72,7 @@ GRID starts in its prefix (`oalinst.exe` run there once, `linux-test-plan.md` st
    inverted; buttons and hat as on Windows (`target-tmx.md`: 4 LB, 6 LSB, 11 RSB, 12 RB).
 3. A short drive: FFB felt; telemetry: the effects ACC plays (Windows: constant and damper) reach the wheel.
 4. PEDAL MODE Swapped while running (used at once): throttle and clutch swap in ACC; back to Normal. A launch-option
-   run on a copy of the config (`--log-level`, or the Logs tab Level not warn) cannot take it while running: start with
+   run without the app has its own settings and does not take it while running: start with
    `wheelbri.sh --virtual --target tm_tmx --tmx-pedals swapped %command%` instead, then without `--tmx-pedals`.
 5. The Xbox button mapped (its own group): pressed in a menu, ACC sees it; never pressed by itself.
 

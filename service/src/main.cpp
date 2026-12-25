@@ -77,10 +77,10 @@ void printUsage() {
         "                 pedals go out as for --virtual-wheel (game profiles applied), nothing started or hidden\n"
         "  --unhide       after a crash: make the real wheel visible to games again and exit\n"
         "  --prepare-hide put the hide filter on the saved rig's devices and exit (the installer; Administrator)\n"
-        "  --app --target TARGET --mode virtual|shim\n"
+        "  --app [--target TARGET [--mode virtual|shim]]\n"
         "                 a window with Start / Stop instead of running at once (what wheelbri does);\n"
         "                 its other options: wheelbri --help\n"
-        "  --config FILE --target TARGET --mode virtual|shim [the app's other options]\n"
+        "  --config FILE --target TARGET [--mode virtual|shim] [the app's other options]\n"
         "                 the Target's settings for this run, over FILE's (wheelbri.sh)\n"
         "  --target-defaults  with --target: the settings left out are the defaults, not FILE's\n"
         "  --check-options  only say whether those options can be used, and exit (0: yes, 2: no)\n"
@@ -341,15 +341,13 @@ int main(int argc, char** argv) {
             return 2;
         }
         const bool app = kAppBuild || options.app;
-        // --app is only ever typed; the app itself may also be opened with a click.
-        const bool needsTarget = options.checkOptions || options.app || (kAppBuild && platform::startedFromTerminal());
 #ifdef _WIN32
         constexpr bool kWindows = true;
 #else
         constexpr bool kWindows = false;
 #endif
         const wheelbri::service::AppLaunchResult launch = wheelbri::service::parseAppLaunch(
-            launchArgs, needsTarget,
+            launchArgs, options.checkOptions,
             {wheelbri::service::ConfigPicker::virtualDeviceSupported(platform::windowsBuild()), kWindows,
              !wheelbri::service::trueForceSdkPath().empty()},
             app || options.targetDefaults ? wheelbri::service::LeftOut::Default : wheelbri::service::LeftOut::Keep);

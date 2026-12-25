@@ -155,7 +155,8 @@ first-run step (`OpenAL\oalinst.exe`) had not run in the prefix. Fix: run it the
 4. Core buttons: D-pad, A/B/X/Y, paddles; button order right for the Target.
 5. Force feedback felt; Live tab shows asked (blue) and played (green).
 6. Stop or quit: rig back, no stuck force.
-7. Logs: Logs tab Level debug; keep `~/.local/state/wheelbri/` files of the run.
+7. Logs: Logs tab Level debug, or `--log-level debug` in the launch option without the app; keep
+   `~/.local/state/wheelbri/` files of the run.
 
 ## Results
 

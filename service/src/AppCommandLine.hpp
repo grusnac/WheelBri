@@ -65,17 +65,16 @@ struct AppLaunchPc {
 };
 
 struct AppLaunchResult {
-    std::optional<AppLaunch> launch;   // nullopt without an error: opened with a click, as last picked
+    std::optional<AppLaunch> launch;   // nullopt without an error: no options, as last picked
     std::string error;                 // why it does not start, one line for the user
 };
 
-// From a command prompt (`commandLine`) the Target and the Mode are always said: a saved pick is never used silently.
-// Opened with a click (a shortcut, Explorer) there is nowhere to say them, so none is needed; any option needs both.
-// An option left out: with LeftOut::Default its default (the most the wheel turns, separate pedals, no centring spring,
-// Logitech's order, H-pattern, clutch, normal), so a command line always means the same, whatever was saved; with
-// LeftOut::Keep it stays as the mapping has it.
+// No options: nothing to start with, the app opens as last left (`targetNeeded`: an error instead). Any option needs
+// the Target; the Mode left out is virtual. Another option left out: with LeftOut::Default its default (the most the
+// wheel turns, separate pedals, no centring spring, Logitech's order, H-pattern, clutch, normal), so a command line
+// with a Target always means the same, whatever was saved; with LeftOut::Keep it stays as the mapping has it.
 enum class LeftOut { Default, Keep };
-[[nodiscard]] AppLaunchResult parseAppLaunch(const AppLaunchArgs& args, bool commandLine, const AppLaunchPc& pc,
+[[nodiscard]] AppLaunchResult parseAppLaunch(const AppLaunchArgs& args, bool targetNeeded, const AppLaunchPc& pc,
                                              LeftOut leftOut = LeftOut::Default);
 
 // The launch's Target settings and button order over `config`.

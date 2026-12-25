@@ -189,10 +189,6 @@ void installConsoleStopHandler(void (*requestStop)(), bool (*busy)());
 // Whether this process runs as Administrator (Windows, elevated). Always true elsewhere.
 [[nodiscard]] bool isElevated();
 
-// Whether this program was started from a command prompt (a terminal, cmd, PowerShell, MSYS2) rather than with a click
-// (Explorer, a shortcut, a desktop entry). Call it before anything else opens a console.
-[[nodiscard]] bool startedFromTerminal();
-
 // A program run in the background with no console window and no input or output (stdin/out/err go to the
 // null device). Arguments are UTF-8; argv[0] is the program's path. On Windows it runs in a job object: ending it
 // (kill(), or this process ending) also ends everything it started (an installer's pnputil, for example).

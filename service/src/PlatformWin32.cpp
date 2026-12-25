@@ -570,30 +570,6 @@ bool isElevated() {
     return elevated;
 }
 
-bool startedFromTerminal() {
-    if (GetConsoleWindow() != nullptr) return true;   // a console program (wheelbri-service --app)
-    // The app has no console of its own: whether the program that started it has one. Let go at once, so closing that
-    // window or Ctrl+C in it does not end the app.
-    if (AttachConsole(ATTACH_PARENT_PROCESS) != FALSE) {
-        FreeConsole();
-        return true;
-    }
-    // MSYS2's own terminal (mintty) may have no console: its programs get pipes named \\msys-...-pty0-to-master.
-    for (const DWORD which : {STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE}) {
-        HANDLE const handle = GetStdHandle(which);
-        if (handle == nullptr || handle == INVALID_HANDLE_VALUE || GetFileType(handle) != FILE_TYPE_PIPE) continue;
-        alignas(FILE_NAME_INFO) unsigned char buffer[sizeof(FILE_NAME_INFO) + MAX_PATH * sizeof(wchar_t)] = {};
-        if (GetFileInformationByHandleEx(handle, FileNameInfo, buffer, sizeof(buffer)) == FALSE) continue;
-        const auto* const info = reinterpret_cast<const FILE_NAME_INFO*>(buffer);
-        const std::wstring name(info->FileName, info->FileNameLength / sizeof(wchar_t));
-        if ((name.find(L"msys-") != std::wstring::npos || name.find(L"cygwin-") != std::wstring::npos) &&
-            name.find(L"-pty") != std::wstring::npos) {
-            return true;
-        }
-    }
-    return false;
-}
-
 struct ChildProcess::Impl {
     PROCESS_INFORMATION info{};
     HANDLE job = nullptr;   // kill-on-close: the child and everything it started end with it

@@ -76,7 +76,7 @@ A one-page list. How to use each: [user-guide.md](user-guide.md).
 
 - Mode Virtual through `/dev/uhid`, read by Proton games raw; Mode Shim per game, put in before it and taken out after.
 - A Steam launch option (`wheelbri.sh`) hides your real wheel from the game. The app runs the virtual wheel, or the
-  launch option does it alone with what the app has saved, in Game Mode too ([linux.md](linux.md)).
+  launch option does it alone with your saved rig and mapping, in Game Mode too ([linux.md](linux.md)).
 
 ## Diagnostics
 

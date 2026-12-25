@@ -374,17 +374,17 @@ game and what you saw. Set Level back to warn afterwards.
 
 ### The app
 
-`wheelbri` (`wheelbri.exe`, `~/wheelbri/bin/wheelbri` on Linux) started from a command prompt needs the Target and
-the Mode; without them it does not start and says what is missing:
+`wheelbri` (`wheelbri.exe`, `~/wheelbri/bin/wheelbri` on Linux) needs no options: it opens as you left it, and you pick
+the Target and the Mode in it. To open it on a Target with set values instead:
 
 ```
-wheelbri --target g25 --mode virtual
+wheelbri --target g25 --steering-rotation 540
 ```
 
 | Option | Values | Without a value | Left out | Targets |
 |---|---|---|---|---|
-| `--target` | `g25`, `g27`, `g920`, `g923`, `tm_rgt`, `tm_tmx` | an error | an error | |
-| `--mode` | `virtual`, `shim` | `virtual` | an error | all |
+| `--target` | `g25`, `g27`, `g920`, `g923`, `tm_rgt`, `tm_tmx` | an error | as you left it; an error with any other option | |
+| `--mode` | `virtual`, `shim` | `virtual` | `virtual` | all |
 | `--steering-rotation` | 90 to 900 degrees; RGT: 90 to 270 | the most: 900; RGT: 270 | the most | all |
 | `--combined-pedals` | none | on | off: separate pedals | all but the RGT |
 | `--centring-spring` | 0 to 100 percent | 100 | off | G25, G27, RGT, TMX |
@@ -394,11 +394,11 @@ wheelbri --target g25 --mode virtual
 | `--rgt-pedals` | `clutch`, or the two levers with 5, 3 or 2 [axes](target-rgt.md#axes): `levers-5`, `levers-3`, `levers-2` (map both levers first) | `clutch` | `clutch` | RGT |
 | `--tmx-pedals` | `normal`, `swapped` (the throttle and the clutch trade places) | `normal` | `normal` | TMX |
 
-The command line says it all: what it leaves out is the default, not what the Mapping tab had. The app **saves** these
+With `--target`, the command line says it all: what it leaves out is the default, not what the Mapping tab had. The app **saves** these
 settings as the Mapping tab's, so a centring spring of 50% is off after a start without `--centring-spring`; your
 mapped controls stay as they are. It prints what it starts with. A wrong value, or an option the Target does not have,
 is an error that says what is allowed. Gears, the handbrake and the Xbox button have no option: map them in the app.
-You still press Start. Opened with a click (a shortcut, the Start menu), the app starts as you left it.
+You still press Start.
 
 ### The service
 
@@ -419,7 +419,7 @@ session without the app; `--help` prints this list. Stop the app first: one sess
 | `--old-files delete\|archive\|keep` | logs older than 2 days: deleted (default), compressed or kept |
 | `--target`, `--mode` and [the app's other options](#the-app) | the Target's settings for this run, over `--config FILE`'s (with `--target-defaults` the ones left out are the defaults); `--check-options` only checks them |
 | `--log-level LEVEL` | trace, debug, info, warn, error, critical or off, instead of the mapping's `[logging] level` (the file is not changed) |
-| `--app` | the app's window with Start / Stop (what `wheelbri` runs); takes the app's options, `--target` and `--mode` too |
+| `--app` | the app's window with Start / Stop (what `wheelbri` runs); takes the app's options |
 
 `--prepare-hide` is for the installer, `--virtual-wheel-outside` for `wheelbri.sh`, `--telemetry-tab` and `--ffb-tab` for development. Log detail per part:
 `SPDLOG_LEVEL="info,service.ffb=debug"` before the command.

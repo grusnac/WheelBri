@@ -190,11 +190,17 @@ CMake options and outputs: the table in `docs/building.md`. Not there: the CLI's
 
 ## Decided: do not add back
 
-- The app started from a command prompt on its saved Target and Mode: `--target` and `--mode` are required there
-  (`AppCommandLine.hpp`); only a click opens it as last left. Options: generic names for what several Targets have,
+- The app (`wheelbri`, `app.sh`) requiring options: without any it opens as last left, from a command prompt too; the
+  Target and Mode are picked in it. Any option needs `--target`; `--mode` left out is virtual
+  (`AppCommandLine.hpp`). Options: generic names for what several Targets have,
   the Target's name in one it alone has (`--g923-trueforce`); on another Target an error. None for gears, the
-  handbrake or the Xbox button (mapped in the app). One left out is its default, not what is saved; only `wheelbri.sh`
-  without `--target` (or with `--config`) keeps what the app has.
+  handbrake or the Xbox button (mapped in the app). One left out is its default, not what is saved
+  (`wheelbri.sh --config FILE`: that file's).
+- `wheelbri.sh` starting from what the app has saved: the app (Desktop Mode) and the launch option alone (Game Mode,
+  where the app's window cannot be used, so the options must configure everything) are separate. The app opens with
+  everything as last left; the script starts from the defaults (G920, every setting's default, log level warn) and
+  takes only the rig and the mapped controls from the app. While a session runs (the app's Start),
+  `wheelbri.sh %command%` uses it, with the app's Target.
 - Game profiles shared between games: every game has its own `config/games/*.ini`, even when two are the same
   today. A shim game is named after its folder (`addShimGame`), never after its exe.
 - Dead zones and pedal curves (gamma): the wheel's own app sets them. A steering ratio (always 1:1), a virtual Xbox

@@ -291,13 +291,14 @@ TEST_F(ServiceMainTest, AWheelThatNeverComesEndsTheSession) {
     EXPECT_NE(log().find("the wheel did not appear within 15 s"), std::string::npos);
 }
 
-// The app started from a command prompt without a Target or a Mode: refused, whatever was picked last time, exit 2.
-TEST_F(ServiceMainTest, TheAppNeedsItsTargetAndMode) {
-    write(settings() / "app.ini", "[app]\ntarget = g25\nway = virtual\n");
-    EXPECT_EQ(run({"--app"}), 2);
-    EXPECT_NE(err().find("--target and --mode are missing"), std::string::npos) << err();
-    EXPECT_EQ(run({"--app", "--target", "g25"}), 2);
-    EXPECT_NE(err().find("--mode is missing"), std::string::npos) << err();
+// The app needs no options, and no Mode with a Target: it gets as far as its window (no display here: exit 1). An
+// option without the Target is refused, exit 2.
+TEST_F(ServiceMainTest, TheAppNeedsNoOptions) {
+    EXPECT_EQ(run({"--app"}), 1) << err();
+    EXPECT_NE(log().find("cannot open the window"), std::string::npos) << log();
+    EXPECT_EQ(run({"--app", "--target", "g25"}), 1) << err();
+    EXPECT_EQ(run({"--app", "--mode", "shim"}), 2);
+    EXPECT_NE(err().find("--target is missing"), std::string::npos) << err();
     EXPECT_EQ(run({"--app", "--mode", "virtual", "--target"}), 2);
     EXPECT_NE(err().find("--target needs a value"), std::string::npos) << err();
 }
