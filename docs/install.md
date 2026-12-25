@@ -161,57 +161,7 @@ The quiet uninstall runs from a copy under `%SystemRoot%\Temp` and returns at on
 
 ## Linux and the Steam Deck
 
-1. Unpack into your home folder (→ `~/wheelbri`):
-
-   ```bash
-   tar -xzf wheelbri-linux-x86_64.tar.gz -C ~
-   ```
-
-   The bundle needs glibc 2.39 or newer (`ldd --version` shows yours); on an older system, or on the Deck if you
-   like, build it instead ([building.md](building.md#steam-deck)).
-
-2. Once per machine, the udev rules (Steam Deck: set a password with `passwd` first), then log out and in:
-
-   ```bash
-   ~/wheelbri/install-udev-rules.sh
-   ```
-
-   They add you to the group `wheelbri`, which alone may use `/dev/uhid` to create the virtual wheel, let games open
-   it and let WheelBri read the rig. A SteamOS update removes them: the game's launch option then says so on screen;
-   run the script again (no logging out needed this time).
-
-3. Force feedback on the R3 needs the kernel's `hid-universal-pidff` (Linux 6.15 and later):
-
-   ```bash
-   modinfo hid-universal-pidff
-   ```
-
-4. Set up the rig and the mapping in the app, from a terminal, with the Target you want games to see (`g25`, `g27`,
-   `g920`, `g923`, `tm_rgt`, `tm_tmx`):
-
-   ```bash
-   ~/wheelbri/bin/wheelbri --target g920 --mode virtual
-   ```
-
-5. In Steam, the game's **Properties > Launch Options** (every option:
-   [user-guide.md](user-guide.md#linux-and-the-steam-deck)):
-
-   ```
-   /home/deck/wheelbri/wheelbri.sh --target g920 --mode virtual %command%
-   ```
-
-Settings live in `~/.config/wheelbri`, logs in `~/.local/state/wheelbri` (or under `$XDG_CONFIG_HOME` and
-`$XDG_STATE_HOME` when those are set).
-
-**Upgrade:** unpack the new bundle over `~/wheelbri`. Your settings stay.
-
-**Uninstall:**
-
-```bash
-~/wheelbri/install-udev-rules.sh --remove
-```
-
-Then delete `~/wheelbri`, and for a clean start `~/.config/wheelbri` and `~/.local/state/wheelbri`.
+Install, set up, upgrade and uninstall: [linux.md](linux.md).
 
 ## Troubleshooting the install
 

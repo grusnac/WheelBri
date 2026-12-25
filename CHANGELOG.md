@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Linux: a guide of its own, [docs/linux.md](docs/linux.md): set up in the app, then play with the app and a short launch
+  option (recommended) or with the launch option alone.
 - G920 and G923: the shifter's reverse is button 12 (was 19), where DiRT Rally 2.0's presets for both read it: reverse
   did not engage there. Saved mappings carry over; a game where you bound reverse yourself needs it bound again.
 - The app started from a command prompt needs `--target` and `--mode`, and says so instead of starting with the last

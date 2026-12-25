@@ -1,7 +1,7 @@
 # WheelBri user guide
 
-How to set up your rig, map it to a Target (the wheel games see) and play. Installing: [install.md](install.md). Everything WheelBri
-can do on one page: [capabilities.md](capabilities.md). Per-game notes: [games.md](games.md).
+How to set up your rig, map it to a Target (the wheel games see) and play. Installing: [install.md](install.md) (Windows),
+[linux.md](linux.md) (Linux, Steam Deck). Everything WheelBri can do on one page: [capabilities.md](capabilities.md). Per-game notes: [games.md](games.md).
 
 - [Set up your rig](#set-up-your-rig)
 - [Map it to the Target](#map-it-to-the-target)
@@ -185,8 +185,8 @@ WheelBri's default mapping, your first change makes your own mapping, and the se
 ## Play
 
 Press **Start** before the game, and **Stop** when done. Start the game only once the status says **Running**: by
-then everything is ready. On Linux the game's Steam launch option does this for you
-([Linux and the Steam Deck](#linux-and-the-steam-deck)).
+then everything is ready. On Linux each game needs [a launch option](linux.md#2-play) too; it can also start and stop
+WheelBri for you.
 
 The bar next to Start shows the Target, the Mode and, in Mode Shim, the game, in amber when the game does not support
 the Target. When Start is greyed out, the status next to it says why; click the greyed Start to list what is left (in
@@ -200,7 +200,7 @@ red).
    reconnects the wheel's USB port, as if it were unplugged, and the program loses it. Only if the USB hub cannot do
    that does Start fail, naming the program: close it and press Start again.
 3. Start the game and pick the Target's wheel in its controller settings. On Linux the game still sees your rig too,
-   unless it starts with WheelBri's launch option ([Linux](#linux-and-the-steam-deck)).
+   unless it starts with WheelBri's launch option ([linux.md](linux.md#2-play)).
 4. **Stop** reconnects the wheel unhidden.
 
 **Mode Shim**
@@ -307,83 +307,8 @@ Values apply at once, even while the game runs. Pedal axes in Mode Shim and new 
 
 ## Linux and the Steam Deck
 
-Installed as in [install.md](install.md#linux-and-the-steam-deck). First the app, once; then a launch option for each
-game.
-
-### 1. Set up in the app
-
-In Desktop Mode, in a terminal, with the Target the game will see:
-
-```bash
-~/wheelbri/bin/wheelbri --target g25 --mode virtual
-```
-
-Name your controls in the Rig tab and check every axis in the Mapping tab: Linux numbers them differently from Windows,
-where WheelBri's default mapping was made. Each change is saved at once, one mapping per Target. `--target` and
-`--mode` are always needed; [the other options](#the-app) set the Target's settings.
-
-### 2. The game's launch option
-
-In Steam, the game's **Properties > Launch Options** (with your own home folder if it is not `/home/deck`):
-
-```
-/home/deck/wheelbri/wheelbri.sh --target g25 --mode virtual %command%
-```
-
-It starts WheelBri before the game and stops it when the game ends, in Game Mode too. The app need not run.
-
-| Launch option | What the game gets |
-|---|---|
-| `wheelbri.sh %command%` | the Target, its settings and your mapping as the app has them; Mode Virtual |
-| `wheelbri.sh --target g25 --mode virtual %command%` | the G25 with your G25 mapping; every setting left out is [its default](#the-app), whatever the app has |
-| `wheelbri.sh --target g25 --mode virtual --centring-spring 50 %command%` | the same, with a centring spring of 50% |
-| `wheelbri.sh --target g920 --mode shim %command%` | the G920 through the shim, for older DirectInput games |
-| `wheelbri.sh --target tm_rgt --mode virtual --rgt-pedals levers-5 %command%` | the RGT with its two levers (map both first) |
-| `wheelbri.sh --target tm_tmx --mode virtual --steering-rotation 540 %command%` | the TMX at 540 degrees |
-
-A launch option changes nothing in the app: its settings are for that run. With `--target`, it alone sets them, so
-changing one in the Mapping tab while the game runs waits for a launch without it; mapped controls and buttons still
-reach the game at once.
-
-| Option | Default | What it does |
-|---|---|---|
-| `--target g25\|g27\|g920\|g923\|tm_rgt\|tm_tmx` | the app's Target, else G920 | The wheel the game sees. |
-| `--mode virtual` or `--virtual` | yes | Mode Virtual: `wheelbri-uhid` creates the virtual wheel; the game reads it raw (Proton's `PROTON_ENABLE_HIDRAW`) and your rig is hidden from it. A WheelBri shim left in the game's folder is taken out first. |
-| `--mode shim` or `--shim` | | Mode Shim: puts `dinput8.dll` (32 or 64-bit, as the game's `.exe`; `dinput8Hooked.dll` next to the Ultimate ASI Loader) and `wheelbri-shim.ini` into the game's folder before it starts and takes them out after. Another mod's `dinput8.dll` is chained (as Start in the app does) and given back after; one built for the other processor is refused. |
-| `--steering-rotation`, `--combined-pedals`, `--centring-spring`, `--button-order`, `--g25-shifter-mode`, `--rgt-pedals`, `--tmx-pedals` | with `--target`: [their defaults](#the-app); without it, or with `--config`: as saved | The Target's settings, as the app's own options. (`--g923-trueforce` is for Windows.) |
-| `--config FILE` | your saved mapping for the Target (`~/.config/wheelbri/configs/my-<target>.ini`), else WheelBri's default | The mapping to use. |
-| `--hide VID/PID[,VID/PID...]` | every device of your rig (Rig tab) | Devices hidden from the game in Mode Virtual, e.g. `--hide 0x346E/0x0005` for a Moza R3. Steam's own pad is never hidden. |
-| `--game-folder DIR` | the folder of the game's `.exe` in `%command%`, else its Steam install folder | Where `--shim` puts the shim. Needed when the game starts through a launcher that hides the real folder. |
-| `--keep-shim` | | Leaves the shim in the game's folder after the game ends (for testing). |
-| `--ui` / `--no-ui` | window only when run from a terminal | Shows the WheelBri window while the game runs, or not. |
-| `--log-level warn\|info\|debug\|trace` | the app's Logs tab Level, else the mapping's | How much the service, `wheelbri-uhid` and the shim log while the game runs. |
-| `--help` | | Prints these options. |
-
-A mistake in the options (a wrong value, one the Target does not have) is said on screen, and the game does not start.
-
-### With the app running
-
-If the app (Start) or `wheelbri-service` already runs a session, the launch option uses it and leaves it running: the
-Target and settings are then the session's, not the launch option's. **Keep the launch option all the same.** On Linux
-nothing hides the rig for the whole system as WheelBri's driver does on Windows: the launch option hides it from that
-one game. Without it the game lists both the Target and your rig.
-
-### When it does not start
-
-It says why on screen, in Game Mode too, and in `~/.local/state/wheelbri/wheelbri-sh.log`:
-
-- **The wheel is not connected** (it waits 10 s for it): plug it in and start the game again.
-- **WheelBri's system setup is missing** (a SteamOS update removes it): in Desktop Mode run
-  `~/wheelbri/install-udev-rules.sh` again.
-- **A launch option it cannot use**: correct it as the message says.
-
-### Also good to know
-
-- In both Modes it hides from the game any keyboard or mouse that has a part Linux takes for a joystick (e.g. a
-  Keychron's "System Control"): Wine lists it as a game controller, and NFS 2015 then takes it instead of the wheel.
-  The keyboard still types.
-- Without `%command%`, from a terminal, it starts WheelBri with its window and waits for Enter or Ctrl+C. Logs:
-  `~/.local/state/wheelbri/`.
+The app is the same; each game also needs a Steam launch option, which hides your real wheel from it. Two ways to play,
+every option, Game Mode and troubleshooting: [linux.md](linux.md).
 
 ## Force feedback
 
@@ -544,13 +469,4 @@ Administrator Command Prompt:
 
 ### Linux
 
-**`wheelbri-uhid` stops with `Permission denied` on `/dev/uhid`.** Run `install-udev-rules.sh`, log out and in. With
-`No such file`: `sudo modprobe uhid`.
-
-**The game sees no wheel.** Put `PROTON_LOG=1 WINEDEBUG=+hid,+dinput` before the launch option and look for the
-Target's id (G920: `046d:c262`) in `~/steam-<appid>.log`.
-
-**Two wheels in the game.** Save the rig in the Rig tab (only its devices are hidden), or pass `--hide 0x346E/0x0005`.
-
-**`--shim` refuses ("another mod's, built for the other processor").** That mod's `dinput8.dll` cannot run in the
-game anyway: remove it, or use Mode Virtual.
+[linux.md](linux.md#troubleshooting).

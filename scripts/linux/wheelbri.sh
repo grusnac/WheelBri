@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Linux / Steam Deck: starts everything for a game with your rig as a G25, G27, G920 or G923, and stops it again.
+# Linux / Steam Deck: starts everything for a game with your rig as the Target, or uses the app's running session, and
+# stops what it started. The rig and the mapping are set up in the app first (bin/wheelbri). Guide: docs/linux.md.
 #
 # Two ways for the game to see the wheel:
 #   --virtual (default)  wheelbri-uhid makes a virtual wheel for the whole system; the game reads it raw

@@ -1,8 +1,8 @@
 # Games
 
 The games WheelBri was tested with and what each needs. Rig: Moza R3 base and pedals with the clutch add-on, on Windows 11
-and on a Steam Deck (SteamOS 3.8.28, kernel 6.18, Proton 11).
-Using the app: [user-guide.md](user-guide.md); the Targets: [targets.md](targets.md).
+and on a Steam Deck (SteamOS 3.8 and 3.9, Proton 11).
+Using the app: [user-guide.md](user-guide.md); launch options on Linux: [linux.md](linux.md); the Targets: [targets.md](targets.md).
 
 | Game | Target | Mode Virtual | Mode Shim | Built-in profile |
 |---|---|---|---|---|
@@ -13,7 +13,7 @@ Using the app: [user-guide.md](user-guide.md); the Targets: [targets.md](targets
 | [NFS Payback](#nfs-payback) | G920 | works; needs G HUB | not recommended | 180 degrees |
 | [NFS Heat](#nfs-heat) | G920; TMX | works | works | detection only (warns as a G923) |
 | [NFS Unbound](#nfs-unbound) | G920 | works | works | its hidden settings: force 1.0, spring 0.8, rotation |
-| [Race Driver: GRID](#race-driver-grid) | G25; RGT | works (RGT: a lap and force feedback, with its friction set; buttons not checked) | works (32-bit; RGT not yet tried) | game files: replay controls; the RGT's friction |
+| [Race Driver: GRID](#race-driver-grid) | G25; RGT | works (RGT: a lap and force feedback, with its friction set; buttons not checked) | works (32-bit; RGT checked on the Steam Deck only) | game files: replay controls; the RGT's friction |
 
 "Works" means wheel, pedals, buttons and force feedback were checked in the game. Built-in profiles apply with Target
 G920 only, by themselves while the game runs.
@@ -135,7 +135,7 @@ G920 only, by themselves while the game runs.
   the Flashback are keys only (F1, F7/F8, F12).
 - **Replay controls on the wheel:** Games tab, GRID, **Game file**, the replay set, **Add to file** (game closed).
   G25 (preset 1): A pause, X Flashback, Y exit, paddles cameras, D-pad rewind / fast forward. RGT (preset 5): the same
-  Rig buttons (Button 6, 4, 3), Button 8 exits too, Shifter + / - next / previous lap. RGT: not yet checked in the game.
+  Rig buttons (Button 6, 4, 3), Button 8 exits too, Shifter + / - next / previous lap. RGT: checked on the Steam Deck.
 - **Force feedback needs 144 Hz or less, and vsync on:** at a 300 Hz refresh rate the game's own force sum breaks
   (it hands DirectInput -2147483648, not a force), with vsync on or off and with every Target: no force feedback at
   all, or one stuck full force that WheelBri's guard fades out. 144 Hz with vsync on works.
@@ -165,7 +165,7 @@ G920 only, by themselves while the game runs.
 
 ## Not yet tried
 
-- **On Linux:** NFS Heat, Unbound and Payback (Payback is not expected to work: Proton has no Logitech DLL).
+- **On Linux:** GRID (2019), NFS Heat, Unbound and Payback (Payback is not expected to work: Proton has no Logitech DLL).
 - **Windows 8.1 and 10** (Mode Shim only).
 - **Other games** that support one of the Targets' wheels should work in Mode Virtual. One that reads the pedals differently
   needs a small game profile, as NFS 2015 does.

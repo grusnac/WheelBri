@@ -37,7 +37,7 @@ Added since sweep 1 (1.0.1), never run on Linux, every Target:
 | G25 sequential mode | Unreleased | |
 | One log file set per Start | 1.0.3 | |
 
-## What is known today (from the docs)
+## What was known before sweep 1 (from the docs)
 
 | What | State |
 |---|---|

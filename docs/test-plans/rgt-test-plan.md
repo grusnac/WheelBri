@@ -1,6 +1,6 @@
 # Target RGT test plan (plan, 2026-11-25)
 
-Status: **steps 1-6 done on Windows (2026-11-29); step 7 (Linux) next.** Goal: prove Target RGT (Thrustmaster RGT Force Feedback Pro) in WheelBri 1.0.5 beyond the
+Status: **done: steps 1-6 on Windows (2026-11-29), step 7 on the Steam Deck (2026-12-23, `linux-thrustmaster-test-plan.md`).** Goal: prove Target RGT (Thrustmaster RGT Force Feedback Pro) in WheelBri 1.0.5 beyond the
 one known result, and close its "not yet tried" items in README Status, `games.md` and `target-rgt.md`.
 
 Rig: Moza R3 base, pedals with the clutch add-on, Moza H-pattern shifter.
@@ -18,7 +18,7 @@ plans).
 | AXES 2 and 3 | not tried in a game |
 | Rim buttons 3 to 8, 11, 12 in GRID | not checked (only the menu buttons from the test build) |
 | Thrustmaster's driver installed (rgt-tm) | GRID gets no FFB (32-bit, 2018.FFD.2 registers 64-bit only); nothing else tried |
-| Linux / Steam Deck | built, not tried |
+| Linux / Steam Deck | works in GRID, both Modes (`linux-thrustmaster-test-plan.md` rows 1-5) |
 | Other games with an RGT preset | none known |
 
 ## Step 0: preconditions (check, don't assume)

@@ -49,7 +49,8 @@ A new area file gets a row here.
   the exact command and what to see; Stop and Start between games so each game is its own log run; the log lines
   that prove pass or fail; runs from a USB stick (nothing from the repo needed on that PC).
 - Docs: short install, status and what's new in `README.md` (history in `CHANGELOG.md`); full install, uninstall and
-  scripted options in `docs/install.md`; features in `docs/capabilities.md`; usage in `docs/user-guide.md`; per game
+  scripted options in `docs/install.md`; features in `docs/capabilities.md`; usage in `docs/user-guide.md`; Linux
+  (install, launch options, troubleshooting) in `docs/linux.md` only, the others link to it; per game
   in `docs/games.md`; choosing a Target in `docs/targets.md`, each Target's layout in `docs/target-<target>.md`;
   build in `docs/building.md`. `docs/` stays flat (the packages copy `docs/*.md` only). Short, current facts only, no
   dated history. A new screen needs a screenshot in `docs/images/`: a scene in `tests/shots/Scenes.cpp`, then

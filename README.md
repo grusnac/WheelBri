@@ -9,7 +9,8 @@ accept it, with force feedback. It is not tied to one wheel maker. Windows and L
 
 | Page | Read it for |
 |---|---|
-| [Install](docs/install.md) | setup wizard, uninstaller, scripted install, Windows 8.1 and 10, Linux |
+| [Install](docs/install.md) | Windows: setup wizard, uninstaller, scripted install, Windows 8.1 and 10 |
+| [Linux and the Steam Deck](docs/linux.md) | install, set up, launch options, Game Mode, troubleshooting |
 | [User guide](docs/user-guide.md) | set up the rig, map it, play, force feedback, troubleshoot |
 | [Capabilities](docs/capabilities.md) | everything WheelBri can do, on one page |
 | [Targets](docs/targets.md) | which wheel to pick: [G920](docs/target-g920.md), [G923](docs/target-g923.md), [G25](docs/target-g25.md), [G27](docs/target-g27.md), [RGT](docs/target-rgt.md), [TMX](docs/target-tmx.md) |
@@ -41,9 +42,9 @@ Two Modes:
 | Logitech's force feedback drivers (Windows) | **work** in ACC: G HUB's for the G920 and G923, its older-wheel driver for the G25 and G27 in Logitech order |
 | TrueForce (G923, Windows 11) | **works** in ACC and DiRT Rally 2.0; needs G HUB installed; road texture not yet felt on a rig |
 | G HUB with the virtual G923 | sees it and its effects play; the rotation G HUB sets is not applied |
-| Steam Deck (SteamOS 3.8, Proton), Mode Virtual | **works** in ACC (all four Targets), NFS 2015 (G920) and Race Driver: GRID (G25), Game Mode too; DiRT Rally 2.0 (all four Targets, H-pattern shifter; SteamOS 3.9) |
-| Steam Deck (SteamOS 3.8, Proton), Mode Shim | **works** in NFS 2015 (G920) and Race Driver: GRID (G25, 32-bit), Game Mode too |
-| Linux, not tried | NFS Heat, Unbound, Payback |
+| Steam Deck (SteamOS 3.8 and 3.9, Proton), Mode Virtual | **works** in ACC (the four Logitech Targets, TMX), NFS 2015 (G920) and Race Driver: GRID (G25, RGT), Game Mode too; in DiRT Rally 2.0 (the four Logitech Targets, TMX; H-pattern shifter), Desktop Mode |
+| Steam Deck (SteamOS 3.8 and 3.9, Proton), Mode Shim | **works** in NFS 2015 (G920) and Race Driver: GRID (G25, 32-bit), Game Mode too; GRID with the RGT, Desktop Mode |
+| Linux, not tried | NFS Heat, Unbound, Payback, GRID (2019) |
 | Windows 8.1 and 10 (Mode Shim only) | built, **not yet tried** |
 | Target RGT (Thrustmaster), Windows 11 | **works** in Race Driver: GRID, Mode Virtual: a lap driven, force feedback as with the G25 once the Games tab put the G25's friction in GRID's file (GRID's own RGT preset swings a low-friction wheel lock to lock); Mode Shim, its levers and other games **not yet tried**; on the Steam Deck in GRID, Mode Virtual (Game Mode too), Mode Shim and its levers |
 | Target TMX (Thrustmaster), Windows 11 | **works** in DiRT Rally 2.0, GRID (2019) and ACC, Mode Virtual, with its TH8A shifter and TSS Handbrake in DiRT Rally 2.0 and GRID; NFS Heat in Mode Virtual and Mode Shim; with Thrustmaster's own driver (manual steps) its force feedback plays at about half strength; on the Steam Deck in ACC (Game Mode too) and DiRT Rally 2.0 (with its TH8A and TSS Handbrake), Mode Virtual |
@@ -141,11 +142,19 @@ tar -xzf wheelbri-linux-x86_64.tar.gz -C ~
 ~/wheelbri/install-udev-rules.sh
 ```
 
-Log out and in, then set up the rig in the app (`~/wheelbri/bin/wheelbri --target g920 --mode virtual`) and add the
-game's Steam launch option, `/home/deck/wheelbri/wheelbri.sh --target g920 --mode virtual %command%`
-([user-guide.md](docs/user-guide.md#linux-and-the-steam-deck)), also when you start WheelBri from the app: it is what
-hides your rig from the game. Force feedback on the R3 needs Linux 6.15 or later
-(`hid-universal-pidff`). Uninstall: [install.md](docs/install.md#linux-and-the-steam-deck).
+Log out and in, then set up your rig and mapping in the app, once:
+
+```bash
+~/wheelbri/bin/wheelbri --target g920 --mode virtual
+```
+
+Each game needs a Steam launch option, which hides your real wheel from it:
+
+- **With the app (recommended)**: `~/wheelbri/wheelbri.sh %command%`, and press **Start** in the app before the game.
+- **Without opening the app**: `~/wheelbri/wheelbri.sh --target g920 --mode virtual %command%`. It uses the rig and
+  mapping you saved in the app.
+
+Everything else (all options, Game Mode, troubleshooting, uninstall): [docs/linux.md](docs/linux.md).
 
 Next: [User guide](docs/user-guide.md).
 
