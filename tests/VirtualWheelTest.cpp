@@ -543,6 +543,18 @@ TEST(VirtualAccessory, NeutralReportHasTheHandbrakeReleased) {
     EXPECT_EQ(packAccessoryInput(*virtualAccessoriesOf("tm_tmx").at(1), neutralReport())[4], 0xFF);
 }
 
+// While no state arrives (the wheel just made, or the service killed) the RGT's levers read released too: its
+// Slider 1 is the right lever, a second throttle in GRID, and 0 there is the throttle held down.
+TEST(VirtualWheel, NeutralReportHasTheRgtLeversReleased) {
+    EXPECT_EQ(neutralReport().leftLever, 65535);
+    EXPECT_EQ(neutralReport().rightLever, 65535);
+    const InputReport plain = packInputFor(*virtualWheel("tm_rgt"), neutralReport());
+    EXPECT_EQ(plain.bytes[9], 0xFF);    // Slider 1, signed: 32767, the top (0x8000, the bottom, is held down)
+    EXPECT_EQ(plain.bytes[10], 0x7F);
+    const InputReport maker = packInputFor(*makerVirtualWheel("tm_rgt"), neutralReport());
+    EXPECT_EQ(maker.bytes[7], 0xFF);    // Dial: the right lever, released at 255
+}
+
 TEST(VirtualAccessory, Th8aDescriptorHasItsButtonsAndStick) {
     const VirtualAccessory& th8a = *virtualAccessoriesOf("tm_tmx").at(0);
     const std::span<const std::uint8_t> d = accessoryReportDescriptor(th8a);

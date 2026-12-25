@@ -35,6 +35,7 @@ endif()
 # Everything but main(), built once for both programs.
 add_library(wheelbri_service_objects OBJECT
     src/App.cpp
+    src/AppCommandLine.cpp
     src/AppLogLevel.cpp
     src/DeviceChanges.cpp
     src/DeviceWatch.cpp

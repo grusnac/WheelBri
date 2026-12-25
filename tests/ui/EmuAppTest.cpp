@@ -39,6 +39,22 @@ using emulators::EmulatedRigDevice;
 using emulators::RigSetup;
 using emulators::TargetProbe;
 
+// --log-level (wheelbri.sh) wins over the config's [logging] level without changing the file, so a launch-option run
+// can use the app's own mapping file and the app's live changes reach it.
+TEST_F(EmuApp, LogLevelOptionWinsOverTheConfig) {
+    const std::filesystem::path config = root_ / "log-level.ini";
+    std::ofstream(config) << "[logging]\nlevel = warn\n";
+    SessionOptions options;
+    options.configPath = config.string();
+    options.logLevel = "debug";
+    EXPECT_EQ(loadForRun(options).config.logging.level, "debug");
+    options.logLevel.clear();
+    EXPECT_EQ(loadForRun(options).config.logging.level, "warn");
+    std::stringstream text;
+    text << std::ifstream(config).rdbuf();
+    EXPECT_EQ(text.str(), "[logging]\nlevel = warn\n");
+}
+
 // Mode Shim, the user's rig (the R3 with the pedals, the HGP and the handbrake on the base), the G920: Start reaches
 // Running with the real session; the game gets the rig on the state port (A, the throttle); the game's force feedback
 // reaches the wheel; Stop ends it cleanly. Mode Shim asks the computer for nothing privileged: no helper, no virtual

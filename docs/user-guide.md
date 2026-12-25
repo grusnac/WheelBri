@@ -1,7 +1,7 @@
 # WheelBri user guide
 
-How to set up your rig, map it to a Target (the wheel games see) and play. Installing: [install.md](install.md). Everything WheelBri
-can do on one page: [capabilities.md](capabilities.md). Per-game notes: [games.md](games.md).
+How to set up your rig, map it to a Target (the wheel games see) and play. Installing: [install.md](install.md) (Windows),
+[linux.md](linux.md) (Linux, Steam Deck). Everything WheelBri can do on one page: [capabilities.md](capabilities.md). Per-game notes: [games.md](games.md).
 
 - [Set up your rig](#set-up-your-rig)
 - [Map it to the Target](#map-it-to-the-target)
@@ -89,12 +89,14 @@ wheel's rotation, in the wheel's own software. For a game with a dead zone of it
 **Combined pedals** (every Target but the RGT, off by default): throttle and brake on one axis, the throttle's, resting in the
 middle; the brake's axis rests in the middle. As Logitech's "Report Combined Pedals", for old games that read them so
 (NFS Underground, Most Wanted: their menus scroll by themselves otherwise). Those games have it on by themselves
-(Games tab); turn it on here only for another such game. Pressing both pedals cancels out.
+(Games tab); turn it on here only for another such game. Pressing both pedals cancels out. A game that reads
+them apart (ACC) sees throttle and brake both half pressed at rest.
 
 **Anti-dead zone** (every Target, 0 = off by default): for games that ignore the first part of the turn each way
 (old NFS games). As soon as the wheel leaves the centre, the game gets this much steering (0 to 50%), and the rest of
 the turn is scaled to fit, so full lock stays full lock. Set it at or just under the game's dead zone: above it, the
-car twitches as the wheel crosses the centre. Best set per game (Games tab).
+car twitches as the wheel crosses the centre. Best set per game (Games tab). The Live tab shows the steering the
+game gets.
 
 **G25 and G27 only:**
 
@@ -183,8 +185,8 @@ WheelBri's default mapping, your first change makes your own mapping, and the se
 ## Play
 
 Press **Start** before the game, and **Stop** when done. Start the game only once the status says **Running**: by
-then everything is ready. On Linux the game's Steam launch option does this for you
-([Linux and the Steam Deck](#linux-and-the-steam-deck)).
+then everything is ready. On Linux each game needs [a launch option](linux.md#2-play) too; it can also start and stop
+WheelBri for you.
 
 The bar next to Start shows the Target, the Mode and, in Mode Shim, the game, in amber when the game does not support
 the Target. When Start is greyed out, the status next to it says why; click the greyed Start to list what is left (in
@@ -197,7 +199,8 @@ red).
    has the wheel open and will not let go (often a web browser: Firefox opens every game controller), Start
    reconnects the wheel's USB port, as if it were unplugged, and the program loses it. Only if the USB hub cannot do
    that does Start fail, naming the program: close it and press Start again.
-3. Start the game and pick the Target's wheel in its controller settings.
+3. Start the game and pick the Target's wheel in its controller settings. On Linux the game still sees your rig too,
+   unless it starts with WheelBri's launch option ([linux.md](linux.md#2-play)).
 4. **Stop** reconnects the wheel unhidden.
 
 **Mode Shim**
@@ -304,42 +307,8 @@ Values apply at once, even while the game runs. Pedal axes in Mode Shim and new 
 
 ## Linux and the Steam Deck
 
-Set up the rig and the mapping in the app first (`~/wheelbri/bin/wheelbri`), as above, and save the mapping: Linux
-numbers the axes differently from Windows, so WheelBri's default mapping (made on Windows) needs checking. Then let
-Steam start WheelBri with the game: in the game's **Properties > Launch Options**, put
-
-```
-/home/deck/wheelbri/wheelbri.sh %command%
-```
-
-(with your own home folder if it is not `/home/deck`). `wheelbri.sh` starts WheelBri before the game and stops it when
-the game ends, in Game Mode too. If the app (Start) or `wheelbri-service` is already running, it uses that session
-and leaves it running. If your rig's wheel is not connected, it waits 10 s for it, then does not start the game and says so
-on screen (Game Mode too; also in `~/.local/state/wheelbri/wheelbri-sh.log`): plug the wheel in and start the game
-again.
-
-In both Modes it also hides from the game any keyboard or mouse that has a part Linux takes for a joystick (e.g. a
-Keychron's "System Control"): Wine lists it as a game controller, and NFS 2015 then takes it instead of the wheel.
-The keyboard still types.
-
-Options go between `wheelbri.sh` and `%command%`, e.g.
-`/home/deck/wheelbri/wheelbri.sh --target g25 --shim %command%`:
-
-| Option | Default | What it does |
-|---|---|---|
-| `--virtual` | yes | Mode Virtual: `wheelbri-uhid` creates the virtual wheel; the game reads it raw (Proton's `PROTON_ENABLE_HIDRAW`) and your rig is hidden from it. A WheelBri shim left in the game's folder is taken out first. |
-| `--shim` | | Mode Shim: puts `dinput8.dll` (32 or 64-bit, as the game's `.exe`; `dinput8Hooked.dll` next to the Ultimate ASI Loader) and `wheelbri-shim.ini` into the game's folder before it starts and takes them out after. Another mod's `dinput8.dll` is chained (as Start in the app does) and given back after; one built for the other processor is refused. |
-| `--target g25\|g27\|g920\|g923\|tm_rgt\|tm_tmx` | the app's Mapping tab Target, else G920 | The wheel the game sees. |
-| `--order logitech\|native` | the app's Mapping tab Order for the Target, else the mapping's | G25 and G27: the button order the game sees, **Logitech** (as Logitech's driver numbers them) or **Native** (the wheel's own). Ignored for the G920 and G923. |
-| `--config FILE` | your saved mapping for the Target (`~/.config/wheelbri/configs/my-<target>.ini`), else WheelBri's default | The mapping to use. |
-| `--hide VID/PID[,VID/PID...]` | every device of your rig (Rig tab) | Devices hidden from the game in Mode Virtual, e.g. `--hide 0x346E/0x0005` for a Moza R3. Steam's own pad is never hidden. |
-| `--game-folder DIR` | the folder of the game's `.exe` in `%command%`, else its Steam install folder | Where `--shim` puts the shim. Needed when the game starts through a launcher that hides the real folder. |
-| `--keep-shim` | | Leaves the shim in the game's folder after the game ends (for testing). |
-| `--ui` / `--no-ui` | window only when run from a terminal | Shows the WheelBri window while the game runs, or not. |
-| `--help` | | Prints these options. |
-
-From a terminal (Desktop Mode) without `%command%`, `wheelbri.sh` starts WheelBri and waits for Enter or Ctrl+C to
-stop it. Logs: `~/.local/state/wheelbri/`.
+The app is the same; each game also needs a Steam launch option, which hides your real wheel from it. Two ways to play,
+every option, Game Mode and troubleshooting: [linux.md](linux.md).
 
 ## Force feedback
 
@@ -403,6 +372,36 @@ game and what you saw. Set Level back to warn afterwards.
 
 ## Command line
 
+### The app
+
+`wheelbri` (`wheelbri.exe`, `~/wheelbri/bin/wheelbri` on Linux) needs no options: it opens as you left it, and you pick
+the Target and the Mode in it. To open it on a Target with set values instead:
+
+```
+wheelbri --target g25 --steering-rotation 540
+```
+
+| Option | Values | Without a value | Left out | Targets |
+|---|---|---|---|---|
+| `--target` | `g25`, `g27`, `g920`, `g923`, `tm_rgt`, `tm_tmx` | an error | as you left it; an error with any other option | |
+| `--mode` | `virtual`, `shim` | `virtual` | `virtual` | all |
+| `--steering-rotation` | 90 to 900 degrees; RGT: 90 to 270 | the most: 900; RGT: 270 | the most | all |
+| `--combined-pedals` | none | on | off: separate pedals | all but the RGT |
+| `--centring-spring` | 0 to 100 percent | 100 | off | G25, G27, RGT, TMX |
+| `--button-order` | `logitech`, `native` | `logitech` | `logitech` | G25, G27 |
+| `--g25-shifter-mode` | `h-pattern` (`h`), `sequential` (`s`) | `h-pattern` | `h-pattern` | G25 |
+| `--g923-trueforce` | none | on; Windows, Mode Virtual, with Logitech G HUB installed | off | G923 |
+| `--rgt-pedals` | `clutch`, or the two levers with 5, 3 or 2 [axes](target-rgt.md#axes): `levers-5`, `levers-3`, `levers-2` (map both levers first) | `clutch` | `clutch` | RGT |
+| `--tmx-pedals` | `normal`, `swapped` (the throttle and the clutch trade places) | `normal` | `normal` | TMX |
+
+With `--target`, the command line says it all: what it leaves out is the default, not what the Mapping tab had. The app **saves** these
+settings as the Mapping tab's, so a centring spring of 50% is off after a start without `--centring-spring`; your
+mapped controls stay as they are. It prints what it starts with. A wrong value, or an option the Target does not have,
+is an error that says what is allowed. Gears, the handbrake and the Xbox button have no option: map them in the app.
+You still press Start.
+
+### The service
+
 `wheelbri-service` (`wheelbri-service.exe` in the install folder, `~/wheelbri/bin/wheelbri-service` on Linux) runs a
 session without the app; `--help` prints this list. Stop the app first: one session at a time.
 
@@ -418,7 +417,9 @@ session without the app; `--help` prints this list. Stop the app first: one sess
 | `--unhide` | after a crash: makes the rig visible to games again, then exits (Administrator on Windows) |
 | `--stop-file FILE` | stops cleanly when FILE appears |
 | `--old-files delete\|archive\|keep` | logs older than 2 days: deleted (default), compressed or kept |
-| `--app` | the app's window with Start / Stop (what `wheelbri` runs) |
+| `--target`, `--mode` and [the app's other options](#the-app) | the Target's settings for this run, over `--config FILE`'s (with `--target-defaults` the ones left out are the defaults); `--check-options` only checks them |
+| `--log-level LEVEL` | trace, debug, info, warn, error, critical or off, instead of the mapping's `[logging] level` (the file is not changed) |
+| `--app` | the app's window with Start / Stop (what `wheelbri` runs); takes the app's options |
 
 `--prepare-hide` is for the installer, `--virtual-wheel-outside` for `wheelbri.sh`, `--telemetry-tab` and `--ffb-tab` for development. Log detail per part:
 `SPDLOG_LEVEL="info,service.ffb=debug"` before the command.
@@ -468,13 +469,4 @@ Administrator Command Prompt:
 
 ### Linux
 
-**`wheelbri-uhid` stops with `Permission denied` on `/dev/uhid`.** Run `install-udev-rules.sh`, log out and in. With
-`No such file`: `sudo modprobe uhid`.
-
-**The game sees no wheel.** Put `PROTON_LOG=1 WINEDEBUG=+hid,+dinput` before the launch option and look for the
-Target's id (G920: `046d:c262`) in `~/steam-<appid>.log`.
-
-**Two wheels in the game.** Save the rig in the Rig tab (only its devices are hidden), or pass `--hide 0x346E/0x0005`.
-
-**`--shim` refuses ("another mod's, built for the other processor").** That mod's `dinput8.dll` cannot run in the
-game anyway: remove it, or use Mode Virtual.
+[linux.md](linux.md#troubleshooting).

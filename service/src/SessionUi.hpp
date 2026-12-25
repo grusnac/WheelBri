@@ -52,8 +52,8 @@ struct UiFrame {
     bool ready = false;                           // false until the loop produced its first frame
     RawInputState raw;                            // the wheel's (inputs.devices[0])
     RawInputs inputs;                             // every device's
-    WheelState state;
-    TargetReport report;
+    WheelState state;                             // what the game reads (Pipeline::publishedState)
+    TargetReport report;                          // the same as a report (Pipeline::publishedReport)
     std::optional<FfbController> ffb;             // copy-constructed each time (it cannot be assigned)
     TelemetryFiles telemetry;
     std::string oldFiles;                         // Housekeeping::status()

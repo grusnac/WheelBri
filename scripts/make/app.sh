@@ -9,13 +9,15 @@
 # WheelBri runs: then the WheelBri Helper must run (wheelbri-helper.exe --console from an Administrator shell, for this
 # build folder).
 #
-#   scripts/make/app.sh                               build everything, start as Administrator
-#   scripts/make/app.sh --test                        build everything, run all tests, then start
-#   scripts/make/app.sh --test-failed                 build everything, run the last run's failed tests, then start
-#   scripts/make/app.sh --as-user                     build and start as you (needs the helper)
-#   scripts/make/app.sh --no-start                    only build (with --test: build and test)
-#   scripts/make/app.sh --config my.ini               start with another config
-#   WE_BUILD_TYPE=Debug scripts/make/app.sh           a debug build
+# The app opens as you left it; its own options may follow (wheelbri --help).
+#
+#   scripts/make/app.sh                         build everything, start as Administrator
+#   scripts/make/app.sh --test                  build everything, run all tests, then start
+#   scripts/make/app.sh --test-failed           ... run the last run's failed tests, then start
+#   scripts/make/app.sh --as-user               build and start as you (needs the helper)
+#   scripts/make/app.sh --no-start              only build (with --test: build and test)
+#   scripts/make/app.sh --target g25            start it on the G25 (--mode shim: not in Mode Virtual)
+#   WE_BUILD_TYPE=Debug scripts/make/app.sh     a debug build
 
 # shellcheck source=common.sh
 source "$(dirname "$0")/common.sh"

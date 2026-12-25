@@ -49,7 +49,8 @@ A new area file gets a row here.
   the exact command and what to see; Stop and Start between games so each game is its own log run; the log lines
   that prove pass or fail; runs from a USB stick (nothing from the repo needed on that PC).
 - Docs: short install, status and what's new in `README.md` (history in `CHANGELOG.md`); full install, uninstall and
-  scripted options in `docs/install.md`; features in `docs/capabilities.md`; usage in `docs/user-guide.md`; per game
+  scripted options in `docs/install.md`; features in `docs/capabilities.md`; usage in `docs/user-guide.md`; Linux
+  (install, launch options, troubleshooting) in `docs/linux.md` only, the others link to it; per game
   in `docs/games.md`; choosing a Target in `docs/targets.md`, each Target's layout in `docs/target-<target>.md`;
   build in `docs/building.md`. `docs/` stays flat (the packages copy `docs/*.md` only). Short, current facts only, no
   dated history. A new screen needs a screenshot in `docs/images/`: a scene in `tests/shots/Scenes.cpp`, then
@@ -189,6 +190,17 @@ CMake options and outputs: the table in `docs/building.md`. Not there: the CLI's
 
 ## Decided: do not add back
 
+- The app (`wheelbri`, `app.sh`) requiring options: without any it opens as last left, from a command prompt too; the
+  Target and Mode are picked in it. Any option needs `--target`; `--mode` left out is virtual
+  (`AppCommandLine.hpp`). Options: generic names for what several Targets have,
+  the Target's name in one it alone has (`--g923-trueforce`); on another Target an error. None for gears, the
+  handbrake or the Xbox button (mapped in the app). One left out is its default, not what is saved
+  (`wheelbri.sh --config FILE`: that file's).
+- `wheelbri.sh` starting from what the app has saved: the app (Desktop Mode) and the launch option alone (Game Mode,
+  where the app's window cannot be used, so the options must configure everything) are separate. The app opens with
+  everything as last left; the script starts from the defaults (G920, every setting's default, log level warn) and
+  takes only the rig and the mapped controls from the app. While a session runs (the app's Start),
+  `wheelbri.sh %command%` uses it, with the app's Target.
 - Game profiles shared between games: every game has its own `config/games/*.ini`, even when two are the same
   today. A shim game is named after its folder (`addShimGame`), never after its exe.
 - Dead zones and pedal curves (gamma): the wheel's own app sets them. A steering ratio (always 1:1), a virtual Xbox
@@ -202,6 +214,8 @@ CMake options and outputs: the table in `docs/building.md`. Not there: the CLI's
   Invert is never taken from the Rig.
 - HidHide, ViGEm, HIDMaestro or any third-party runtime tool or driver.
 - Any SDK for the wheel's own software: WheelBri never reads or sets it.
+- The G25's Sequential mode pressing anything but Gear 1 / Gear 2, as the real G25 (not the paddles, not per game):
+  a game whose preset does not read them (GRID) is bound in the game.
 - Hiding Steam's virtual pad on the Deck, or advising to turn Steam Input off.
 - Anything privileged without the user pressing Start.
 - Advice to restart Windows for the hide filter: say close what uses the wheel, or replug it. (The installer's one

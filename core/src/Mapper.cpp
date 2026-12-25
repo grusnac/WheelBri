@@ -46,7 +46,7 @@ bool buttonDown(const RawInputs& inputs, const int device, const int button) {
 
 Mapper::Mapper(const MapperConfig& config) : config_(config) {
     const SteeringConfig& steering = config_.steering;
-    WE_LOG_DEBUG(log(), "mapper: steering axis={} 1:1 (rotation {:.0f} deg, set on the wheel too) invert={}",
+    WE_LOG_DEBUG(log(), "mapper: steering axis={} 1:1; the virtual wheel reports {:.0f} deg (set the wheel's own software to it) invert={}",
                  steering.sourceAxis, steering.targetRotationDeg, steering.invert);
     if (!isValidAxis(steering.sourceAxis)) {
         WE_LOG_WARN(log(), "mapper: steering axis {} is out of range, steering will stay centred", steering.sourceAxis);

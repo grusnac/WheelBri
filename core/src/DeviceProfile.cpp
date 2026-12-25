@@ -19,6 +19,13 @@ std::int32_t lerp(const AxisRange& range, const float fraction) {
     return static_cast<std::int32_t>(std::lround(range.min + span * static_cast<double>(fraction)));
 }
 
+// lerp's inverse: where `value` sits in `range`, 0..1 (clamped; an empty range: 0).
+float fractionOf(const AxisRange& range, const std::int32_t value) {
+    const double span = static_cast<double>(range.max) - static_cast<double>(range.min);
+    if (span == 0.0) return 0.0F;
+    return static_cast<float>(std::clamp((static_cast<double>(value) - range.min) / span, 0.0, 1.0));
+}
+
 // The G25's and G27's native button order (DeviceProfileSpec::nativeButtonOrder, kG25Buttons, kG27Buttons): for each
 // button as named (Logitech's driver's order), its place in the wheel's own HID order.
 const std::vector<std::uint8_t> kG25NativeOrder = {
@@ -149,6 +156,20 @@ TargetReport DeviceProfile::encode(const WheelState& state) const {
     return report;
 }
 
+WheelState DeviceProfile::decode(const TargetReport& report) const {
+    WheelState state;
+    state.steering = fractionOf(spec_.steeringRange, report.steering) * 2.0F - 1.0F;
+    state.throttle = decodePedal(report.throttle);
+    state.brake = decodePedal(report.brake);
+    state.clutch = decodePedal(report.clutch);
+    state.leftLever = decodePedal(report.leftLever);
+    state.rightLever = decodePedal(report.rightLever);
+    state.handbrake = decodePedal(report.handbrake);
+    state.buttons = report.buttons;
+    state.hat = report.hat;
+    return state;
+}
+
 TargetReport withRgtMode(TargetReport report, const RgtMode mode) {
     constexpr std::int32_t kRest = 65535;   // the RGT's pedals and levers rest at the top
     const bool levers = mode.pedalSet == RgtPedalSet::Levers;
@@ -254,6 +275,11 @@ std::int32_t DeviceProfile::encodePedal(const float travel) const {
     return lerp(spec_.pedalRange, spec_.pedalsReleasedAtMax ? 1.0F - clamped : clamped);
 }
 
+float DeviceProfile::decodePedal(const std::int32_t value) const {
+    const float fraction = fractionOf(spec_.pedalRange, value);
+    return spec_.pedalsReleasedAtMax ? 1.0F - fraction : fraction;
+}
+
 DeviceProfileSpec g920Spec() {
     DeviceProfileSpec spec;
     spec.identity.shortName = "G920";
@@ -267,12 +293,11 @@ DeviceProfileSpec g920Spec() {
     // the same family, assumed alike.
     spec.pedalsReleasedAtMax = true;
     // DirectInput button order in PC mode (joy.cpl buttons 1..11), then the Driving Force Shifter on the wheel's
-    // shifter port: joy.cpl 13..18 for gears 1..6 and 19 for reverse (Logitech's Driving Force Shifter FAQ). joy.cpl
-    // 12 exists on the G920 but nothing presses it. joy.cpl 11 is the Xbox button: mappable as any other, never
-    // auto-mapped.
+    // shifter port: joy.cpl 12 for reverse, 13..18 for gears 1..6 (kG920Buttons). joy.cpl 19 is there but nothing
+    // presses it. joy.cpl 11 is the Xbox button: mappable as any other, never auto-mapped.
     spec.buttonNames = {
         "A",      "B",      "X",      "Y",      "R Paddle", "L Paddle", "Menu", "View", "RSB", "LSB",
-        "Xbox",   "",       "Gear 1", "Gear 2", "Gear 3",   "Gear 4",   "Gear 5", "Gear 6", "Gear R",
+        "Xbox",   "Gear R", "Gear 1", "Gear 2", "Gear 3",   "Gear 4",   "Gear 5", "Gear 6", "",
     };
     // As the G25's and G27's: the paddles; the rim's other buttons (View, Menu, LSB, RSB) as WHEEL; A, B, X, Y as
     // DIAMOND, by place. The D-pad is a hat.
@@ -282,10 +307,11 @@ DeviceProfileSpec g920Spec() {
         {"WHEEL", {7, 6, 9, 8}, Place::Left},            // View, Menu, LSB, RSB: left and right, top to bottom
         {"DIAMOND", {3, 2, 1, 0}, Place::Right},         // Y, X, B, A: the diamond top, left, right, bottom
         {"XBOX", {10}, Place::Right},                    // the Xbox button, on the bottom spoke
-        {"SHIFTER", {12, 13, 14, 15, 16, 17, 18}, Place::Below},
+        {"SHIFTER", {12, 13, 14, 15, 16, 17, 11}, Place::Below},
     };
     spec.coreButtons = {0, 1, 2, 3, 5, 4};   // A, B, X, Y, L Paddle, R Paddle
     spec.gearButtons = logitechGears(kG920FirstGear);
+    spec.gearButtons[kReverseGear] = static_cast<int>(kG920ReverseButton);
     return spec;
 }
 
@@ -382,7 +408,7 @@ DeviceProfileSpec g923Spec() {
         {"DIAMOND", {3, 2, 1, 0}, Place::Right},         // Y, X, B, A: the diamond top, left, right, bottom
         {"DIAL", {22, 21, 23}, Place::Right},            // Dial Left, Dial Right, Dial Enter
         {"XBOX", {10}, Place::Right},                    // the Xbox button, on the bottom spoke
-        {"SHIFTER", {12, 13, 14, 15, 16, 17, 18}, Place::Below},
+        {"SHIFTER", {12, 13, 14, 15, 16, 17, 11}, Place::Below},
     };
     return spec;
 }

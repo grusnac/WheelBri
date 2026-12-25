@@ -2,6 +2,7 @@
 #include "wheelbri/IniDocument.hpp"
 
 #include <set>
+#include <utility>
 
 namespace wheelbri {
 
@@ -80,6 +81,16 @@ IniDocument::ParseResult IniDocument::parse(const std::string_view text) {
         keys[key] = std::string(trim(line.substr(equals + 1)));
     }
     return result;
+}
+
+void IniDocument::rename(const std::string& section, const std::string& key, const std::string& newKey) {
+    const auto found = sections_.find(section);
+    if (found == sections_.end()) return;
+    auto node = found->second.extract(key);
+    if (node.empty()) return;
+    found->second.erase(newKey);
+    node.key() = newKey;
+    found->second.insert(std::move(node));
 }
 
 std::optional<std::string> IniDocument::get(const std::string& section, const std::string& key) const {

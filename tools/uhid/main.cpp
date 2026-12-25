@@ -319,9 +319,10 @@ int main(int argc, char** argv) {
             const auto state = std::make_tuple(device.openCount(), device.activeSlots(), device.reportsHandled() > 0);
             if (state != shown) {
                 shown = state;
-                WE_LOG_INFO(log(), "status: {} program(s) have the G920 open, {} effects playing, {} force feedback "
+                WE_LOG_INFO(log(), "status: {} program(s) have the {} open, {} effects playing, {} force feedback "
                                    "reports from the game, {} packets to the service",
-                            device.openCount(), device.activeSlots(), device.reportsHandled(), device.packetsSent());
+                            device.openCount(), device.label(), device.activeSlots(), device.reportsHandled(),
+                            device.packetsSent());
             }
         }
     }

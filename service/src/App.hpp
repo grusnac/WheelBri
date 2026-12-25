@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "AppCommandLine.hpp"
 #include "SessionUi.hpp"
 
 #include "wheelbri/DeviceProfile.hpp"
@@ -10,6 +11,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace wheelbri::service {
@@ -26,6 +28,7 @@ struct AppSettings {
     std::filesystem::path builtInConfigFolder;   // the configs that come with the program (config/)
     std::filesystem::path userConfigFolder;      // where the Mapping tab saves the user's own edits
     std::filesystem::path stateFile;             // remembers the way (virtual device or shim) and the rig
+    std::optional<AppLaunch> launch;     // the command line's Target and Mode; nullopt: as last picked (stateFile)
     std::filesystem::path logFolder;     // the Logs tab's
     std::filesystem::path devicesFolder; // the Wheel setup tab's device names: <vid>-<pid>.ini
     ShimSources shimDlls;                // WheelBri's dinput8.dll (64- and 32-bit), put into games (in-game shim)

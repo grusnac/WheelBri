@@ -158,12 +158,15 @@ public:
 
     [[nodiscard]] virtual const DeviceIdentity& identity() const = 0;
     [[nodiscard]] virtual TargetReport encode(const WheelState& state) const = 0;
+    // A report's axes back as a WheelState, encode's inverse to the nearest unit: what the game reads, as the Live tab
+    // draws it. Buttons and hat as the report has them.
+    [[nodiscard]] virtual WheelState decode(const TargetReport& report) const = 0;
 
     // Label printed on the emulated wheel for a target button (0-based), or empty if it has none.
     // For display and logs only; nothing is decided by it.
     [[nodiscard]] virtual std::string_view buttonName(std::size_t /*index*/) const { return {}; }
     // How many buttons the mapping has (target buttons 0..buttonCount() - 1, the Mapping tab's rows), unnamed gaps
-    // included: the G920's button 12 (1-based) exists but nothing presses it.
+    // included: the G920's button 19 (1-based) exists but nothing presses it.
     [[nodiscard]] virtual std::size_t buttonCount() const { return 0; }
     // How many of them the emulated wheel reports (DirectInput's dwButtons, the HID report's button count): all but
     // the Force button and the accessories' (accessories()).
@@ -267,6 +270,7 @@ public:
 
     [[nodiscard]] const DeviceIdentity& identity() const override { return spec_.identity; }
     [[nodiscard]] TargetReport encode(const WheelState& state) const override;
+    [[nodiscard]] WheelState decode(const TargetReport& report) const override;
     [[nodiscard]] std::string_view buttonName(std::size_t index) const override;
     [[nodiscard]] std::size_t buttonCount() const override { return spec_.buttonNames.size(); }
     [[nodiscard]] std::size_t reportedButtonCount() const override;
@@ -288,16 +292,22 @@ public:
 
 private:
     [[nodiscard]] std::int32_t encodePedal(float travel) const;
+    [[nodiscard]] float decodePedal(std::int32_t value) const;
 
     DeviceProfileSpec spec_;
     std::uint32_t buttonMask_ = 0;   // the named buttons: only they reach the game
     std::array<std::uint8_t, 32> native_{};   // spec_.nativeButtonOrder, for nativeButtons (identity past it)
 };
 
-// The G920's buttons with the Driving Force Shifter: 11 on the wheel, an unused 12th, then the shifter's gears 1-6 and
-// reverse (Logitech's shifter FAQ: G920 buttons 13-18 and 19, 1-based), so 19 in all.
+// The G920's buttons with the Driving Force Shifter (1-based): 11 on the wheel, the shifter's reverse 12, its gears 1-6
+// 13-18, and a 19th nothing presses. Reverse as DiRT Rally 2.0's G920 and G923 (Xbox) presets read it and as a G920
+// owner and PCGamingWiki give it; Logitech's shifter FAQ says 19, which those presets have for the PlayStation wheels
+// (G29, G923 PS). Decided: the game's presets are the proof.
 inline constexpr std::size_t kG920Buttons = 19;
-inline constexpr std::size_t kG920FirstGear = 12;   // 0-based: Gear 1 .. Gear 6 are 12..17, Gear R is 18
+inline constexpr std::size_t kG920FirstGear = 12;   // 0-based: Gear 1 .. Gear 6 are 12..17
+inline constexpr std::size_t kG920ReverseButton = 11;
+// Where Gear R was until 2026-12-25: a mapping saved with it is read as kG920ReverseButton (EmulatorConfig.cpp).
+inline constexpr std::size_t kG920OldReverseButton = 18;
 
 // Logitech G920 Driving Force (Xbox One / PC) in PC mode. 0xc262 is the PID it enumerates with once G HUB
 // or the kernel driver has switched it out of its Xbox-mode PID (0xc261). Product name, pedal encoding and

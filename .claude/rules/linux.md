@@ -22,9 +22,19 @@ paths:
   game. The preload goes to the game only (WheelBri's own commands stall with it), and no game starts without the
   service and the virtual wheel running.
 - Mode Virtual starts the service with `--virtual-wheel-outside`, so game profiles apply without a shim.
+- Log level: `--log-level`, else the app's Logs tab Level (`app.ini` `log_level`), to the service's `--log-level`, so
+  the run keeps the app's config file and live changes reach it; the service hands it on to `wheelbri-uhid` and the
+  shim.
+- The Target's options (`AppCommandLine.hpp`, the app's own) go to the service as they are, which lays them over the
+  config each time it reads it; the script checks none itself (`--check-options`, `options_ok`). A wrong option is
+  never ignored: on screen, and no game. With `--target` the ones left out are defaults (`--target-defaults`); without
+  it, or with `--config`, as saved.
 
 ## Steam Deck
 
+- A SteamOS update removes what `install-udev-rules.sh` put into `/etc` (the group stays): `wheelbri.sh` checks
+  first (`setup_ok`) and says so on screen (`tell_user`, zenity). Every reason it starts no game gets a `tell_user`:
+  in Game Mode nobody sees the log.
 - R3 force feedback needs kernel 6.15+ (`hid-universal-pidff`). Builds run in the `deck-setup.sh` container, pinned to
   SteamOS's glibc.
 - "No input in the game", check in this order: kernel log (the rig drops on a USB hub and may not come back),

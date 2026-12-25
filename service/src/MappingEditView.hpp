@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "AppCommandLine.hpp"
 #include "HitList.hpp"
 #include "ConfigPicker.hpp"
 #include "ShimGamesView.hpp"
@@ -105,6 +106,11 @@ public:
     // The RGT's Force button switched its centring spring while running (UiFrame::forcePresses): saved the same way
     // as [tm_rgt] force, so the next Start has it as it was left. No control of its own on the page.
     void setForceFromWheel(bool on);
+    // The command line's settings, saved as their controls do. Before the first draw. Returns why they were not saved,
+    // or empty.
+    [[nodiscard]] std::string useTargetSettings(const TargetSettings& settings);
+    // "Target G25, Mode Virtual, Steering rotation 900, ...": the settings the command line can set, as saved.
+    [[nodiscard]] std::string settingsSummary() const;
 
     void onClick(float x, float y);
     void onKey(char key);

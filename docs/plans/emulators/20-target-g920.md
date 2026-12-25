@@ -12,8 +12,8 @@ Read first: root `CLAUDE.md`, `tests/CLAUDE.md`, `01-foundation.md`, `docs/targe
 
 What a game sees of the virtual G920 (`g920Spec`, `core/src/DeviceProfile.cpp`; `VirtualWheel` "g920",
 `HidWheelDevice.hpp`): 046D:C262, 900°, axes X steering, then throttle, brake, clutch (pedals rest at the top:
-`pedalsReleasedAtMax`), a hat, 19 buttons: A, B, X, Y, R Paddle, L Paddle, Menu, View, RSB, LSB, Xbox, an unused 12th,
-then the Driving Force Shifter's Gear 1-6 and Gear R (joy.cpl 13-19). The shifter is part of the wheel's report, not a
+`pedalsReleasedAtMax`), a hat, 19 buttons: A, B, X, Y, R Paddle, L Paddle, Menu, View, RSB, LSB, Xbox,
+then the Driving Force Shifter's Gear R (joy.cpl 12) and Gear 1-6 (13-18), an unused 19th. The shifter is part of the wheel's report, not a
 device of its own. Combined pedals optional (`[pedals] combined`).
 
 ## What to build
@@ -28,8 +28,8 @@ Rig: generic wheel (01) or R3 (10) + pedals (11) + HGP (12) + button box (15), w
 wheel with the box's buttons mapped by the test.
 - Every named button, one at a time: exactly that bit in the `TargetReport`, and the same button in the HID report
   read through the descriptor (probe's HID level); `gameNumber` = joy.cpl number (index + 1).
-- Button 12 (unnamed) never pressed whatever is mapped.
-- Gears 1-6, R through the HID report as buttons 13-19; Gear 7 from the rig: nothing.
+- Button 19 (unnamed) never pressed whatever is mapped.
+- Gears 1-6, R through the HID report as buttons 13-18, 12; Gear 7 from the rig: nothing.
 - Axes at 0, 0.5, 1 on both levels; HID logical range from the descriptor (-32768..32767), steering centre in the
   middle.
 - Hat: 8 directions and centre.

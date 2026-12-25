@@ -37,12 +37,14 @@ constexpr std::size_t kLWheel3 = 22;
 constexpr std::size_t kG25Buttons = 19;
 constexpr std::size_t kG27Buttons = 23;
 
-// The G920's (g920Spec): A B X Y 0..3, the paddles as above, Menu, View, RSB, LSB, Xbox 6..10, gears 1-6 and R 12..18.
+// The G920's (g920Spec): A B X Y 0..3, the paddles as above, Menu, View, RSB, LSB, Xbox 6..10, gear R 11, 1-6
+// 12..17.
 constexpr std::size_t kMenu = 6;
 constexpr std::size_t kView = 7;
 constexpr std::size_t kRsb = 8;
 constexpr std::size_t kLsb = 9;
 constexpr std::size_t kXbox = 10;
+constexpr std::size_t kG920GearR = 11;
 constexpr std::size_t kG920Gear1 = 12;
 constexpr std::size_t kG920Buttons = 19;
 // The G923 (Xbox and PC): the G920's 0..18, then its Plus / Minus rocker and the dial (g923Spec).
@@ -292,6 +294,7 @@ ShadowView::ShadowView(ui::UiWindow& window, const IDeviceProfile& profile, cons
     if (name == "G920" || name == "G923") {
         picture_ = name == "G920" ? Picture::G920 : Picture::G923;
         gear1_ = kG920Gear1;
+        gearR_ = kG920GearR;
     }
 }
 
@@ -342,13 +345,20 @@ std::string ShadowView::number(const std::size_t target) const {
     return n < 0 ? std::string() : std::to_string(n);
 }
 
+std::optional<std::size_t> ShadowView::gateSlot(const std::size_t target) const {
+    if (gear1_ >= MapperConfig::kMaxTargetButtons) return std::nullopt;   // no gears
+    if (target == gearR_) return 6;
+    if (target >= gear1_ && target < gear1_ + 6) return target - gear1_;
+    return std::nullopt;
+}
+
 std::string ShadowView::label(const std::size_t target) const {
     if (target < MapperConfig::kMaxTargetButtons) {
         std::string rig = sourceLabel(mapper_.buttonDevice[target], mapper_.buttonMap[target], false);
         if (!rig.empty()) return rig;
     }
     // None: the target's own name; a gear is just its print (1.., R) on the gate.
-    if (target >= gear1_ && target <= gear1_ + 6) return gearPrint(target - gear1_, target == gear1_ + 6);
+    if (const auto slot = gateSlot(target)) return gearPrint(*slot, *slot == 6);
     return std::string(profile_.buttonName(target));
 }
 
@@ -376,7 +386,7 @@ std::string ShadowView::printed(const std::size_t target) const {
     if (target <= 3 || target == kRsb || target == kLsb) return std::string(profile_.buttonName(target));   // A B X Y
     if (picture_ == Picture::G923 && target == kPlus) return "+";
     if (picture_ == Picture::G923 && target == kMinus) return "-";
-    if (target >= gear1_ && target <= gear1_ + 6) return gearPrint(target - gear1_, target == gear1_ + 6);
+    if (const auto slot = gateSlot(target)) return gearPrint(*slot, *slot == 6);
     return {};   // View, Menu, Xbox: symbols; the paddles: nothing
 }
 
@@ -1546,7 +1556,7 @@ void ShadowView::drawDrivingForceShifter(const std::uint32_t pressed) {
                                               {cols[3], gateBottom}}};
     std::optional<std::size_t> engaged;
     for (std::size_t g = 0; g < slots.size(); ++g) {
-        const std::size_t target = gear1_ + g;
+        const std::size_t target = slotTarget(g);
         const ShapePoint slot = slots[g];
         const bool up = slot.y < bcy;
         if (bit(pressed, target) && !engaged) engaged = g;
@@ -1562,7 +1572,7 @@ void ShadowView::drawDrivingForceShifter(const std::uint32_t pressed) {
     window_.fillEllipse(knob.x, knob.y, 11, 11, engaged ? style::kActive : style::kShadowEdge);
     window_.fillEllipse(knob.x, knob.y, 9, 9, style::kShadowKnob);
     if (engaged) {
-        textCentred(knob.x, knob.y - 4, printed(gear1_ + *engaged), style::kActive);   // the engaged gear on the knob
+        textCentred(knob.x, knob.y - 4, printed(slotTarget(*engaged)), style::kActive);   // the engaged gear on the knob
     } else {
         window_.fillEllipse(knob.x - 3, knob.y - 4, 4, 4, style::kShadowKnobTop);
     }

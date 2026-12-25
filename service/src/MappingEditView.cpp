@@ -243,6 +243,48 @@ void MappingEditView::setForceFromWheel(const bool on) {
                         on ? "Centring spring: on" : "Centring spring: off");
 }
 
+std::string MappingEditView::useTargetSettings(const TargetSettings& settings) {
+    update();   // the picker's file
+    if (!loaded_) return status_;
+    if (settings.steeringRotationDeg) edit_.steeringRotationDeg = *settings.steeringRotationDeg;
+    if (settings.combinedPedals) edit_.combinedPedals = *settings.combinedPedals;
+    if (settings.centringSpringPercent) edit_.centringSpringPercent = *settings.centringSpringPercent;
+    if (settings.g25Sequential) edit_.g25Sequential = *settings.g25Sequential;
+    if (settings.tmxPedalsSwapped) edit_.tmxPedalsSwapped = *settings.tmxPedalsSwapped;
+    if (settings.rgt) edit_.rgt = *settings.rgt;
+    autoSave();   // nothing when they are so already
+    return dirty() ? status_ : std::string();
+}
+
+std::string MappingEditView::settingsSummary() const {
+    using Target = ConfigPicker::Target;
+    const Target target = picker_.target();
+    std::string text = std::string("Target ") + ConfigPicker::targetName(target) + ", Mode " +
+                       ConfigPicker::wayName(picker_.way());
+    if (!loaded_ || profile_ == nullptr) return text;
+    text += ", Steering rotation " + tuning::formatNumber(saved_.steeringRotationDeg);
+    if (target != Target::RGT) text += std::string(", Combined pedals ") + (saved_.combinedPedals ? "on" : "off");
+    if (profile_->identity().centringSpring) {
+        text += ", Centring spring " + tuning::formatNumber(saved_.centringSpringPercent) + "%";
+    }
+    if (ConfigPicker::hasButtonOrders(target)) {
+        text += std::string(", Button order ") + (picker_.buttonOrder() == ButtonOrder::Native ? "Native" : "Logitech");
+    }
+    if (profile_->sequentialButtons()) {
+        text += std::string(", Shifter mode ") + (saved_.g25Sequential ? "Sequential" : "H-pattern");
+    }
+    if (ConfigPicker::hasTrueForce(target)) {
+        text += std::string(", TrueForce ") + (picker_.trueForceAtStart() ? "on" : "off");
+    }
+    if (target == Target::RGT) {
+        text += saved_.rgt.pedalSet == RgtPedalSet::Clutch
+                    ? std::string(", Pedals clutch")
+                    : ", Pedals levers on " + std::to_string(static_cast<int>(saved_.rgt.axes)) + " axes";
+    }
+    if (target == Target::TMX) text += std::string(", Pedals ") + (saved_.tmxPedalsSwapped ? "swapped" : "normal");
+    return text;
+}
+
 void MappingEditView::saveSwitchFromWheel(const std::function<void(MappingModel&)>& set, const WheelSwitch& line,
                                           const std::string& toast) {
     if (loaded_ && inUseNow()) {

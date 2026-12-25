@@ -21,6 +21,22 @@ using namespace wheelbri::service;
 constexpr int kDesignW = 960;
 constexpr int kDesignH = 748;
 
+// The mouse messages Windows posts itself (the real pointer moved, or a window opened, closed or let the mouse go under
+// it) are dropped while a test pumps, or they overwrite the posted ones: only the message in `posted` gets through.
+MSG posted{};
+
+LRESULT CALLBACK dropRealMouse(const int code, const WPARAM wParam, const LPARAM lParam) {
+    if (code == HC_ACTION) {
+        auto& message = *reinterpret_cast<MSG*>(lParam);
+        const bool mouse = (message.message >= WM_MOUSEFIRST && message.message <= 0x020E) ||   // WM_MOUSEHWHEEL
+                           message.message == WM_MOUSELEAVE;
+        const bool ours = message.message == posted.message && message.wParam == posted.wParam &&
+                          message.lParam == posted.lParam;
+        if (mouse && !ours) message.message = WM_NULL;
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
 class Win32Window : public ::testing::Test {
 protected:
     void SetUp() override {
@@ -30,11 +46,21 @@ protected:
         if (window_ == nullptr) GTEST_SKIP() << "no window here: " << error;
         hwnd_ = FindWindowW(L"wheelbri-ui", std::wstring(title_.begin(), title_.end()).c_str());
         ASSERT_NE(hwnd_, nullptr);
+        hook_ = SetWindowsHookExW(WH_GETMESSAGE, dropRealMouse, nullptr, GetCurrentThreadId());
+        ASSERT_NE(hook_, nullptr);
         window_->pump();
+    }
+
+    void TearDown() override {
+        if (hook_ != nullptr) UnhookWindowsHookEx(hook_);
+        posted = {};
     }
 
     // Posts `message` and returns what the next pump() hands over.
     ui::WindowInput post(const UINT message, const WPARAM wParam = 0, const LPARAM lParam = 0) {
+        posted.message = message;
+        posted.wParam = wParam;
+        posted.lParam = lParam;
         PostMessageW(hwnd_, message, wParam, lParam);
         return window_->pump();
     }
@@ -42,6 +68,7 @@ protected:
     std::string title_;
     std::unique_ptr<ui::UiWindow> window_;
     HWND hwnd_ = nullptr;
+    HHOOK hook_ = nullptr;
 };
 
 // Open, it is shown, says what it draws with, and its canvas is at least the design size.
@@ -126,9 +153,6 @@ TEST_F(Win32Window, PointerAndClicks) {
     EXPECT_FALSE(input.leftDown);
     post(WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(10, 10));
     EXPECT_FALSE(post(WM_CAPTURECHANGED).leftDown);
-    // The posted button-down really took the mouse (SetCapture): let it go, or every move of the real mouse anywhere
-    // on the screen comes to this window during the pumps below and overwrites the posted position.
-    ReleaseCapture();
     EXPECT_FALSE(post(WM_MOUSELEAVE).pointerInside);
     input = post(WM_MOUSEMOVE, 0, MAKELPARAM(-5, -5));   // coordinates left of and above the window
     EXPECT_LT(input.pointer.x, 0.0F);

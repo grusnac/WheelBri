@@ -1,8 +1,8 @@
 # Games
 
 The games WheelBri was tested with and what each needs. Rig: Moza R3 base and pedals with the clutch add-on, on Windows 11
-and on a Steam Deck (SteamOS 3.8.28, kernel 6.18, Proton 11).
-Using the app: [user-guide.md](user-guide.md); the Targets: [targets.md](targets.md).
+and on a Steam Deck (SteamOS 3.8 and 3.9, Proton 11).
+Using the app: [user-guide.md](user-guide.md); launch options on Linux: [linux.md](linux.md); the Targets: [targets.md](targets.md).
 
 | Game | Target | Mode Virtual | Mode Shim | Built-in profile |
 |---|---|---|---|---|
@@ -13,7 +13,7 @@ Using the app: [user-guide.md](user-guide.md); the Targets: [targets.md](targets
 | [NFS Payback](#nfs-payback) | G920 | works; needs G HUB | not recommended | 180 degrees |
 | [NFS Heat](#nfs-heat) | G920; TMX | works | works | detection only (warns as a G923) |
 | [NFS Unbound](#nfs-unbound) | G920 | works | works | its hidden settings: force 1.0, spring 0.8, rotation |
-| [Race Driver: GRID](#race-driver-grid) | G25; RGT | works (RGT: a lap and force feedback, with its friction set; buttons not checked) | works (32-bit; RGT not yet tried) | game files: replay controls; the RGT's friction |
+| [Race Driver: GRID](#race-driver-grid) | G25; RGT | works (RGT: a lap and force feedback, with its friction set; buttons not checked) | works (32-bit; RGT checked on the Steam Deck only) | game files: replay controls; the RGT's friction |
 
 "Works" means wheel, pedals, buttons and force feedback were checked in the game. Built-in profiles apply with Target
 G920 only, by themselves while the game runs.
@@ -25,7 +25,8 @@ G920 only, by themselves while the game runs.
 - **Mode Shim:** not supported by the game; use Mode Virtual.
 - **Target TMX:** its preset is in the list; the game has no H-pattern shifter or handbrake, so the TH8A and TSS
   are not used here.
-- **Linux:** runs under Proton with Mode Virtual, all four Targets (Steam Deck, Game Mode too).
+- **Linux:** runs under Proton with Mode Virtual, all four Targets and the TMX
+  (Steam Deck, Game Mode too).
 - **TrueForce (Target G923, Windows):** ACC then plays its TrueForce force on your wheel. It sends no damping, as to
   a real G923.
   - The Mapping tab's **TrueForce: On** (under Target), and in `my-g923.ini` `[steering] target_rotation_deg` at the
@@ -42,6 +43,7 @@ G920 only, by themselves while the game runs.
 - **Set up:** pick the Target's preset in the game's controls. G25 and G27: **Order: Logitech** (its G25
   handbrake "Button 7" is R Wheel).
 - **Mode Shim:** not supported by the game; use Mode Virtual.
+- **Linux:** runs under Proton with Mode Virtual, all four Targets and the TMX (its TH8A and TSS Handbrake too).
 - **Target G923 with TrueForce on:** the game opens the TrueForce interface itself, so its force comes as one
   TrueForce force with a texture (Live tab: Steering force and Vibration). With TrueForce off, or as a G920, it sends
   its effects one by one: steering force and friction.
@@ -63,6 +65,8 @@ G920 only, by themselves while the game runs.
 - **Known:** changed wheel controls show `NFS 2015: RESET ITS WHEEL CONTROLS`. Force feedback is sometimes off at the
   start of a race (`GAME FFB OFF: ALT-TAB`): Alt+Tab out and back. Keyboard button prompts, no rev lights.
 - **Linux:** both Modes under Proton (Steam Deck, Game Mode too).
+- **Target G923:** not used by the game in either Mode. Its wheel support knows the G920, G29, T300 and T150; it
+  takes another controller (the Deck's pad) instead. Use the G920.
 
 ## NFS Payback
 
@@ -102,6 +106,11 @@ G920 only, by themselves while the game runs.
 ## Race Driver: GRID
 
 - **Target:** **G25**, Order Logitech (the game has its own G25 preset). Mode Shim uses the 32-bit shim.
+- **Target G27:** not listed in the game's controls: GRID offers only the controllers it has a preset for (G25, MOMO,
+  Driving Force Pro, RGT, RumblePad 2, Xbox pads), and has none for the G27. Use the G25.
+- **G25 shifter in Sequential:** GRID's G25 preset shifts up and down with the paddles and reads the stick's Gear 1
+  and Gear 2 as 1st and 2nd, as with a real G25. To shift with the stick, bind Gear Up and Gear Down to it in the
+  game's controls.
 - **Target RGT** (Mode Virtual: a lap driven, force feedback as with the G25 once its friction set is in; GRID's RGT
   preset, from the game's files, not yet checked for the rest): it reads the throttle on Rz or Slider 1
   and the brake on Y or Slider 0, and has no clutch: the layout of **5 axes** with **Levers**, where the levers are a
@@ -119,13 +128,14 @@ G920 only, by themselves while the game runs.
   Mapping tab.
 - **Linux:** both Modes under Proton (Steam Deck, Game Mode too). First run OpenAL's installer in the game's prefix:
   without it the game does not start (`OpenAL32.dll` missing).
-- **Steam Deck, Game Mode:** if the wheel does nothing, switch the game's controls from the secondary controller to
-  the primary, where the wheel is listed.
+- **Steam Deck, Game Mode:** the game takes as its controller whatever presses Continue at the title screen: press it
+  on the wheel (A), not on the Deck's controls or the wheel and the keyboard are ignored. If the wheel does nothing,
+  switch the game's controls from the secondary controller to the primary, where the wheel is listed.
 - **Buttons:** Instant Replay is Red 3. In a replay the wheel and pedals rewind and fast forward; pause, cameras and
   the Flashback are keys only (F1, F7/F8, F12).
 - **Replay controls on the wheel:** Games tab, GRID, **Game file**, the replay set, **Add to file** (game closed).
   G25 (preset 1): A pause, X Flashback, Y exit, paddles cameras, D-pad rewind / fast forward. RGT (preset 5): the same
-  Rig buttons (Button 6, 4, 3), Button 8 exits too, Shifter + / - next / previous lap. RGT: not yet checked in the game.
+  Rig buttons (Button 6, 4, 3), Button 8 exits too, Shifter + / - next / previous lap. RGT: checked on the Steam Deck.
 - **Force feedback needs 144 Hz or less, and vsync on:** at a 300 Hz refresh rate the game's own force sum breaks
   (it hands DirectInput -2147483648, not a force), with vsync on or off and with every Target: no force feedback at
   all, or one stuck full force that WheelBri's guard fades out. 144 Hz with vsync on works.
@@ -155,14 +165,14 @@ G920 only, by themselves while the game runs.
 
 ## Not yet tried
 
-- **On Linux:** DiRT Rally 2.0, NFS Heat, Unbound and Payback (Payback is not expected to work: Proton has no
-  Logitech DLL).
+- **On Linux:** GRID (2019), NFS Heat, Unbound and Payback (Payback is not expected to work: Proton has no Logitech DLL).
 - **Windows 8.1 and 10** (Mode Shim only).
 - **Other games** that support one of the Targets' wheels should work in Mode Virtual. One that reads the pedals differently
   needs a small game profile, as NFS 2015 does.
 
 ## Reporting a game
 
-Set the Logs tab's **Level** to debug, play, and send that run's files (`wheelbri-service-...`, `telemetry-...`,
+Set the Logs tab's **Level** to debug (Linux, launch option alone: `--log-level debug`), play, and send that run's files
+(`wheelbri-service-...`, `telemetry-...`,
 `ffb-...`, and `wheelbri-shim-...` or `wheelbri-driver-...`) with the game, Target, Mode, date and what the wheel,
 pedals and buttons did.

@@ -405,12 +405,31 @@ private:
                                              ConfigPicker::virtualDeviceSupported(windowsBuild),
                                              ConfigPicker::windowsName(windowsBuild), settings_.trueForceSdk,
                                              settings_.makerFfbDriver});
+        if (settings_.launch) {
+            WE_LOG_INFO(log(), "command line: target {}, mode {}", ConfigPicker::profileName(settings_.launch->target),
+                        ConfigPicker::wayName(settings_.launch->way));
+            picker_->useWay(settings_.launch->way);
+            picker_->useTarget(settings_.launch->target);
+            if (settings_.launch->order) picker_->useButtonOrder(*settings_.launch->order);
+            picker_->useTrueForce(settings_.launch->trueForce);   // left out: off
+        }
         setup_ = std::make_unique<WheelSetupView>(
             *window_, WheelSetupView::Settings{rigsFolder(), settings_.devicesFolder, settings_.stateFile, &devices_});
         MappingView::setEditorTabs(true);   // the live view's tab bar has Mapping (the editor), Live and Games
         // The first time (no rig yet) the devices are defined first; then the mapping is where to go.
         idleTab_ = WheelSetupView::anyRig(rigsFolder()) ? IdleTab::Mapping : IdleTab::Setup;
         mapping_ = std::make_unique<MappingEditView>(*editorPane_, rigsFolder(), settings_.stateFile, *picker_);
+        if (settings_.launch) {
+            const std::string problem = mapping_->useTargetSettings(settings_.launch->settings);
+            const std::string summary = mapping_->settingsSummary();
+            WE_LOG_INFO(log(), "command line: {}", summary);
+            std::printf("WheelBri: %s\n", summary.c_str());   // what it starts with, the saved ones too
+            std::fflush(stdout);
+            if (!problem.empty()) {
+                WE_LOG_WARN(log(), "command line: {}", problem);
+                std::fprintf(stderr, "wheelbri: %s\n", problem.c_str());
+            }
+        }
         games_ = std::make_unique<ShimGamesView>(
             *window_, ShimGamesView::Settings{shimGamesFile(), settings_.shimDlls, settings_.shimSettings,
                                                 settings_.stateFile, [](const std::filesystem::path& folder) {

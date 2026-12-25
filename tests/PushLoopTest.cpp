@@ -6,6 +6,7 @@
 #include "emulators/PushEmulators.hpp"
 #include "emulators/TargetProbe.hpp"
 
+#include "wheelbri/AntiDeadZone.hpp"
 #include "wheelbri/CentringSpring.hpp"
 #include "wheelbri/GameUseWatch.hpp"
 #include "wheelbri/LogLevelPacket.hpp"
@@ -439,6 +440,25 @@ TEST(PushLoop, TheWindowGetsTheLatestInputAtItsFrameRate) {
     EXPECT_FLOAT_EQ(rig.frame().raw.axes[0], 0.5F);
     EXPECT_EQ(rig.frame().raw.buttons, SourceButtons::fromBits(std::uint64_t{1} << 2));
     EXPECT_FALSE(rig.frame().ffb.has_value());   // no game force feedback in this session
+}
+
+// The Live tab draws what the game reads: an anti-dead zone set while running shows in the window's copy.
+TEST(PushLoop, TheWindowShowsWhatTheGameReads) {
+    VirtualClock clock;
+    EmulatedPushDevice wheel("R3", clock);
+    wheel.moveAxis(100 * kMs, 0, 0.04F);   // just off centre
+    PushLoopRig::Options options;
+    options.windowOpen = true;
+    options.liveChanges.push_back({500 * kMs, [](Pipeline& pipeline, service::LoopShared&) {
+                                       pipeline.setAntiDeadZone(20.0F);
+                                   }});
+    PushLoopRig rig(clock, wheel, options);
+    rig.run(1 * kS);
+
+    ASSERT_TRUE(rig.frame().ready);
+    EXPECT_NEAR(rig.frame().state.steering, withAntiDeadZone(0.04F, 20.0F), 0.001F);
+    EXPECT_GT(rig.frame().state.steering, 0.2F);
+    EXPECT_EQ(rig.frame().report.steering, rig.published().back().report.steering);
 }
 
 TEST(PushLoop, WithoutAWindowNoCopyIsMade) {

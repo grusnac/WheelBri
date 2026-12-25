@@ -5,12 +5,13 @@ A one-page list. How to use each: [user-guide.md](user-guide.md).
 ## Your rig as a wheel games know
 
 - **Six Targets**: Logitech G920 (default), G923, G25, G27 and Thrustmaster RGT and TMX, each on its own page
-  ([targets.md](targets.md)). The RGT and TMX are not yet tested in a game.
+  ([targets.md](targets.md)).
 - **Any rig**: a wheel base plus up to 15 accessories (pedals, shifter, handbrake, button box), up to 128 buttons each
-  (Linux: 80, the kernel's limit). Built and tested with a Moza R3; other wheels should work but are untried.
+  (Linux: 80 on older kernels, 128 on the Steam Deck's 7.2). Built and tested with a Moza R3; other wheels should work but are untried.
 - **Two Modes**:
   - **Virtual**: a virtual wheel (the Target) every game sees, with your rig hidden from games while it runs (Windows 11:
-    WheelBri's own drivers; Linux: `/dev/uhid`). Works with modern games.
+    WheelBri's own drivers, for every program; Linux: `/dev/uhid`, the rig hidden from each game started with
+    WheelBri's launch option). Works with modern games.
   - **Shim**: a `dinput8.dll` next to one game's `.exe`, for older DirectInput games; 32 and 64-bit; chains another
     mod's `dinput8.dll` (ReShade, Widescreen Fix) instead of overwriting it; works next to the Ultimate ASI Loader.
     The only Mode on Windows 8.1 and 10.
@@ -73,10 +74,9 @@ A one-page list. How to use each: [user-guide.md](user-guide.md).
 
 ## Linux and the Steam Deck
 
-- Mode Virtual through `/dev/uhid`, read by Proton games raw.
-- `wheelbri.sh` as a Steam launch option starts WheelBri with the game and stops it after, in Game Mode too; options
-  for Target, Mode, button order, mapping file, devices to hide ([user-guide.md](user-guide.md#linux-and-the-steam-deck)).
-- Mode Shim per game, put in before the game and taken out after.
+- Mode Virtual through `/dev/uhid`, read by Proton games raw; Mode Shim per game, put in before it and taken out after.
+- A Steam launch option (`wheelbri.sh`) hides your real wheel from the game. The app runs the virtual wheel, or the
+  launch option does it alone with your saved rig and mapping, in Game Mode too ([linux.md](linux.md)).
 
 ## Diagnostics
 

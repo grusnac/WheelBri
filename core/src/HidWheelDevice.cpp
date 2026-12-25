@@ -900,6 +900,8 @@ TargetReport neutralReport() {
     r.throttle = 65535;
     r.brake = 65535;
     r.clutch = 65535;
+    r.leftLever = 65535;   // the levers too: the RGT reports the right one as Slider 1, a throttle in GRID
+    r.rightLever = 65535;
     r.handbrake = 65535;   // encoded as the pedals: released (the TSS's lever at the top), not pulled
     r.buttons = 0;
     r.hat = kHatCentered;

@@ -117,11 +117,27 @@ public:
     // The device that stopped delivering (0 = the wheel), after tick() returned false.
     [[nodiscard]] int lostDevice() const { return lostDevice_; }
     [[nodiscard]] const WheelState& lastState() const { return state_; }
-    // The mapped target report, before the game's pedal layout moved its pedals (what the window and telemetry show).
+    // The mapped target report, before the anti-dead zone, combined pedals, the RGT's mode, the TMX's swap and the
+    // game's pedal layout (telemetry's steer..hat).
     [[nodiscard]] const TargetReport& lastReport() const { return report_; }
     // What the last tick published: lastReport() with the anti-dead zone, combined pedals, the game's pedal route and
     // the button order applied (what the game reads; telemetry's out_*).
     [[nodiscard]] const TargetReport& lastPublished() const { return packet_.report; }
+    // What the game reads, for the Live tab: lastPublished()'s axes, with the buttons as named (lastReport()'s: the
+    // picture lights each by its name, in either button order). Off the hot path (the window's copy).
+    [[nodiscard]] TargetReport publishedReport() const {
+        TargetReport shown = packet_.report;
+        shown.buttons = report_.buttons;
+        return shown;
+    }
+    // publishedReport() back in WheelState units (IDeviceProfile::decode): the steering and pedals as the game reads
+    // them; buttons and hat as mapped.
+    [[nodiscard]] WheelState publishedState() const {
+        WheelState shown = profile_.decode(packet_.report);
+        shown.buttons = state_.buttons;
+        shown.hat = state_.hat;
+        return shown;
+    }
     [[nodiscard]] std::uint32_t sequence() const { return packet_.sequence; }   // packets published
     [[nodiscard]] const StateSendGate* sendGate() const { return gate_ ? &*gate_ : nullptr; }
     [[nodiscard]] std::uint64_t publishFailures() const { return publishFailures_; }

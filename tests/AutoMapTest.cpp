@@ -116,8 +116,9 @@ TEST(AutoMap, TheShiftersGearsGoOnTheTargetsGears) {
             EXPECT_EQ(profile->buttonName(first + g), "Gear " + std::to_string(g + 1)) << name;
             EXPECT_EQ(found.buttons[first + g], (SourceRef{{}, static_cast<int>(112 + g)})) << name << " gear " << g;
         }
-        EXPECT_EQ(profile->buttonName(first + 6), "Gear R") << name;
-        EXPECT_EQ(found.buttons[first + 6], (SourceRef{{}, 119})) << name;
+        const auto reverse = static_cast<std::size_t>(profile->gearButton(kReverseGear));
+        EXPECT_EQ(profile->buttonName(reverse), "Gear R") << name;
+        EXPECT_EQ(found.buttons[reverse], (SourceRef{{}, 119})) << name;
         EXPECT_EQ(profile->gearButton(6), -1) << name;
         for (const SourceRef& source : found.buttons) EXPECT_NE(source, (SourceRef{{}, 118})) << name;
         EXPECT_TRUE(found.notices.empty()) << name;
@@ -183,7 +184,42 @@ TEST(AutoMap, AGearsLineWins) {
     (void)applyRig(config, rigWithShifter());
     EXPECT_EQ(config.mapper.buttonMap[12], 30);    // Gear 1: the line's
     EXPECT_EQ(config.mapper.buttonMap[13], 113);   // Gear 2: the Rig's
-    EXPECT_EQ(config.mapper.buttonMap[18], 119);   // Gear R: the Rig's Reverse
+    EXPECT_EQ(config.mapper.buttonMap[11], 119);   // Gear R: the Rig's Reverse
+}
+
+// The G920's and G923's Gear R was button 18 until 2026-12-25 and is 11 now: a mapping saved with lines for 18 keeps its
+// reverse (its own source, its secondaries, a game's values), and saving it writes 11.
+TEST(AutoMap, AnOlderMappingsReverseMovesToItsNewButton) {
+    for (const std::string target : {"g920", "g923"}) {
+        const std::string base = "[emulator]\nfrom_rig = true\ntarget_profile = " + target +
+                                 "\n[buttons]\ntarget_18 = 30\ntarget_18_or = 31\n"
+                                 "[game_tuning]\nnfsunbound.button_18 = 32\nnfsunbound.button_18_or = 33\n";
+        EmulatorConfig config = loadConfig(base);
+        const GameTuning& tuning = config.gameTunings.at("nfsunbound");
+        EXPECT_EQ(tuning.buttons.at(11), (SourceRef{{}, 32})) << target;
+        EXPECT_EQ(tuning.buttons.count(18), 0U) << target;
+        EXPECT_EQ(tuning.secondaries.count(11), 1U) << target;
+        const MappingWriteResult written = writeMapping(base, mappingModel(config));
+        ASSERT_TRUE(written.error.empty()) << written.error;
+        const IniDocument ini = IniDocument::parse(written.text).document;
+        EXPECT_EQ(ini.get("buttons", "target_11"), "30") << target;
+        EXPECT_EQ(ini.get("buttons", "target_11_or"), "31") << target;
+        EXPECT_EQ(ini.get("game_tuning", "nfsunbound.button_11"), "32") << target;
+        EXPECT_EQ(ini.get("game_tuning", "nfsunbound.button_11_or"), "33") << target;
+        for (const char* const old : {"target_18", "target_18_or"}) EXPECT_FALSE(ini.get("buttons", old)) << old;
+        EXPECT_FALSE(ini.get("game_tuning", "nfsunbound.button_18")) << target;
+        (void)applyRig(config, rigWithShifter());
+        EXPECT_EQ(config.mapper.buttonMap[11], 30) << target;   // the line's, not the Rig's
+        EXPECT_EQ(config.mapper.buttonMap[18], kUnmapped) << target;
+    }
+    // Reverse cleared by the user stays cleared; other Targets' 18 is a button of its own.
+    EmulatorConfig cleared =
+        loadConfig("[emulator]\nfrom_rig = true\ntarget_profile = g920\n[buttons]\ntarget_18 = -1\n");
+    (void)applyRig(cleared, rigWithShifter());
+    EXPECT_EQ(cleared.mapper.buttonMap[11], kUnmapped);
+    const EmulatorConfig g25 =
+        loadConfig("[emulator]\nfrom_rig = true\ntarget_profile = g25\n[buttons]\ntarget_18 = 30\n");
+    EXPECT_EQ(g25.mapper.buttonMap[18], 30);
 }
 
 TEST(AutoMap, AKindOnTwoControlsMapsNeither) {

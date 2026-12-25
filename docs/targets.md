@@ -9,7 +9,7 @@ mapping of its own (`my-<target>.ini`). One page per Target:
 | **G923** | [target-g923.md](target-g923.md) | modern games, TrueForce (ACC, DiRT Rally 2.0) | 046D:C26E | 24 |
 | **G25** | [target-g25.md](target-g25.md) | games of 2006-2010 whose presets know only the G25 (Race Driver: GRID) | 046D:C299 | 19 |
 | **G27** | [target-g27.md](target-g27.md) | games of 2009-2015 that know the G27 but not the G920 | 046D:C29B | 23 |
-| **RGT** | [target-rgt.md](target-rgt.md) | games with a preset for Thrustmaster's RGT Force Feedback Pro; not yet tested in a game | 044F:B653 | 10 |
+| **RGT** | [target-rgt.md](target-rgt.md) | games with a preset for Thrustmaster's RGT Force Feedback Pro (Race Driver: GRID: works) | 044F:B653 | 10 |
 | **TMX** | [target-tmx.md](target-tmx.md) | games with a preset for Thrustmaster's TMX (DiRT Rally 2.0, GRID 2019, ACC: works in each) | 044F:B67F | 12 |
 
 The four Logitech Targets work in Mode Virtual in Assetto Corsa Competizione and DiRT Rally 2.0 ([games.md](games.md)).
@@ -20,8 +20,8 @@ No button order has been checked against a real wheel.
 1. The game has a G920 preset: **G920**. It has only a G923 preset, or you want TrueForce in ACC or DiRT Rally 2.0:
    **G923**.
 2. The game is older than the G920 (2015) and lists the G27: **G27**; lists only the G25: **G25**.
-3. The game has a preset for the Thrustmaster RGT Force Feedback Pro and none for those: **RGT** (not yet tested in
-   a game); for the Thrustmaster TMX: **TMX**.
+3. The game has a preset for the Thrustmaster RGT Force Feedback Pro and none for those: **RGT**; for the
+   Thrustmaster TMX: **TMX**.
 4. Not sure: start with G920, then try the newest Logitech wheel the game's controller list names.
 
 ## What they share
@@ -63,7 +63,7 @@ No button order has been checked against a real wheel.
   driver is supported once its files are copied into place by hand, at about half the force
   ([target-tmx.md](target-tmx.md#force-feedback)).
 
-  Linux: the kernel's HID PID driver, for every Target (the RGT and TMX not yet tested there).
+  Linux: the kernel's HID PID driver, for every Target.
 
 ## Changing a Target's layout
 

@@ -19,8 +19,8 @@ namespace wheelbri {
 // Byte for byte the descriptor the bridge gave HIDMaestro, which NFS 2015 and Windows' pid.dll accepted
 // with force feedback (the old HIDMaestro bridge, 2026-09-30): a joystick with four 16-bit axes (-32768..32767) X, Y,
 // Rz and Slider, which carry the wheel, throttle, brake and clutch as a real G920 does on Windows (NFS Unbound reads
-// them so, 2026-10-09; up to 0.9.2 they carried wheel, brake, clutch and throttle), 19 buttons (the wheel's 11, an
-// unused 12th, the Driving Force Shifter's gears 1-6 and reverse; then 5 padding bits), a hat, and HIDMaestro's HID
+// them so, 2026-10-09; up to 0.9.2 they carried wheel, brake, clutch and throttle), 19 buttons (the wheel's 11,
+// the Driving Force Shifter's reverse and gears 1-6, an unused 19th; then 5 padding bits), a hat, and HIDMaestro's HID
 // PID block (MIT) with
 // one feature report (Create New Effect 0x11); Block Load 0x12, Pool 0x13 and State 0x14 are served as
 // feature reads anyway (see HidPid). The input report has ID 1.

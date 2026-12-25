@@ -692,12 +692,12 @@ TEST(HidWheelDevice, InputReportPacksLikeARealG920) {
     report.throttle = 0;       // throttle pressed
     report.brake = 65535;      // released
     report.clutch = 32768;
-    report.buttons = 0x5FF | (1U << 12) | (1U << 18) | (1U << 20);   // Gear 1, Gear R, and one the G920 lacks
+    report.buttons = 0x5FF | (1U << 12) | (1U << 11) | (1U << 20);   // Gear 1, Gear R, and one the G920 lacks
     report.hat = 2;
     const auto bytes = packWheelInput(report);
     // Wheel X, throttle Y (pressed: -32768), brake Rz (released: 32767), clutch Slider (half: 0).
     const std::array<std::uint8_t, kWheelInputReportSize> expected = {
-        0x01, 0xFF, 0x7F, 0x00, 0x80, 0xFF, 0x7F, 0x00, 0x00, 0xFF, 0x15, 0x04, 0x02};
+        0x01, 0xFF, 0x7F, 0x00, 0x80, 0xFF, 0x7F, 0x00, 0x00, 0xFF, 0x1D, 0x00, 0x02};
     EXPECT_EQ(bytes, expected);
     EXPECT_EQ(packWheelInput(neutralReport())[12], 8);   // hat centred
     const auto descriptor = wheelReportDescriptor();
