@@ -149,6 +149,46 @@ TEST_F(MappingAutoSave, AChangeIsSaved) {
     }
 }
 
+// The app's command line (AppCommandLine.hpp): saved as the controls do, nothing written when already so, and said.
+TEST_F(MappingAutoSave, TheCommandLinesTargetSettingsAreSaved) {
+    for (const char* name : {"g25", "tm_rgt", "tm_tmx"}) {
+        std::ofstream(dir_ / "config" / (std::string(name) + ".ini"), std::ios::binary)
+            << "[emulator]\ntarget_profile = " << name << "\n";
+    }
+    ConfigPicker picker(window_, settings());
+    MappingEditView view(window_, dir_ / "rigs", dir_ / "app.ini", picker);
+
+    picker.useTarget(ConfigPicker::Target::TMX);
+    TargetSettings tmx;
+    tmx.tmxPedalsSwapped = false;
+    EXPECT_EQ(view.useTargetSettings(tmx), "");
+    EXPECT_FALSE(std::filesystem::exists(picker.ownPath()));   // normal already
+    tmx.tmxPedalsSwapped = true;
+    EXPECT_EQ(view.useTargetSettings(tmx), "");
+    EXPECT_NE(read(picker.ownPath()).find("pedals = swapped"), std::string::npos) << read(picker.ownPath());
+
+    picker.useTarget(ConfigPicker::Target::RGT);
+    TargetSettings rgt;
+    rgt.rgt = RgtMode{RgtAxes::Three, RgtPedalSet::Levers};
+    EXPECT_EQ(view.useTargetSettings(rgt), "");
+    EXPECT_NE(read(picker.ownPath()).find("pedal_set = levers"), std::string::npos) << read(picker.ownPath());
+    EXPECT_NE(read(picker.ownPath()).find("axes = 3"), std::string::npos) << read(picker.ownPath());
+    EXPECT_NE(view.settingsSummary().find("Pedals levers on 3 axes"), std::string::npos) << view.settingsSummary();
+
+    picker.useTarget(ConfigPicker::Target::G25);
+    TargetSettings g25;
+    g25.steeringRotationDeg = 540.0F;
+    g25.combinedPedals = true;
+    g25.centringSpringPercent = 50.0F;
+    g25.g25Sequential = true;
+    EXPECT_EQ(view.useTargetSettings(g25), "");
+    EXPECT_EQ(view.settingsSummary(), "Target G25, Mode Virtual, Steering rotation 540, Combined pedals on, "
+                                      "Centring spring 50%, Button order Logitech, Shifter mode Sequential");
+    // Left out: as saved.
+    EXPECT_EQ(view.useTargetSettings({}), "");
+    EXPECT_NE(view.settingsSummary().find("Centring spring 50%"), std::string::npos);
+}
+
 // The G25 shows its centring spring under the rotation (Logitech's software had one for it); a preset is saved to
 // [ffb] centring_spring in the user's own file, and the row fits above the status line with every button group shown.
 // The G920 shows none.

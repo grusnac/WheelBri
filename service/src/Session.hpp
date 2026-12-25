@@ -5,12 +5,14 @@
 // it; main.cpp only parses the command line and starts the one or the other.
 
 #include "App.hpp"
+#include "AppCommandLine.hpp"
 #include "SessionUi.hpp"
 
 #include "wheelbri/EmulatorConfig.hpp"
 #include "wheelbri/ShimGames.hpp"
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -42,6 +44,9 @@ struct SessionOptions {
     bool prepareHide = false;                   // --prepare-hide: put the hide filter on the saved rig's devices, exit
     bool app = false;                           // --app: the window with Start / Stop (always in wheelbri.exe)
     bool noVirtualDevice = false;                 // --no-virtual-wheel: the app without its virtual wheel
+    bool checkOptions = false;                  // --check-options: check the Target's options and exit
+    bool targetDefaults = false;                // --target-defaults: the ones left out are defaults, not the config's
+    std::optional<AppLaunch> launch;            // wheelbri-service's Target options, over the config each time it is read
     bool telemetryTab = false;                  // --telemetry-tab: show the Telemetry tab (hidden otherwise)
     bool ffbTab = false;                        // --ffb-tab: show the Force feedback tab (hidden otherwise)
     // What the session asks of the computer (SessionSystem.hpp); null: the computer itself (realSessionSystem). The UI

@@ -24,16 +24,18 @@
 #          game's install folder),
 #          --ui / --no-ui (default: window only from a terminal), --config FILE (default: the mapping saved in
 #          the app's Mapping tab, else WheelBri's default for the target),
-#          --order logitech|native (G25 and G27: the order of the buttons the game sees, as Logitech's driver
-#          numbers them or as the wheel does without it; default: the app's Mapping tab pick, else the config's),
 #          --hide VID/PID[,VID/PID...] (the devices to hide from the game; default: every device of the active rig,
 #          set up in the app's Rig tab: bin/wheelbri),
 #          --log-level warn|info|debug|trace (what the service, wheelbri-uhid and the shim log; default: the app's
 #          Logs tab Level, else the config's),
-#          --pedals normal|swapped (TMX: its MODE button's pedal mode; default: the config's),
-#          --pedal-set clutch|levers (RGT: its pedal base's switch; default: the config's).
-#          --order (when not the config's), --pedals and --pedal-set run the service on a copy of the config, in
-#          ~/.local/state/wheelbri: changes saved in the app then wait for the next start.
+#          --mode virtual|shim (as --virtual, --shim),
+#          and the Target's settings, for this run only, as the app's own options (without a value / left out):
+#          --steering-rotation DEGREES (90 to 900, tm_rgt 90 to 270; the most / the most),
+#          --combined-pedals (not tm_rgt; on / off), --centring-spring 0-100 (g25, g27, tm_rgt, tm_tmx; 100 / off),
+#          --button-order logitech|native (g25, g27; logitech), --g25-shifter-mode h-pattern|sequential (or h, s;
+#          h-pattern), --rgt-pedals clutch|levers-5|levers-3|levers-2 (clutch), --tmx-pedals normal|swapped (normal).
+#          "Left out" is so when --target is given; without --target, or with --config, it stays as saved in the app.
+#          A wrong one is said on screen, and the game does not start.
 # Once before the first use: install-udev-rules.sh (needs sudo). Logs: ~/.local/state/wheelbri.
 
 set -u
@@ -67,33 +69,53 @@ fi
 mode=uhid
 target=   # empty: the app's Target (below)
 config=   # empty: the target's built-in config (below)
-order=    # empty: the app's pick for the target, else the config's (below)
 log_level=   # empty: the app's Logs tab Level, else the config's (below)
-pedals=      # empty: the config's (TMX: [tm_tmx] pedals)
-pedal_set=   # empty: the config's (RGT: [tm_rgt] pedal_set)
+option_problem=     # the first mistake in the options (options_ok says it on screen)
+target_named=0      # --target given
+config_named=0      # --config given
+target_options=()   # the Target's options, as wheelbri-service takes them (it checks them, below)
 ui=
 hide=   # empty: the active rig's devices (below)
 game=()
 keep_shim=0
 game_folder=   # empty: the folder of the .exe in the game's command (below)
+# Whether $1 can be an option's value: not the next option, and not the game's command (a path).
+is_value() { case "${1:-}" in ''|--*|*/*) return 1 ;; esac; }
 while [ $# -gt 0 ]; do
     case "$1" in
         --virtual) mode=uhid ;;
         --shim) mode=shim ;;
-        --target) shift; target=${1:-} ;;
+        --mode)   # as the app's: virtual without a value
+            mode=uhid
+            if is_value "${2:-}"; then
+                case "$2" in
+                    virtual) ;;
+                    shim) mode=shim ;;
+                    *) [ -n "$option_problem" ] || option_problem="--mode $2: expected virtual or shim." ;;
+                esac
+                shift
+            fi ;;
+        --target)
+            target_named=1
+            target=""
+            if is_value "${2:-}"; then target=$2; shift; fi
+            [ -n "$target" ] || [ -n "$option_problem" ] ||
+                option_problem="--target needs a value: g25, g27, g920, g923, tm_rgt or tm_tmx." ;;
         --keep-shim) keep_shim=1 ;;
         --game-folder) shift; game_folder=${1:-} ;;
         --ui) ui=1 ;;
         --no-ui) ui=0 ;;
-        --config) shift; config=${1:-} ;;
+        --config) shift; config=${1:-}; config_named=1 ;;
         --hide) shift; hide=${1:-} ;;
-        --order) shift; order=${1:-} ;;
+        --steering-rotation|--combined-pedals|--centring-spring|--button-order|--order|--g25-*|--g923-*|--rgt-*|--tmx-*)
+            option=$1
+            [ "$option" = --order ] && option=--button-order   # its name until 1.0.5
+            target_options+=("$option")
+            if is_value "${2:-}"; then target_options+=("$2"); shift; fi ;;
         --log-level) shift; log_level=${1:-} ;;
-        --pedals) shift; pedals=${1:-} ;;
-        --pedal-set) shift; pedal_set=${1:-} ;;
         -h|--help) sed -n '2,/^# Once before/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         --) shift; game=("$@"); break ;;
-        -*) echo "wheelbri.sh: unknown option $1 (see --help)" >&2; exit 2 ;;
+        -*) [ -n "$option_problem" ] || option_problem="unknown option $1 (wheelbri.sh --help lists them)." ;;
         *) game=("$@"); break ;;          # Steam's %command%
     esac
     shift
@@ -120,18 +142,12 @@ case "$target" in
     g923) wheel=G923; wheel_id=0x046D/0xC26E ;;
     tm_rgt) wheel=RGT; wheel_id=0x044F/0xB653 ;;
     tm_tmx) wheel=TMX; wheel_id=0x044F/0xB67F ;;
-    *) echo "wheelbri.sh: --target $target: expected g25, g27, g920, g923, tm_rgt or tm_tmx" >&2; exit 2 ;;
+    *)  [ -n "$option_problem" ] || option_problem="--target ${target:-(nothing)}: expected g25, g27, g920, g923, tm_rgt or tm_tmx."
+        target=g920; wheel=G920; wheel_id=0x046D/0xC262 ;;   # nothing is started (options_ok)
 esac
 # What Proton reads raw (PROTON_ENABLE_HIDRAW): the wheel, and in Mode Virtual its accessories the mapping uses.
 raw_ids=$wheel_id
 accessories=""
-# --order as the config writes it ([buttons] order = driver | native).
-order_asked=$order
-case "$order" in
-    ''|native) ;;
-    logitech) order=driver ;;
-    *) echo "wheelbri.sh: --order $order: expected logitech or native" >&2; exit 2 ;;
-esac
 # Default --config: the mapping you saved in the app's Mapping tab for this target (configs/my-<target>.ini, both
 # modes), else WheelBri's default one (<target>.ini). Before there was one for both modes (2026-10-15) each mode had
 # its own (my-<target>-virtual-device.ini, my-<target>-in-game-shim.ini): the newer of those, until the app has made
@@ -173,33 +189,27 @@ fi
 
 state="${XDG_STATE_HOME:-$HOME/.local/state}/wheelbri"
 mkdir -p "$state"
-# A copy of $config with [section] key = value (the key's line replaced, else added to the section), in $state:
-# $config becomes the copy. Changes saved in the app then wait for the next start.
-config_with() {
-    local section=$1 key=$2 value=$3 copy=$4
-    awk -v section="[$section]" -v key="$key" -v want="$value" '{sub(/\r$/, "")}
-        /^\[/ {if (in_s && !done) {print key " = " want; done = 1}
-               h = $0; sub(/[ \t]+$/, "", h); in_s = (h == section); print; next}
-        in_s && $0 ~ "^[ \t]*" key "[ \t]*=" {if (!done) print key " = " want; done = 1; next}
-        {print}
-        END {if (!done) {if (!in_s) print section; print key " = " want}}' "$config" >"$copy.tmp" &&
-        mv "$copy.tmp" "$copy" && config=$copy
-}
-# The button order (G25 and G27 only: the others have one): --order, else the app's Mapping tab pick (app.ini
-# [app] order_<target>, which the app's Start uses over the config's). When it is not the config's own, the service
-# gets a copy of the config with it in [buttons], in $state (changes saved in the app then wait for the next start).
-if [ "$target" = g25 ] || [ "$target" = g27 ]; then
-    [ -n "$order" ] || order=$(app_setting "order_$target")
-    case "$order" in driver|native) ;; *) order= ;; esac
-    config_order=$(awk -F= '{sub(/\r$/, "")} /^\[/{buttons = ($0 ~ /^\[buttons\][ \t]*$/); next}
-                            buttons && $1 ~ /^[ \t]*order[ \t]*$/ {sub(/[;#].*/, "", $2); gsub(/^[ \t]+|[ \t]+$/, "", $2); o = $2}
-                            END {print o}' "$config" 2>/dev/null)
-    [ -n "$config_order" ] || config_order=driver
-    if [ -n "$order" ] && [ "$order" != "$config_order" ] && [ -f "$config" ]; then
-        config_with buttons order "$order" "$state/wheelbri-$target-$order.ini"
-    fi
-elif [ -n "$order" ]; then
-    echo "wheelbri.sh: --order $order_asked: the $target has one button order only (ignored)" >&2
+options_given=${#target_options[@]}
+# The Target named: the launch option says it all, and what it leaves out is the default, whatever the app has saved
+# (--target-defaults). Else, or with a --config of your own, what it leaves out stays as saved; for the button order
+# (G25 and G27) that is the app's pick (app.ini [app] order_<target>), which wins over the config's as in the app.
+if [ $target_named = 1 ] && [ $config_named = 0 ]; then
+    target_options+=(--target-defaults)
+else
+    case " ${target_options[*]-} " in
+        *" --button-order "*) ;;
+        *)  if [ "$target" = g25 ] || [ "$target" = g27 ]; then
+                case "$(app_setting "order_$target")" in
+                    driver) target_options+=(--button-order logitech) ;;
+                    native) target_options+=(--button-order native) ;;
+                esac
+            fi ;;
+    esac
+fi
+# With any of them the service is told the Target and the Mode too, and lays them over the config for this run: the
+# file stays the app's, so its other changes reach the game while it runs.
+if [ ${#target_options[@]} -gt 0 ]; then
+    target_options=(--target "$target" --mode "$([ "$mode" = shim ] && echo shim || echo virtual)" "${target_options[@]}")
 fi
 # The log level: --log-level, else the app's Logs tab Level (app.ini [app] log_level; warn is the config's own, so
 # nothing changes), to the service's --log-level: the config file stays the app's, so its changes reach the game while
@@ -207,28 +217,7 @@ fi
 [ -n "$log_level" ] || { log_level=$(app_setting log_level); [ "$log_level" = warn ] && log_level=; }
 case "$log_level" in
     ''|warn|info|debug|trace) ;;
-    *) echo "wheelbri.sh: --log-level $log_level: expected warn, info, debug or trace (ignored)" >&2; log_level= ;;
-esac
-# The TMX's pedal mode and the RGT's pedal set, into a copy of the config.
-case "$pedals" in
-    '') ;;
-    normal|swapped)
-        if [ "$target" = tm_tmx ]; then
-            [ -f "$config" ] && config_with tm_tmx pedals "$pedals" "$state/wheelbri-$target-run.ini"
-        else
-            echo "wheelbri.sh: --pedals $pedals: for the TMX only (ignored)" >&2
-        fi ;;
-    *) echo "wheelbri.sh: --pedals $pedals: expected normal or swapped (ignored)" >&2 ;;
-esac
-case "$pedal_set" in
-    '') ;;
-    clutch|levers)
-        if [ "$target" = tm_rgt ]; then
-            [ -f "$config" ] && config_with tm_rgt pedal_set "$pedal_set" "$state/wheelbri-$target-run.ini"
-        else
-            echo "wheelbri.sh: --pedal-set $pedal_set: for the RGT only (ignored)" >&2
-        fi ;;
-    *) echo "wheelbri.sh: --pedal-set $pedal_set: expected clutch or levers (ignored)" >&2 ;;
+    *) [ -n "$option_problem" ] || option_problem="--log-level $log_level: expected warn, info, debug or trace." ;;
 esac
 # The shim's settings to put into the game's folder: WheelBri's, presenting the target (target_profile).
 shim_ini="$configs/wheelbri-shim.ini"
@@ -596,7 +585,21 @@ wheel_there() {
     return 1
 }
 
+# A mistake in the launch option is never ignored: it is said on screen, and the game does not start.
+options_ok() {
+    local problem=$option_problem
+    if [ -z "$problem" ] && [ ${#target_options[@]} -gt 0 ]; then
+        problem=$("${clean_env[@]}" "$service" --check-options --config "$config" "${target_options[@]}" 2>&1) && problem=
+        problem=${problem#wheelbri: }
+    fi
+    [ -n "$problem" ] || return 0
+    say "$problem"
+    tell_user "WheelBri cannot use this launch option:\n\n$problem\n\nChange it in the game's Properties > Launch Options."
+    return 1
+}
+
 start() {
+    options_ok || return 1
     rm -f "$service_stop" "$uhid_stop"
     setup_ok || return 1
     # A session already running has its wheel (or says why not); else no game without the wheel.
@@ -611,10 +614,12 @@ start() {
     fi
     if session_running || pgrep -f '(^|/)wheelbri-service( |$)' >/dev/null; then
         say "a WheelBri session is already running (the app or wheelbri-service): using it (and leaving it running afterwards)"
+        [ "$options_given" = 0 ] || say "the Target's options of this launch option are not used: the running session has its own"
     else
         local args=(--config "$config" --stop-file "$service_stop")
         [ "$ui" = 1 ] && args+=(--ui)
         [ -n "$log_level" ] && args+=(--log-level "$log_level")
+        args+=(${target_options[@]+"${target_options[@]}"})
         # This script starts wheelbri-uhid itself: the service then applies game profiles (NFS 2015's pedals) as
         # with --virtual-wheel. Without it the service leaves them to the shim, which Mode Virtual does not have.
         [ "$mode" = uhid ] && args+=(--virtual-wheel-outside)

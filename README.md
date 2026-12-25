@@ -141,7 +141,8 @@ tar -xzf wheelbri-linux-x86_64.tar.gz -C ~
 ~/wheelbri/install-udev-rules.sh
 ```
 
-Log out and in, then set up the rig in `~/wheelbri/bin/wheelbri` and add the game's Steam launch option
+Log out and in, then set up the rig in the app (`~/wheelbri/bin/wheelbri --target g920 --mode virtual`) and add the
+game's Steam launch option, `/home/deck/wheelbri/wheelbri.sh --target g920 --mode virtual %command%`
 ([user-guide.md](docs/user-guide.md#linux-and-the-steam-deck)), also when you start WheelBri from the app: it is what
 hides your rig from the game. Force feedback on the R3 needs Linux 6.15 or later
 (`hid-universal-pidff`). Uninstall: [install.md](docs/install.md#linux-and-the-steam-deck).

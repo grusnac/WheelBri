@@ -24,8 +24,11 @@ paths:
 - Mode Virtual starts the service with `--virtual-wheel-outside`, so game profiles apply without a shim.
 - Log level: `--log-level`, else the app's Logs tab Level (`app.ini` `log_level`), to the service's `--log-level`, so
   the run keeps the app's config file and live changes reach it; the service hands it on to `wheelbri-uhid` and the
-  shim. `--order` (when not the config's), `--pedals` (TMX) and `--pedal-set` (RGT) go into a copy of the config in
-  `~/.local/state/wheelbri` (`config_with`): the app's changes then wait for the next start.
+  shim.
+- The Target's options (`AppCommandLine.hpp`, the app's own) go to the service as they are, which lays them over the
+  config each time it reads it; the script checks none itself (`--check-options`, `options_ok`). A wrong option is
+  never ignored: on screen, and no game. With `--target` the ones left out are defaults (`--target-defaults`); without
+  it, or with `--config`, as saved.
 
 ## Steam Deck
 

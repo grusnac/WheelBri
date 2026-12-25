@@ -170,5 +170,5 @@ ok "WheelBri $(sed -n 's/^    VERSION \([0-9.]*\).*/\1/p' "$root/CMakeLists.txt"
 if [ ! -e /etc/udev/rules.d/70-wheelbri.rules ]; then
     warn "once: $prefix/install-udev-rules.sh (asks for your sudo password; set one with passwd)"
 fi
-echo "the app:            $prefix/bin/wheelbri"
+echo "the app:            $prefix/bin/wheelbri --target g920 --mode virtual   (or g25, g27, g923, tm_rgt, tm_tmx; shim)"
 echo "NFS launch option:  $prefix/wheelbri.sh %command%"

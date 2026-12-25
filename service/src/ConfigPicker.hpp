@@ -150,6 +150,8 @@ public:
     // the lock), no choose.
     void setLocked(const bool locked) { locked_ = locked; }
     [[nodiscard]] bool locked() const { return locked_; }
+    // A mode chosen from elsewhere (the app's command line); nothing while locked, or Virtual where it cannot be.
+    void useWay(const Way way) { choose(way); }
     // A target chosen from elsewhere on the Mapping tab (its "Back to the G920"); nothing while locked.
     void useTarget(const Target target) { choose(target); }
     // A button order chosen from elsewhere (tests, as its button); nothing while locked or for a target without two.

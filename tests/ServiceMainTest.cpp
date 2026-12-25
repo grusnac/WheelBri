@@ -291,11 +291,45 @@ TEST_F(ServiceMainTest, AWheelThatNeverComesEndsTheSession) {
     EXPECT_NE(log().find("the wheel did not appear within 15 s"), std::string::npos);
 }
 
+// The app started from a command prompt without a Target or a Mode: refused, whatever was picked last time, exit 2.
+TEST_F(ServiceMainTest, TheAppNeedsItsTargetAndMode) {
+    write(settings() / "app.ini", "[app]\ntarget = g25\nway = virtual\n");
+    EXPECT_EQ(run({"--app"}), 2);
+    EXPECT_NE(err().find("--target and --mode are missing"), std::string::npos) << err();
+    EXPECT_EQ(run({"--app", "--target", "g25"}), 2);
+    EXPECT_NE(err().find("--mode is missing"), std::string::npos) << err();
+    EXPECT_EQ(run({"--app", "--mode", "virtual", "--target"}), 2);
+    EXPECT_NE(err().find("--target needs a value"), std::string::npos) << err();
+}
+
+// wheelbri-service's own use of them (wheelbri.sh): over a mapping of that Target only, and checked without a session.
+TEST_F(ServiceMainTest, TheTargetsOptionsAreChecked) {
+    const fs::path config = dir_ / "work" / "rgt.ini";
+    write(config, "[emulator]\ntarget_profile = tm_rgt\n");
+    const auto check = [&](std::vector<std::string> more) {
+        std::vector<std::string> args{"--check-options", "--config", config.string(), "--mode", "virtual"};
+        args.insert(args.end(), more.begin(), more.end());
+        return run(args);
+    };
+    EXPECT_EQ(check({"--target", "tm_rgt", "--steering-rotation", "270"}), 0) << err();
+    EXPECT_EQ(check({"--target", "tm_rgt", "--steering-rotation", "271"}), 2);
+    EXPECT_NE(err().find("expected 90 to 270 degrees for the RGT"), std::string::npos) << err();
+    EXPECT_EQ(check({"--target", "tm_rgt", "--combined-pedals"}), 2);
+    EXPECT_NE(err().find("--combined-pedals is only supported by"), std::string::npos) << err();
+    EXPECT_EQ(check({"--target", "tm_rgt", "--rgt-pedals", "levers-5"}), 2);   // no lever mapped
+    EXPECT_NE(err().find("LEVER NOT MAPPED"), std::string::npos) << err();
+    EXPECT_EQ(check({"--target", "g25"}), 2);
+    EXPECT_NE(err().find("is a mapping for tm_rgt"), std::string::npos) << err();
+    EXPECT_EQ(check({}), 2);
+    EXPECT_EQ(run({"--target", "g25", "--mode", "virtual"}), 2);
+    EXPECT_NE(err().find("--target needs --config"), std::string::npos) << err();
+}
+
 // The app without a display: its settings are read (the config picked last time is gone: the default is used), the
 // window cannot open, exit 1.
 TEST_F(ServiceMainTest, TheAppWithoutADisplayEnds) {
     write(settings() / "app.ini", "[app]\nconfig = " + (dir_ / "gone.ini").string() + "\n");
-    EXPECT_EQ(run({"--app", "--no-virtual-wheel", "--telemetry-tab", "--ffb-tab"}), 1);
+    EXPECT_EQ(run({"--app", "--target", "g920", "--mode", "shim", "--no-virtual-wheel", "--telemetry-tab", "--ffb-tab"}), 1);
     const std::string text = log();
     EXPECT_NE(text.find("the config picked last time is gone (" + (dir_ / "gone.ini").string() + ")"),
               std::string::npos)
@@ -307,7 +341,7 @@ TEST_F(ServiceMainTest, TheAppWithoutADisplayEnds) {
 TEST_F(ServiceMainTest, TheAppTakesTheConfigPickedLastTime) {
     const fs::path config = absentWheelConfig();
     write(settings() / "app.ini", "[app]\nconfig = " + config.string() + "\n");
-    EXPECT_EQ(run({"--app"}), 1);
+    EXPECT_EQ(run({"--app", "--target", "g920", "--mode", "virtual"}), 1);
     const std::string text = log();
     EXPECT_NE(text.find("config: " + config.string()), std::string::npos) << text;
     EXPECT_EQ(text.find("picked last time is gone"), std::string::npos);
@@ -316,7 +350,7 @@ TEST_F(ServiceMainTest, TheAppTakesTheConfigPickedLastTime) {
 // The app with --config: that one, and the picked one is not looked at.
 TEST_F(ServiceMainTest, TheAppTakesItsConfigFromTheCommandLine) {
     const fs::path config = absentWheelConfig();
-    EXPECT_EQ(run({"--app", "--config", config.string()}), 1);
+    EXPECT_EQ(run({"--app", "--target", "g920", "--mode", "virtual", "--config", config.string()}), 1);
     const std::string text = log();
     EXPECT_NE(text.find("config: " + config.string()), std::string::npos) << text;
     EXPECT_EQ(text.find("picked last time is gone"), std::string::npos);

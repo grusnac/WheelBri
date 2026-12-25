@@ -256,6 +256,11 @@ SingleInstance::~SingleInstance() = default;
 
 bool isElevated() { return true; }
 
+// Any of the three: the others may be piped or sent to a file.
+bool startedFromTerminal() {
+    return ::isatty(STDIN_FILENO) != 0 || ::isatty(STDOUT_FILENO) != 0 || ::isatty(STDERR_FILENO) != 0;
+}
+
 void installConsoleStopHandler(void (*)(), bool (*)()) {}
 
 struct ChildProcess::Impl {

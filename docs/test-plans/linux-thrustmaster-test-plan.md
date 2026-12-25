@@ -73,7 +73,7 @@ GRID starts in its prefix (`oalinst.exe` run there once, `linux-test-plan.md` st
 3. A short drive: FFB felt; telemetry: the effects ACC plays (Windows: constant and damper) reach the wheel.
 4. PEDAL MODE Swapped while running (used at once): throttle and clutch swap in ACC; back to Normal. A launch-option
    run on a copy of the config (`--log-level`, or the Logs tab Level not warn) cannot take it while running: start with
-   `wheelbri.sh --virtual --target tm_tmx --pedals swapped %command%` instead, then without `--pedals`.
+   `wheelbri.sh --virtual --target tm_tmx --tmx-pedals swapped %command%` instead, then without `--tmx-pedals`.
 5. The Xbox button mapped (its own group): pressed in a menu, ACC sees it; never pressed by itself.
 
 ## Step 4: TMX with the TH8A and TSS in DiRT Rally 2.0 or GRID (2019) (B3 in a game)

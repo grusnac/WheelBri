@@ -32,7 +32,7 @@ Added since sweep 1 (1.0.1), never run on Linux, every Target:
 | Anti-dead zone, Combined pedals | 1.0.3 | Mode Virtual: `--virtual-wheel-outside` |
 | Game file (GRID replay controls, RGT friction) | 1.0.5 | the file is in the game's folder (`steamapps/common/Grid`), not the prefix |
 | Centring spring played as a force (not a spring effect) | Unreleased | changed after the GRID rows 6, 7, 12 |
-| Live editing while a game runs | Unreleased | the launch option starts the service without a window (`--ui` adds it); the run uses the app's own mapping file unless `--order` (not the mapping's), `--pedals` or `--pedal-set` |
+| Live editing while a game runs | Unreleased | the launch option starts the service without a window (`--ui` adds it); the run uses the app's own mapping file; a setting the launch option gives wins for the run |
 | Xbox button (G920, G923, TMX) | Unreleased | |
 | G25 sequential mode | Unreleased | |
 | One log file set per Start | 1.0.3 | |
@@ -82,7 +82,7 @@ Step 0 results (2026-11-07, Steam Deck):
 
 ## Step 1: smoke test (Desktop Mode)
 
-1. `~/wheelbri/bin/wheelbri` opens; Rig tab finds base and pedals; name the core controls.
+1. `~/wheelbri/bin/wheelbri --target g920 --mode virtual` opens; Rig tab finds base and pedals; name the core controls.
 2. Mapping tab: check axes (Linux numbers them differently from Windows); save.
 3. `wheelbri-service --list` and `--print`: values move with the wheel and pedals.
 4. `wheelbri-service --ffb-test`: the gentle sequence is felt on the R3.
@@ -213,8 +213,8 @@ ACC has no H-pattern shifter (gears up / down only): the H-pattern gears are in 
 2. G923 Virtual: as point 1 (Xbox button too).
 3. G27 Virtual, Order Native (ACC's presets read the wheel's own numbers): inputs, buttons.
 4. TMX: `linux-thrustmaster-test-plan.md` steps 1 and 3 (Xbox button too).
-5. Live editing (G920, game running, launch option with `--log-level debug`, no `--pedals` or `--order`): in the app
-   (`bin/wheelbri`, Mapping tab, Target G920) change a button, Combined pedals, steering rotation; the game gets each
+5. Live editing (G920, game running, launch option with `--log-level debug`, no Target options): in the app
+   (`bin/wheelbri --target g920 --mode virtual`, Mapping tab) change a button, Combined pedals, steering rotation; the game gets each
    at once (service log: the config read again); after quit the change is still in the Mapping tab. The rotation
    changes what the virtual wheel reports, not the steering (always 1:1): set the wheel's own software to it too. Needs the build
    where `wheelbri.sh` passes `--log-level` to the service instead of copying the config.

@@ -207,6 +207,19 @@ TEST_F(AppRun, RigTabShowsAnEmulatedRigDevice) {
 }
 
 // The window cannot be opened: runApp says so and returns 1.
+// The command line's Target and Mode win over the last pick, and are the last pick from then on.
+TEST_F(AppRun, CommandLineChoosesTargetAndMode) {
+    setUpRig("shim");   // last picked: the G920, Mode Shim
+    settings_.windowsBuild = [] { return std::uint32_t{0}; };
+    settings_.launch = AppLaunch{ConfigPicker::Target::G25, ConfigPicker::Way::VirtualDevice, ButtonOrder::Native,
+                                 false, {}};
+    pumps(2);
+    EXPECT_EQ(run(), 0);
+    EXPECT_EQ(readAppSetting(settings_.stateFile, "target"), "g25");
+    EXPECT_EQ(readAppSetting(settings_.stateFile, "way"), "virtual");
+    EXPECT_EQ(readAppSetting(settings_.stateFile, "order_g25"), "native");
+    EXPECT_EQ(readAppSetting(settings_.stateFile, "rig"), "My rig");
+}
 TEST_F(AppRun, NoWindow) {
     WindowFactory::shared().make = nullptr;
     EXPECT_EQ(runApp(settings_), 1);

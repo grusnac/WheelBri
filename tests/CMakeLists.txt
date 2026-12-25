@@ -107,11 +107,12 @@ endif()
 # FolderWatch and DeviceChanges (device notices), and DeviceWatch with a fake lister.
 if(TARGET wheelbri_privileged)
     target_sources(wheelbri_tests PRIVATE WaitSetTest.cpp FolderWatchTest.cpp DeviceWatchTest.cpp HelperProbeTest.cpp
-        AppLogLevelTest.cpp UiCanvasTest.cpp ConfigPickerTest.cpp ShimGamesViewTest.cpp HoverTextTest.cpp
+        AppCommandLineTest.cpp AppLogLevelTest.cpp UiCanvasTest.cpp ConfigPickerTest.cpp ShimGamesViewTest.cpp HoverTextTest.cpp
         MappingAutoSaveTest.cpp GamesListWidthTest.cpp GameFileSeenTest.cpp
         GameRemoveTest.cpp
         ${PROJECT_SOURCE_DIR}/service/src/DeviceChanges.cpp ${PROJECT_SOURCE_DIR}/service/src/DeviceWatch.cpp
         ${PROJECT_SOURCE_DIR}/service/src/HelperProbe.cpp ${PROJECT_SOURCE_DIR}/service/src/AppLogLevel.cpp
+        ${PROJECT_SOURCE_DIR}/service/src/AppCommandLine.cpp
         ${PROJECT_SOURCE_DIR}/service/src/ConfigPicker.cpp ${PROJECT_SOURCE_DIR}/service/src/ShimGamesView.cpp
         ${PROJECT_SOURCE_DIR}/service/src/HoverText.cpp ${PROJECT_SOURCE_DIR}/service/src/MappingEditView.cpp
         ${PROJECT_SOURCE_DIR}/service/src/MappingEditGames.cpp ${PROJECT_SOURCE_DIR}/service/src/MappingEditPickers.cpp
@@ -245,6 +246,7 @@ if(TARGET wheelbri_privileged)
         ui/SessionFakes.cpp
         shots/Scenes.cpp
         ${PROJECT_SOURCE_DIR}/service/src/App.cpp
+        ${PROJECT_SOURCE_DIR}/service/src/AppCommandLine.cpp
         ${PROJECT_SOURCE_DIR}/service/src/AppLogLevel.cpp
         ${PROJECT_SOURCE_DIR}/service/src/ConfigPicker.cpp
         ${PROJECT_SOURCE_DIR}/service/src/DeviceChanges.cpp

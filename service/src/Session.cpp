@@ -1364,9 +1364,10 @@ int runLoop(wheelbri::EmulatorConfig& config, const ReloadConfig& reload, const 
 
 }  // namespace
 
-// The config, with --old-files and --log-level applied and the rig's wheel when it names none.
+// The config, with the Target's options, --old-files and --log-level applied and the rig's wheel when it names none.
 LoadedConfig wheelbri::service::loadForRun(const Options& options) {
     LoadedConfig loaded = loadConfig(options.configPath);
+    if (options.launch) wheelbri::service::applyLaunch(*options.launch, loaded.config);
     if (!options.oldFiles.empty()) {
         loaded.config.retention.action = *wheelbri::parseOldFilesAction(options.oldFiles);
     }
@@ -1906,6 +1907,15 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
             accessoryNames.emplace_back(accessory.name);
         }
     }
+    // TrueForce asked for where it cannot be: said, and off (the app and its command line do not get here with it).
+    if (config.trueForce && virtualWheel != nullptr && !virtualWheel->trueForce) {
+        WE_LOG_WARN(log(), "trueforce: only the G923 has TrueForce, not the {}: off", wheelName);
+        config.trueForce = false;
+    } else if (config.trueForce && steps != nullptr && system.trueForceSdkPath().empty()) {
+        WE_LOG_WARN(log(), "trueforce: Logitech's TrueForce SDK is not installed (Program Files\\Logi\\trueforce; it "
+                           "comes with Logitech G HUB): off, force feedback works as on a G920");
+        config.trueForce = false;
+    }
     bool g920 = false;
     if (steps != nullptr) {
         if (virtualWheel == nullptr) {
@@ -1923,17 +1933,11 @@ int wheelbri::service::runSession(const Options& options, const LoadedConfig& lo
             WE_LOG_CRITICAL(log(), "--virtual-wheel: {}", error);
             return 1;
         }
-        // TrueForce needs Logitech's SDK, which games load from G HUB's folder: without it they cannot use it.
-        if (config.trueForce && virtualWheel->trueForce) {
-            if (const std::string sdk = system.trueForceSdkPath(); !sdk.empty()) {
-                WE_LOG_INFO(log(), "trueforce: Logitech's TrueForce SDK is installed ({}): a game that uses TrueForce "
-                                   "streams its force to the virtual {}'s TrueForce interface; a game that uses "
-                                   "DirectInput alone gets its effects one by one, as on a G920", sdk, wheelName);
-            } else {
-                WE_LOG_WARN(log(), "trueforce: Logitech's TrueForce SDK is not installed (Program Files\\Logi\\"
-                                   "trueforce): no game can use the virtual {}'s TrueForce until Logitech G HUB is "
-                                   "installed; force feedback works without it, as on a G920", wheelName);
-            }
+        if (config.trueForce) {
+            WE_LOG_INFO(log(), "trueforce: Logitech's TrueForce SDK is installed ({}): a game that uses TrueForce "
+                               "streams its force to the virtual {}'s TrueForce interface; a game that uses "
+                               "DirectInput alone gets its effects one by one, as on a G920",
+                        system.trueForceSdkPath(), wheelName);
         }
     }
     // Windows: the accessories' devices read the state on ports of their own (the wheel's, 41329, takes one reader);

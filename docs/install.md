@@ -186,8 +186,19 @@ The quiet uninstall runs from a copy under `%SystemRoot%\Temp` and returns at on
    modinfo hid-universal-pidff
    ```
 
-4. Set up the rig in the app (`~/wheelbri/bin/wheelbri`), then add the Steam launch option
-   ([user-guide.md](user-guide.md#linux-and-the-steam-deck)).
+4. Set up the rig and the mapping in the app, from a terminal, with the Target you want games to see (`g25`, `g27`,
+   `g920`, `g923`, `tm_rgt`, `tm_tmx`):
+
+   ```bash
+   ~/wheelbri/bin/wheelbri --target g920 --mode virtual
+   ```
+
+5. In Steam, the game's **Properties > Launch Options** (every option:
+   [user-guide.md](user-guide.md#linux-and-the-steam-deck)):
+
+   ```
+   /home/deck/wheelbri/wheelbri.sh --target g920 --mode virtual %command%
+   ```
 
 Settings live in `~/.config/wheelbri`, logs in `~/.local/state/wheelbri` (or under `$XDG_CONFIG_HOME` and
 `$XDG_STATE_HOME` when those are set).

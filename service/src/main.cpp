@@ -4,7 +4,9 @@
 // telemetry of both directions for later tuning.
 
 #include "App.hpp"
+#include "AppCommandLine.hpp"
 #include "AppLogLevel.hpp"
+#include "ConfigPicker.hpp"
 #include "HelperProbe.hpp"
 #include "MappingView.hpp"
 #include "Platform.hpp"
@@ -17,6 +19,7 @@
 #include "wheelbri/ConfigLibrary.hpp"
 #include "wheelbri/DeviceProfile.hpp"
 #include "wheelbri/HidWheelDevice.hpp"
+#include "wheelbri/StartNeeds.hpp"
 #include "wheelbri/Logging.hpp"
 #include "wheelbri/Retention.hpp"
 
@@ -24,6 +27,7 @@
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -73,8 +77,13 @@ void printUsage() {
         "                 pedals go out as for --virtual-wheel (game profiles applied), nothing started or hidden\n"
         "  --unhide       after a crash: make the real wheel visible to games again and exit\n"
         "  --prepare-hide put the hide filter on the saved rig's devices and exit (the installer; Administrator)\n"
-        "  --app          a window with Start / Stop instead of running at once (what wheelbri.exe\n"
-        "                 does); on Windows it starts with --virtual-wheel unless --no-virtual-wheel\n"
+        "  --app --target TARGET --mode virtual|shim\n"
+        "                 a window with Start / Stop instead of running at once (what wheelbri does);\n"
+        "                 its other options: wheelbri --help\n"
+        "  --config FILE --target TARGET --mode virtual|shim [the app's other options]\n"
+        "                 the Target's settings for this run, over FILE's (wheelbri.sh)\n"
+        "  --target-defaults  with --target: the settings left out are the defaults, not FILE's\n"
+        "  --check-options  only say whether those options can be used, and exit (0: yes, 2: no)\n"
         "  --telemetry-tab, --ffb-tab\n"
         "                 show the window's Telemetry / Force feedback tab (hidden without these)\n"
         "  --old-files delete|archive|keep\n"
@@ -86,10 +95,17 @@ void printUsage() {
         "  SPDLOG_LEVEL=\"info,core.pipeline=trace,service.ffb=debug\"");
 }
 
-bool parseOptions(const int argc, char** argv, Options& options) {
+// `appBuild`: the app, whose problems go where its user sees them (a message box on Windows).
+bool parseOptions(const int argc, char** argv, const bool appBuild, Options& options,
+                  wheelbri::service::AppLaunchArgs& launch) {
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
-        if (arg == "--config" && i + 1 < argc) {
+        if (wheelbri::service::takeLaunchOption(argc, argv, i, launch)) continue;
+        if (arg == "--check-options") {
+            options.checkOptions = true;
+        } else if (arg == "--target-defaults") {
+            options.targetDefaults = true;
+        } else if (arg == "--config" && i + 1 < argc) {
             options.configPath = argv[++i];
         } else if (arg == "--list") {
             options.list = true;
@@ -139,7 +155,13 @@ bool parseOptions(const int argc, char** argv, Options& options) {
                 return false;
             }
         } else {
-            printUsage();
+            if (appBuild) {
+                const bool help = arg == "--help" || arg == "-h";
+                wheelbri::service::reportStartupProblem(
+                    (help ? std::string() : "unknown option " + arg + ".\n\n") + wheelbri::service::appUsage(), true);
+            } else {
+                printUsage();
+            }
             return false;
         }
     }
@@ -173,9 +195,30 @@ int printMappedAccessories(const LoadedConfig& loaded) {
     return 0;
 }
 
+// Why the Target's options cannot be laid over the config, or empty. Problems of the config itself are the session's to
+// say.
+std::string launchProblem(const Options& options, const LoadedConfig& loaded) {
+    if (!options.launch) return {};
+    if (options.configPath.empty()) return "--target needs --config FILE, a mapping for it.";
+    if (loaded.fileMissing || !loaded.problems.empty()) return {};
+    // Over another Target's mapping they would mean something else.
+    const std::string target = wheelbri::service::ConfigPicker::profileName(options.launch->target);
+    if (loaded.config.targetProfile != target) {
+        return "--target " + target + ": " + options.configPath + " is a mapping for " + loaded.config.targetProfile +
+               ".";
+    }
+    // --rgt-pedals levers-N with a lever not mapped.
+    return options.launch->settings.rgt ? wheelbri::leversProblem(loaded.config) : std::string();
+}
+
 // The command line service: one session, with the --ui window when asked for.
 int run(const Options& options) {
     const LoadedConfig loaded = loadForRun(options);
+    if (const std::string problem = launchProblem(options, loaded); !problem.empty()) {
+        wheelbri::service::reportStartupProblem(problem, false);
+        return 2;
+    }
+    if (options.checkOptions) return 0;
     if (options.mappedAccessories) return printMappedAccessories(loaded);
     const bool logFileOk = startProcess(options, loaded.config.logging, true);
     wheelbri::service::shareLogFolder(logFolderOf(loaded.config));
@@ -206,7 +249,8 @@ std::string defaultConfigPath() {
 }
 
 // The app: Start / Stop instead of a command line. Each Start reads the config again, so edits apply.
-int runAppMode(Options options, const bool consoleLogging) {
+int runAppMode(Options options, const std::optional<wheelbri::service::AppLaunch>& launch,
+               const bool consoleLogging) {
     // --config wins; then the config picked in the app last time, if it is still there; then the default.
     std::string pickedGone;
     if (options.configPath.empty()) {
@@ -249,6 +293,7 @@ int runAppMode(Options options, const bool consoleLogging) {
     }
 
     wheelbri::service::AppSettings settings;
+    settings.launch = launch;
     if (const std::string builtIn = defaultConfigPath(); !builtIn.empty()) {
         settings.builtInConfigFolder = std::filesystem::path(builtIn).parent_path();
     }
@@ -291,11 +336,32 @@ int main(int argc, char** argv) {
             return 1;
         }
         Options options;
-        if (!parseOptions(argc, argv, options)) {
+        wheelbri::service::AppLaunchArgs launchArgs;
+        if (!parseOptions(argc, argv, kAppBuild, options, launchArgs)) {
             return 2;
         }
+        const bool app = kAppBuild || options.app;
+        // --app is only ever typed; the app itself may also be opened with a click.
+        const bool needsTarget = options.checkOptions || options.app || (kAppBuild && platform::startedFromTerminal());
+#ifdef _WIN32
+        constexpr bool kWindows = true;
+#else
+        constexpr bool kWindows = false;
+#endif
+        const wheelbri::service::AppLaunchResult launch = wheelbri::service::parseAppLaunch(
+            launchArgs, needsTarget,
+            {wheelbri::service::ConfigPicker::virtualDeviceSupported(platform::windowsBuild()), kWindows,
+             !wheelbri::service::trueForceSdkPath().empty()},
+            app || options.targetDefaults ? wheelbri::service::LeftOut::Default : wheelbri::service::LeftOut::Keep);
+        if (!launch.error.empty()) {
+            // --check-options: one line, for wheelbri.sh to show.
+            wheelbri::service::reportStartupProblem(
+                launch.error + (options.checkOptions ? "" : "\n\n" + wheelbri::service::appUsage()), kAppBuild);
+            return 2;
+        }
+        if (!app) options.launch = launch.launch;   // the app's go through its window (AppSettings::launch)
         wheelbri::service::MappingView::setOptionalTabs(options.telemetryTab, options.ffbTab);
-        exitCode = kAppBuild || options.app ? runAppMode(options, !kAppBuild) : run(options);
+        exitCode = app ? runAppMode(options, launch.launch, !kAppBuild) : run(options);
     } catch (const std::exception& e) {
         WE_LOG_CRITICAL(log(), "unhandled exception: {}", e.what());
         if (kAppBuild) wheelbri::service::reportStartupProblem(std::string("stopped by an error: ") + e.what(), true);

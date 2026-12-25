@@ -2,13 +2,20 @@
 
 ## Unreleased
 
+- The app started from a command prompt needs `--target` and `--mode`, and says so instead of starting with the last
+  pick. Options for each Target's settings, in the game's launch option (`wheelbri.sh`) too: `--steering-rotation`,
+  `--combined-pedals`, `--centring-spring`, `--button-order` (`--order` before), `--g25-shifter-mode`,
+  `--g923-trueforce`, `--rgt-pedals`, `--tmx-pedals`. An option the Target does not have, or a wrong value, is an error:
+  from a launch option it is said on screen and the game does not start. One left out is its default when the Target is
+  given; `wheelbri.sh %command%` alone still uses what the app has. Opened with a click the app starts as you left
+  it.
 - Linux: when WheelBri's system setup is missing (a SteamOS update removes it) or the service or the virtual wheel
   cannot start, the game's launch option says so on screen, in Game Mode too, and what to run; before, the game
   just did not start.
 - Linux: `wheelbri.sh` (the game's launch option) logs at the app's Logs tab Level, as the app does; it logged at warn before, whatever the tab said. `--log-level` sets it for one game.
 - Linux: changes saved in the app's Mapping tab reach a game started by `wheelbri.sh`, also with a Logs tab Level
-  other than warn (it ran on a copy of the mapping then). New launch options `--pedals normal|swapped` (TMX) and
-  `--pedal-set clutch|levers` (RGT); the service takes `--log-level`.
+  other than warn or another button order (it ran on a copy of the mapping then).
+- TrueForce set in a mapping for a wheel without it, or without Logitech's files on the PC, is off, and the log says why.
 - Force feedback: a WheelBri closed by force or crashed no longer leaves its last force on the wheel (a Moza R3 held
   it until switched off): on Windows every effect now ends on the wheel within 0.4 s (a slow vibration: 1.2 s)
   unless WheelBri renews it.
