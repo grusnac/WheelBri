@@ -3,8 +3,8 @@
 Status: **sweep 1 done (2026-11-07, build 1.0.1): rows 1-12 below. Sweep 2 in progress
 ([Sweep 2](#sweep-2-every-target-one-session-2026-12-21)): S0, S1.1 (G920), S1.2 (G923, rows 14-15), S1.3 (G27, row 16), S1.4 (TMX:
 `linux-thrustmaster-test-plan.md` rows 6-8, PEDAL MODE live too) done. Row 16's "steering 60-70%" was the
-car's lock (540, full at 270 deg each side), not WheelBri. S1.5 (live editing, row 17), S1.6 (anti-dead zone, row 18), S2.1, S2.2 (Remove skipped: user, 2026-12-23), S2.3-S2.5 (rows 19-22) done; S2.6 dropped (GRID has no G27 preset); S2.7 and S4.1 done (`linux-thrustmaster-test-plan.md` rows 2-5, 9). S3 dropped: NFS 2015 does not use the G923 (row 23). S4.2 done (row 24). S5.1 begun (row 25). Next: S5.1 again with reverse on button 12 (G920 then G923).** Every R3 rotation in the user's mappings is
-the Target's (900; the RGT 270). Not done: DiRT Rally 2.0 (installed since 2026-12-22: S5), NFS Heat, Unbound, Payback (not installed).
+car's lock (540, full at 270 deg each side), not WheelBri. S1.5 (live editing, row 17), S1.6 (anti-dead zone, row 18), S2.1, S2.2 (Remove skipped: user, 2026-12-23), S2.3-S2.5 (rows 19-22) done; S2.6 dropped (GRID has no G27 preset); S2.7 and S4.1 done (`linux-thrustmaster-test-plan.md` rows 2-5, 9). S3 dropped: NFS 2015 does not use the G923 (row 23). S4.2 done (row 24). S5.1 done (rows 25-27; reverse is button 12 on both since row 26). Next: S5.2 (DiRT Rally 2.0, G25 then G27).** Every R3 rotation in the user's mappings is
+the Target's (900; the RGT 270). Not done: DiRT Rally 2.0 with the G25, G27, TMX (S5.2), NFS Heat, Unbound, Payback (not installed).
 
 Rig: Moza R3 base and pedals with the clutch add-on (VID/PID 0x346E/0x0005 for the base); since sweep 1 also the Moza
 HGP shifter (346e:001e) and HBP handbrake (346e:001f), each through the base or over its own USB.
@@ -15,8 +15,8 @@ From the Results below, `linux-thrustmaster-test-plan.md` and CHANGELOG (1.0.2 t
 
 | Target | Proven on the Deck | Not tried on Linux |
 |---|---|---|
-| G920 | ACC Virtual, Xbox button; NFS 2015 Virtual and Shim; Game Mode; crash | H-pattern gears; live editing |
-| G923 | ACC Virtual, Xbox button; Game Mode | Mode Shim; H-pattern gears (TrueForce: Windows only) |
+| G920 | ACC Virtual, Xbox button; NFS 2015 Virtual and Shim; DiRT Rally 2.0 Virtual, H-pattern from the HGP (R, 1-4); Game Mode; crash | Gears 5, 6 in a game; live editing |
+| G923 | ACC Virtual, Xbox button; DiRT Rally 2.0 Virtual, H-pattern from the HGP (R, 1-4); Game Mode | Mode Shim; gears 5, 6 in a game (TrueForce: Windows only) |
 | G25 | ACC Virtual (both Orders); GRID Virtual and Shim, centring spring, replay controls (Game file), H-pattern from the HGP, Sequential mode, handbrake; Game Mode; kill | |
 | G27 | ACC Virtual (Order Native) | Order Logitech; Mode Shim; H-pattern from the HGP |
 | RGT | GRID Virtual and Shim, both PEDAL SETs, Game file; Game Mode; kill | ACC (the RGT has no ACC preset) |
@@ -186,6 +186,8 @@ first-run step (`OpenAL\oalinst.exe`) had not run in the prefix. Fix: run it the
 | 23 | Deck | NFS 2015 | G923 | Shim (64-bit), then Virtual | not used by the game (user: it lists only the Deck's pad and the keyboard) | | | yes (shim taken out, 20:26:05; virtual G923 removed, 20:29:18) | S3. Shim (20:25:52): EnumDevices offered the Deck's pad (28DE:11FF) and the G923 (046D:C26E); the game read the G923's capabilities once, then set up and polled only the pad. Virtual: the game opened the G923 and sent its start-up effects (spring, damper, constant, sine; 15 changes), never a force while driving; pedals never pressed. The game's wheel support (`Update/Patch/Data/Win32/globals.sb`) names the G920, G29, T300 and T150 and a generic wheel; no G923 (2020, after the game's 2016 wheel update). Not a WheelBri fault |
 | 24 | Deck (SteamOS 3.9.10, kernel 7.2.15) | Race Driver: GRID, killed service | G25 (Order Logitech) | Virtual (launch option alone: `--target g25 --mode virtual --centring-spring 50 --log-level debug`) | yes until the kill; after it turning did nothing in the game (user) | yes until the kill; after it none worked (user) | the force stopped (user). Until then the game's constant force and the centring spring 50% (its own slot, 8202 updates), 0 failed. The wheel was near the centre at the kill (about 13 deg, throttle 35%), so the spring's own force was small at that moment | yes: `wheelbri-uhid` centred the wheel and released the pedals 1.5 s after the last state (12:24:21.9, 12:24:23.456); at quit (code 0) the virtual G25 removed, no WheelBri process left | S4.2: `pkill -9 -f wheelbri-service` while driving. First game run with the Target's options in the launch option |
 | 25 | Deck | DiRT Rally 2.0 | G920 | Virtual (launch option alone: `--target g920 --mode virtual --log-level debug`) | the game runs and was driven; steering, pedals not reported (user) | gears 1-4 yes; 5, 6 not in this car (user; WheelBri sent both); **reverse no**: WheelBri sent button 19 (held 22 s, 14:28:48), the game's G920 and G923 (Xbox) presets read 12 | not reported | yes (code 0, virtual G920 removed) | S5.1. Changed after this run (2026-12-25, user): Gear R is button 12 on the G920 and G923. To repeat: R with the game's own preset, then a car with 5 or 6 gears, then the G923 |
+| 26 | Deck | DiRT Rally 2.0 | G920 | Virtual (as row 25, reverse on button 12) | sent over the full range, all three pedals (telemetry); felt right (user) | **reverse yes** (user); gears 1-3 sent in this run (4: row 25) | 14957 updates, 0 failed; felt right (user) | yes (19:25:22, code 0, virtual G920 removed) | S5.1. R sent as button 12, 10.6 s in all |
+| 27 | Deck | DiRT Rally 2.0 | G923 | Virtual (`--target g923 --mode virtual --log-level debug`) | sent over the full range, all three pedals (telemetry); felt right (user) | **reverse and gears 1-4 yes** (user); 5 sent for 1.5 s, not reported; 6 not tried | 17204 updates, 0 failed; felt right (user) | yes (19:31:33, code 0, virtual G923 removed) | S5.1. R sent as button 12, 9.7 s in all |
 
 ## Sweep 2: every Target, one session (2026-12-21)
 

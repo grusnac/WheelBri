@@ -164,8 +164,8 @@ G920 only, by themselves while the game runs.
 
 ## Not yet tried
 
-- **On Linux:** DiRT Rally 2.0, NFS Heat, Unbound and Payback (Payback is not expected to work: Proton has no
-  Logitech DLL).
+- **On Linux:** DiRT Rally 2.0 with the G25, G27 and TMX, NFS Heat, Unbound and Payback (Payback is not expected to work:
+  Proton has no Logitech DLL).
 - **Windows 8.1 and 10** (Mode Shim only).
 - **Other games** that support one of the Targets' wheels should work in Mode Virtual. One that reads the pedals differently
   needs a small game profile, as NFS 2015 does.
