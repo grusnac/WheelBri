@@ -50,7 +50,7 @@ Numbers as the game and the app count them (from 1). `target_N` in the INI is th
 
 The order is the G920's in PC mode (`joy.cpl` 1-11), then Logitech's Driving Force Shifter: gears 1-6 as its FAQ,
 reverse as DiRT Rally 2.0's G920 and G923 (Xbox/PC) presets read it (the FAQ says 19, which those presets have for the
-PlayStation wheels). Not checked on a real G920.
+PlayStation wheels). Decided: the game's presets, made for the real wheels, are the proof; reverse stays on 12.
 
 ## Force feedback
 

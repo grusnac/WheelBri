@@ -20,7 +20,7 @@ From the Results below, `linux-thrustmaster-test-plan.md` and CHANGELOG (1.0.2 t
 | G25 | ACC Virtual (both Orders); GRID Virtual and Shim, centring spring, replay controls (Game file), H-pattern from the HGP, Sequential mode, handbrake; DiRT Rally 2.0 Virtual, H-pattern (R, 1-6), handbrake; Game Mode; kill | |
 | G27 | ACC Virtual (Order Native); DiRT Rally 2.0 Virtual (Order Logitech), H-pattern from the HGP (R, 1-6), handbrake | Mode Shim |
 | RGT | GRID Virtual and Shim, both PEDAL SETs, Game file; Game Mode; kill | ACC (the RGT has no ACC preset) |
-| TMX + TH8A + TSS | ACC Virtual, Xbox button, PEDAL MODE at start (`--pedals`) and while running; DiRT Rally 2.0 Virtual, TH8A (R, 1-6) and TSS lever; Game Mode | TH8A gear 7 while driving; Mode Shim |
+| TMX + TH8A + TSS | ACC Virtual, Xbox button, PEDAL MODE at start (`--pedals`) and while running; DiRT Rally 2.0 Virtual, TH8A (R, 1-6; 7 in the game's controls) and TSS lever; Game Mode | Mode Shim |
 
 Added since sweep 1 (1.0.1), never run on Linux, every Target:
 

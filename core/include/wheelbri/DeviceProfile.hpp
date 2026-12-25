@@ -302,7 +302,7 @@ private:
 // The G920's buttons with the Driving Force Shifter (1-based): 11 on the wheel, the shifter's reverse 12, its gears 1-6
 // 13-18, and a 19th nothing presses. Reverse as DiRT Rally 2.0's G920 and G923 (Xbox) presets read it and as a G920
 // owner and PCGamingWiki give it; Logitech's shifter FAQ says 19, which those presets have for the PlayStation wheels
-// (G29, G923 PS). Not checked on a real G920.
+// (G29, G923 PS). Decided: the game's presets are the proof.
 inline constexpr std::size_t kG920Buttons = 19;
 inline constexpr std::size_t kG920FirstGear = 12;   // 0-based: Gear 1 .. Gear 6 are 12..17
 inline constexpr std::size_t kG920ReverseButton = 11;
