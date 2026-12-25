@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- G920 and G923: the shifter's reverse is button 12 (was 19), where DiRT Rally 2.0's presets for both read it: reverse
+  did not engage there. Saved mappings carry over; a game where you bound reverse yourself needs it bound again.
 - The app started from a command prompt needs `--target` and `--mode`, and says so instead of starting with the last
   pick. Options for each Target's settings, in the game's launch option (`wheelbri.sh`) too: `--steering-rotation`,
   `--combined-pedals`, `--centring-spring`, `--button-order` (`--order` before), `--g25-shifter-mode`,

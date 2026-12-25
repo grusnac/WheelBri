@@ -1570,7 +1570,8 @@ TEST_F(EditView, ManyChangedButtons) {
     window_.setCanvas(1200, 1400);
     frame();
     EXPECT_FALSE(window_.hasPart("more not shown"));
-    EXPECT_TRUE(window_.has("OTHER"));
+    EXPECT_TRUE(window_.has("SHIFTER"));
+    EXPECT_FALSE(window_.has("OTHER"));   // button 18, nameless: an older file's Gear R, read as 11
 }
 
 // The Game file sub-tab: the file under Documents not there yet, there with other values (Save to file writes them,

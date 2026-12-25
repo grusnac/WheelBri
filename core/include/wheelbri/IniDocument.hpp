@@ -20,6 +20,8 @@ public:
     [[nodiscard]] const std::map<std::string, std::map<std::string, std::string>>& sections() const {
         return sections_;
     }
+    // Moves a key's value to another key of its section (over one there already); nothing when it is not there.
+    void rename(const std::string& section, const std::string& key, const std::string& newKey);
 
 private:
     std::map<std::string, std::map<std::string, std::string>> sections_;

@@ -154,7 +154,11 @@ private:
     // The Xbox wheels: the G920 and the G923 share a body, their buttons' own print, the Driving Force Shifter.
     [[nodiscard]] bool xbox() const { return picture_ == Picture::G920 || picture_ == Picture::G923; }
     Picture picture_ = Picture::G25;
-    std::size_t gear1_ = 8;        // Gear 1's target button (Gear 2..6 and R follow): the G920's 12
+    std::size_t gear1_ = 8;        // Gear 1's target button (Gear 2..6 follow): the G920's 12
+    std::size_t gearR_ = 14;       // Gear R's: after Gear 6 on the G25 and G27, the G920's 11
+    // Which slot of the gate (0-5 Gear 1-6, 6 R) a target button is; none: not a gear.
+    [[nodiscard]] std::optional<std::size_t> gateSlot(std::size_t target) const;
+    [[nodiscard]] std::size_t slotTarget(std::size_t slot) const { return slot == 6 ? gearR_ : gear1_ + slot; }
     float offY_ = 0.0F;
     std::vector<ShapePoint> points_;   // a shape's corners (kept: drawing allocates nothing once grown)
     std::vector<ShapePoint> cutPoints_;   // a shape cut short (roundedRectBelow), kept the same way

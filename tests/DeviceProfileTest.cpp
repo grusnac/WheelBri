@@ -65,10 +65,11 @@ TEST(DeviceProfile, G920ButtonNames) {
     const DeviceProfile profile(g920Spec());
     EXPECT_EQ(profile.buttonName(0), "A");
     EXPECT_EQ(profile.buttonName(10), "Xbox");         // joy.cpl 11
-    EXPECT_TRUE(profile.buttonName(11).empty());       // joy.cpl 12: there, but nothing presses it
-    EXPECT_EQ(profile.buttonName(12), "Gear 1");       // joy.cpl 13, Logitech's shifter FAQ
+    EXPECT_EQ(profile.buttonName(11), "Gear R");       // joy.cpl 12, as DiRT Rally 2.0's G920 preset reads it
+    EXPECT_EQ(profile.gearButton(kReverseGear), 11);
+    EXPECT_EQ(profile.buttonName(12), "Gear 1");       // joy.cpl 13
     EXPECT_EQ(profile.buttonName(17), "Gear 6");
-    EXPECT_EQ(profile.buttonName(18), "Gear R");       // joy.cpl 19
+    EXPECT_TRUE(profile.buttonName(18).empty());       // joy.cpl 19: there, but nothing presses it
     EXPECT_TRUE(profile.buttonName(19).empty());
     EXPECT_EQ(profile.buttonCount(), kG920Buttons);
     EXPECT_EQ(kG920Buttons, 19U);
@@ -79,9 +80,8 @@ TEST(DeviceProfile, OnlyTheG920sOwnButtonsReachTheGame) {
     WheelState state;
     state.buttons = 0xFFFFFFFFU;
     const std::uint32_t buttons = profile.encode(state).buttons;
-    EXPECT_EQ(buttons, 0x7F7FFU);            // 0-10 (10: Xbox) and 12-18
-    EXPECT_EQ(buttons & (1U << 11), 0U);     // the unused 12th
-    EXPECT_EQ(buttons >> 19, 0U);            // nothing above the shifter
+    EXPECT_EQ(buttons, 0x3FFFFU);            // 0-10 (10: Xbox), Gear R 11 and Gear 1-6 12-17
+    EXPECT_EQ(buttons >> 18, 0U);            // not the unused 19th, nothing above it
 }
 
 TEST(DeviceProfile, ValuesThatAreNotNumbersReadAsNeutral) {
@@ -230,7 +230,7 @@ TEST(DeviceProfile, G923IsTheG920WithFiveMoreButtons) {
     const TargetReport wheelReport = g920.encode(state);
     EXPECT_EQ(g923Report.steering, wheelReport.steering);
     EXPECT_EQ(g923Report.throttle, wheelReport.throttle);
-    EXPECT_EQ(g923Report.buttons, ((1U << kG923Buttons) - 1U) & ~(1U << 11));   // all 24 but the unused 12th
+    EXPECT_EQ(g923Report.buttons, ((1U << kG923Buttons) - 1U) & ~(1U << 18));   // all 24 but the unused 19th
 }
 
 // The Mapping tab's button groups: every named button once, related ones together.
@@ -314,7 +314,7 @@ TEST(ButtonLayout, G920DiamondOnTheRightAndTheShifterBelow) {
     EXPECT_FLOAT_EQ(gear1.y, gear2.y);
     EXPECT_GT(gear1.y, find(8).y);    // below RSB, the left column's last
     EXPECT_GT(gear1.y, find(10).y);   // and Xbox, the right column's
-    EXPECT_FLOAT_EQ(layout.height, find(kG920FirstGear + 6).y + kButtonRowH);
+    EXPECT_FLOAT_EQ(layout.height, find(kG920ReverseButton).y + kButtonRowH);
 }
 
 // A profile without groups: its named buttons in number order, two a row, no heading.
@@ -415,7 +415,7 @@ TEST(DeviceProfile, GameButtonNumbers) {
     const auto g920 = makeProfile("g920");
     EXPECT_EQ(gameButtonNumber(*g920, ButtonOrder::Driver, 0), 1);   // A
     EXPECT_EQ(gameButtonNumber(*g920, ButtonOrder::Native, 0), 1);
-    EXPECT_EQ(gameButtonNumber(*g920, ButtonOrder::Driver, 18), 19); // Gear R
+    EXPECT_EQ(gameButtonNumber(*g920, ButtonOrder::Driver, 11), 12); // Gear R
     EXPECT_EQ(gameButtonNumber(*g25, ButtonOrder::Driver, 32), -1);
     EXPECT_EQ(gameButtonNumber(*g25, ButtonOrder::Native, 32), -1);
 }

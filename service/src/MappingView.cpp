@@ -648,7 +648,7 @@ void MappingView::drawTargetButtons(const std::uint32_t targetButtons, const flo
     constexpr float kHeight = 13;
     const std::size_t chars = std::clamp<std::size_t>(static_cast<std::size_t>((kWidth - 3) / 8), 39, 120);
     char cellText[128];
-    // Only the buttons the target names (the G920's 11 and the shifter's 7; its unused 12th is left out) and that
+    // Only the buttons the target names (the G920's 11 and the shifter's 7; its unused 19th is left out) and that
     // something feeds (a main or a secondary source), packed; room for 9 rows.
     std::size_t cell = 0;
     for (std::size_t target = 0; target < mapper_.buttonMap.size(); ++target) {

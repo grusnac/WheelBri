@@ -208,9 +208,33 @@ void readPedal(const IniDocument& ini, const std::string& section, PedalConfig& 
     reader.reportUnknownKeys();
 }
 
+// The G920's and G923's Gear R was target button 18 until 2026-12-25 and is 11 now (kG920ReverseButton). Neither number
+// was or is anything else there, so a file's lines for 18 are read as lines for 11; saving the mapping writes them so.
+IniDocument withReverseMoved(IniDocument ini) {
+    const std::string target = ini.get("emulator", "target_profile").value_or(EmulatorConfig{}.targetProfile);
+    if (target != "g920" && target != "g923") return ini;
+    const std::string from = std::to_string(kG920OldReverseButton);
+    const std::string to = std::to_string(kG920ReverseButton);
+    for (const char* const suffix : {"", "_or"}) {
+        ini.rename("buttons", "target_" + from + suffix, "target_" + to + suffix);
+        std::vector<std::string> games;   // [game_tuning] <game>.button_18: first found, then renamed
+        const std::string key = ".button_" + from + suffix;
+        if (const auto tunings = ini.sections().find("game_tuning"); tunings != ini.sections().end()) {
+            for (const auto& [name, value] : tunings->second) {
+                if (name.ends_with(key)) games.push_back(name.substr(0, name.size() - key.size()));
+            }
+        }
+        for (const std::string& game : games) {
+            ini.rename("game_tuning", game + key, game + ".button_" + to + suffix);
+        }
+    }
+    return ini;
+}
+
 }  // namespace
 
-EmulatorConfigResult loadEmulatorConfig(const IniDocument& ini, const std::span<const GameProfile> userGames) {
+EmulatorConfigResult loadEmulatorConfig(const IniDocument& given, const std::span<const GameProfile> userGames) {
+    const IniDocument ini = withReverseMoved(given);
     EmulatorConfigResult result;
     EmulatorConfig& config = result.config;
     std::vector<std::string>& errors = result.errors;

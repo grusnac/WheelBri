@@ -293,12 +293,11 @@ DeviceProfileSpec g920Spec() {
     // the same family, assumed alike.
     spec.pedalsReleasedAtMax = true;
     // DirectInput button order in PC mode (joy.cpl buttons 1..11), then the Driving Force Shifter on the wheel's
-    // shifter port: joy.cpl 13..18 for gears 1..6 and 19 for reverse (Logitech's Driving Force Shifter FAQ). joy.cpl
-    // 12 exists on the G920 but nothing presses it. joy.cpl 11 is the Xbox button: mappable as any other, never
-    // auto-mapped.
+    // shifter port: joy.cpl 12 for reverse, 13..18 for gears 1..6 (kG920Buttons). joy.cpl 19 is there but nothing
+    // presses it. joy.cpl 11 is the Xbox button: mappable as any other, never auto-mapped.
     spec.buttonNames = {
         "A",      "B",      "X",      "Y",      "R Paddle", "L Paddle", "Menu", "View", "RSB", "LSB",
-        "Xbox",   "",       "Gear 1", "Gear 2", "Gear 3",   "Gear 4",   "Gear 5", "Gear 6", "Gear R",
+        "Xbox",   "Gear R", "Gear 1", "Gear 2", "Gear 3",   "Gear 4",   "Gear 5", "Gear 6", "",
     };
     // As the G25's and G27's: the paddles; the rim's other buttons (View, Menu, LSB, RSB) as WHEEL; A, B, X, Y as
     // DIAMOND, by place. The D-pad is a hat.
@@ -308,10 +307,11 @@ DeviceProfileSpec g920Spec() {
         {"WHEEL", {7, 6, 9, 8}, Place::Left},            // View, Menu, LSB, RSB: left and right, top to bottom
         {"DIAMOND", {3, 2, 1, 0}, Place::Right},         // Y, X, B, A: the diamond top, left, right, bottom
         {"XBOX", {10}, Place::Right},                    // the Xbox button, on the bottom spoke
-        {"SHIFTER", {12, 13, 14, 15, 16, 17, 18}, Place::Below},
+        {"SHIFTER", {12, 13, 14, 15, 16, 17, 11}, Place::Below},
     };
     spec.coreButtons = {0, 1, 2, 3, 5, 4};   // A, B, X, Y, L Paddle, R Paddle
     spec.gearButtons = logitechGears(kG920FirstGear);
+    spec.gearButtons[kReverseGear] = static_cast<int>(kG920ReverseButton);
     return spec;
 }
 
@@ -408,7 +408,7 @@ DeviceProfileSpec g923Spec() {
         {"DIAMOND", {3, 2, 1, 0}, Place::Right},         // Y, X, B, A: the diamond top, left, right, bottom
         {"DIAL", {22, 21, 23}, Place::Right},            // Dial Left, Dial Right, Dial Enter
         {"XBOX", {10}, Place::Right},                    // the Xbox button, on the bottom spoke
-        {"SHIFTER", {12, 13, 14, 15, 16, 17, 18}, Place::Below},
+        {"SHIFTER", {12, 13, 14, 15, 16, 17, 11}, Place::Below},
     };
     return spec;
 }

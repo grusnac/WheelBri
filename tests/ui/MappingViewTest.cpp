@@ -846,8 +846,10 @@ TEST_F(LiveView, ShadowViewShortensGearNamesOnTheGate) {
         profile_ = makeProfile(target);
         MapperConfig mapper = std::string(target) == "g25" ? g25Mapping() : g920Mapping("g920");
         for (std::size_t g = 0; g < names.size(); ++g) {
-            mapper.buttonMap[gear1 + g] = static_cast<int>(100 + g);
-            mapper.buttonDevice[gear1 + g] = 0;
+            const std::size_t button =
+                g == 6 ? static_cast<std::size_t>(profile_->gearButton(kReverseGear)) : gear1 + g;
+            mapper.buttonMap[button] = static_cast<int>(100 + g);
+            mapper.buttonDevice[button] = 0;
             mapper.sourceButtonLabels[100 + g] = names[g];
         }
         auto view = makeView(8, 40, mapper);

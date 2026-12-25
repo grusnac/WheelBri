@@ -43,12 +43,14 @@ Numbers as the game and the app count them (from 1). `target_N` in the INI is th
 | 9 | RSB (right stick button) | |
 | 10 | LSB (left stick button) | |
 | 11 | Xbox | |
-| 12 | (unused: the real wheel has it, nothing presses it) | |
+| 12 | Driving Force Shifter: reverse | |
 | 13-18 | Driving Force Shifter: gears 1-6 | |
-| 19 | Driving Force Shifter: reverse | |
+| 19 | (unused: nothing presses it) | |
 | hat | D-pad | D-pad |
 
-The order is the G920's in PC mode (`joy.cpl` 1-11), then Logitech's Driving Force Shifter (its FAQ: 13-19).
+The order is the G920's in PC mode (`joy.cpl` 1-11), then Logitech's Driving Force Shifter: gears 1-6 as its FAQ,
+reverse as DiRT Rally 2.0's G920 and G923 (Xbox/PC) presets read it (the FAQ says 19, which those presets have for the
+PlayStation wheels). Not checked on a real G920.
 
 ## Force feedback
 
