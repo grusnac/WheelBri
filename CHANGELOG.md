@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.6 (2026-12-25)
 
 - Linux: a guide of its own, [docs/linux.md](docs/linux.md): set up in the app, then play with the app and a short launch
   option (recommended) or with the launch option alone.
