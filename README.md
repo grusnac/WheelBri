@@ -41,7 +41,7 @@ Two Modes:
 | Logitech's force feedback drivers (Windows) | **work** in ACC: G HUB's for the G920 and G923, its older-wheel driver for the G25 and G27 in Logitech order |
 | TrueForce (G923, Windows 11) | **works** in ACC and DiRT Rally 2.0; needs G HUB installed; road texture not yet felt on a rig |
 | G HUB with the virtual G923 | sees it and its effects play; the rotation G HUB sets is not applied |
-| Steam Deck (SteamOS 3.8, Proton), Mode Virtual | **works** in ACC (all four Targets), NFS 2015 (G920) and Race Driver: GRID (G25), Game Mode too; DiRT Rally 2.0 (G920 and G923, H-pattern shifter; SteamOS 3.9) |
+| Steam Deck (SteamOS 3.8, Proton), Mode Virtual | **works** in ACC (all four Targets), NFS 2015 (G920) and Race Driver: GRID (G25), Game Mode too; DiRT Rally 2.0 (all four Targets, H-pattern shifter; SteamOS 3.9) |
 | Steam Deck (SteamOS 3.8, Proton), Mode Shim | **works** in NFS 2015 (G920) and Race Driver: GRID (G25, 32-bit), Game Mode too |
 | Linux, not tried | NFS Heat, Unbound, Payback |
 | Windows 8.1 and 10 (Mode Shim only) | built, **not yet tried** |
