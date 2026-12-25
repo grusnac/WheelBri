@@ -1,6 +1,6 @@
 # Target TMX test plan (plan, 2026-11-25)
 
-Status: **Windows done** (steps 1-6, accessories, 2026-12-06); Linux: ACC done, the TH8A and TSS in a game (B3) open
+Status: **Windows done** (steps 1-6, accessories, 2026-12-06); Linux: done, ACC and DiRT Rally 2.0 with the TH8A and TSS (B3)
 (`linux-thrustmaster-test-plan.md`).
 Goal: prove Target TMX (Thrustmaster TMX PRO Force Feedback, 044F:B67F) in WheelBri 1.0.5
 in a game for the first time, and close its "not yet tried" line in README Status, `games.md` and `target-tmx.md`.
@@ -20,7 +20,7 @@ plans).
 | Button names and places | from two games' presets and the manual; LB/RB inner vs outer not checked |
 | Thrustmaster's driver installed (`tmpid.dll`) | expected to drive FFB through the same HID PID reports; not tried |
 | Mode Shim | built; no known older DirectInput game with a TMX preset |
-| Linux / Steam Deck | works in ACC, Game Mode too; TH8A and TSS not tried in a game (`linux-thrustmaster-test-plan.md`) |
+| Linux / Steam Deck | works in ACC (Game Mode too) and DiRT Rally 2.0, there with the TH8A and TSS (`linux-thrustmaster-test-plan.md`) |
 
 ## Accessories (first, 2026-11-30)
 

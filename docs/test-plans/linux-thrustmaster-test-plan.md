@@ -1,6 +1,6 @@
 # Linux test plan: Targets RGT and TMX (plan, 2026-12-06)
 
-Status: **steps 1.5, 2, 3 and 6 done (rows 1-9, 2026-12-23); open: step 4 (TH8A and TSS in a game).** Run as part of `linux-test-plan.md` Sweep 2 (S0 first, then S1.4,
+Status: **steps 1.5, 2, 3, 4 and 6 done (rows 1-10, 2026-12-25); step 5 (TMX in Mode Shim, optional) not run: NFS Heat is not installed.** Run as part of `linux-test-plan.md` Sweep 2 (S0 first, then S1.4,
 S2.7, S4.1, S5). Goal: prove the Thrustmaster Targets on Linux (Steam Deck, Proton) in one session:
 the RGT (its Linux step, `rgt-test-plan.md` step 7) and the TMX with its TH8A and TSS Handbrake (`tmx-test-plan.md`
 B3 and step 7). Both pass on Windows 11 (their plans' Results). Results go here; the two plans point to this one.
@@ -129,6 +129,7 @@ Step 0:
 | 7 | 3.1-3.3 again, 3.4 at start | TMX + TH8A + TSS | ACC | Virtual | yes: R3 and ACC's Steer Lock both 900: steering like the G923's at 900 (user); trail braking as good (user). `--pedals swapped` (20:20-20:22, `wheelbri-tm_tmx-run.ini`; service log "the TMX's throttle and clutch swapped at Start"): the clutch pedal is the throttle, the throttle pedal the clutch (user) | as row 6 | yes, the same amount as the G923 (user); 27279 packets, 0 failed, 0 watchdog stops (swapped run) | Code of this branch. Plain run 19:27-19:31 on `my-tm_tmx.ini` itself (no copy). Quit clean both runs (code 0) |
 | 8 | 3.4 | TMX + TH8A + TSS | ACC | Virtual (app Start, then the launch option) | yes: PEDAL MODE switched in the app while ACC ran: Swapped at 20:45:02, Normal at 20:45:26 (service log "swapped now", "as they are now"); throttle and clutch swapped in the game at once (user) | | | Code of this branch. The app's Start on `my-tm_tmx.ini`; `wheelbri.sh %command%` used that session ("a WheelBri session is already running: using it") and hid the R3 from ACC (0x346E/0x0005): ACC listed only the TMX |
 | 9 | 6.1, 6.2 | TMX + TH8A + TSS | ACC | Game Mode, Virtual | yes: 900 degrees, steering feels right (user); steering, throttle, brake, clutch full range (telemetry `out_*`) | yes, all checked (user); telemetry: buttons 1-12, Xbox (13) and the hat reach the game | yes, with details (user); constant and damper, 90403 packets, 0 failed, 0 watchdog stops, nothing capped | Launch option only, on `my-tm_tmx.ini` itself: service, virtual TMX with TH8A and TSS, R3 hidden, game (20:35:16-20:42:01). Quit (code 0): the three devices removed, service stopped, `/dev/hidraw*` back to hidraw0-12. No warnings or errors in the service and `wheelbri-uhid` logs. SteamOS kernel 7.2.15 |
+| 10 | 4 | TMX + TH8A + TSS | DiRT Rally 2.0 | Virtual | yes: every axis and the TSS lever checked in the game's controls (user); throttle, brake, clutch, handbrake 0..65535 (telemetry); feel not reported | yes, checked in the game's controls (user); TH8A on a stage: R and gears 1-6 (user). Gear 7 not driven: the car has 6 | constant and friction, 3871 updates, 0 failed; feel not reported | Launch option only (`--target tm_tmx --mode virtual --log-level debug`), 20:01:41-20:04:47. Quit clean (code 0), virtual devices removed; no warnings in the service log |
 
 ## Done when
 

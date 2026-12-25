@@ -43,6 +43,7 @@ G920 only, by themselves while the game runs.
 - **Set up:** pick the Target's preset in the game's controls. G25 and G27: **Order: Logitech** (its G25
   handbrake "Button 7" is R Wheel).
 - **Mode Shim:** not supported by the game; use Mode Virtual.
+- **Linux:** runs under Proton with Mode Virtual, all four Targets and the TMX (its TH8A and TSS Handbrake too).
 - **Target G923 with TrueForce on:** the game opens the TrueForce interface itself, so its force comes as one
   TrueForce force with a texture (Live tab: Steering force and Vibration). With TrueForce off, or as a G920, it sends
   its effects one by one: steering force and friction.
@@ -164,8 +165,7 @@ G920 only, by themselves while the game runs.
 
 ## Not yet tried
 
-- **On Linux:** DiRT Rally 2.0 with the TMX, NFS Heat, Unbound and Payback (Payback is not expected to work:
-  Proton has no Logitech DLL).
+- **On Linux:** NFS Heat, Unbound and Payback (Payback is not expected to work: Proton has no Logitech DLL).
 - **Windows 8.1 and 10** (Mode Shim only).
 - **Other games** that support one of the Targets' wheels should work in Mode Virtual. One that reads the pedals differently
   needs a small game profile, as NFS 2015 does.

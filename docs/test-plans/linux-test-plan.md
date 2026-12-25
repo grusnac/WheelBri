@@ -1,10 +1,10 @@
 # Linux test plan (plan, 2026-11-07; sweep 2 added 2026-12-21)
 
-Status: **sweep 1 done (2026-11-07, build 1.0.1): rows 1-12 below. Sweep 2 in progress
+Status: **sweep 1 done (2026-11-07, build 1.0.1): rows 1-12 below. Sweep 2 done
 ([Sweep 2](#sweep-2-every-target-one-session-2026-12-21)): S0, S1.1 (G920), S1.2 (G923, rows 14-15), S1.3 (G27, row 16), S1.4 (TMX:
 `linux-thrustmaster-test-plan.md` rows 6-8, PEDAL MODE live too) done. Row 16's "steering 60-70%" was the
-car's lock (540, full at 270 deg each side), not WheelBri. S1.5 (live editing, row 17), S1.6 (anti-dead zone, row 18), S2.1, S2.2 (Remove skipped: user, 2026-12-23), S2.3-S2.5 (rows 19-22) done; S2.6 dropped (GRID has no G27 preset); S2.7 and S4.1 done (`linux-thrustmaster-test-plan.md` rows 2-5, 9). S3 dropped: NFS 2015 does not use the G923 (row 23). S4.2 done (row 24). S5.1 done (rows 25-27; reverse is button 12 on both since row 26). S5.2: G25 and G27 done (rows 28-29). Next: the TMX with TH8A and TSS (`linux-thrustmaster-test-plan.md` step 4).** Every R3 rotation in the user's mappings is
-the Target's (900; the RGT 270). Not done: DiRT Rally 2.0 with the TMX (S5.2), NFS Heat, Unbound, Payback (not installed).
+car's lock (540, full at 270 deg each side), not WheelBri. S1.5 (live editing, row 17), S1.6 (anti-dead zone, row 18), S2.1, S2.2 (Remove skipped: user, 2026-12-23), S2.3-S2.5 (rows 19-22) done; S2.6 dropped (GRID has no G27 preset); S2.7 and S4.1 done (`linux-thrustmaster-test-plan.md` rows 2-5, 9). S3 dropped: NFS 2015 does not use the G923 (row 23). S4.2 done (row 24). S5 done (rows 25-29; reverse is button 12 on the G920 and G923 since row 26; the TMX: `linux-thrustmaster-test-plan.md` row 10). Sweep 2 has no steps left; gears 5 and 6 on the G920 and G923 are not confirmed in a game.** Every R3 rotation in the user's mappings is
+the Target's (900; the RGT 270). Not done: NFS Heat, Unbound, Payback (not installed).
 
 Rig: Moza R3 base and pedals with the clutch add-on (VID/PID 0x346E/0x0005 for the base); since sweep 1 also the Moza
 HGP shifter (346e:001e) and HBP handbrake (346e:001f), each through the base or over its own USB.
@@ -20,7 +20,7 @@ From the Results below, `linux-thrustmaster-test-plan.md` and CHANGELOG (1.0.2 t
 | G25 | ACC Virtual (both Orders); GRID Virtual and Shim, centring spring, replay controls (Game file), H-pattern from the HGP, Sequential mode, handbrake; DiRT Rally 2.0 Virtual, H-pattern (R, 1-6), handbrake; Game Mode; kill | |
 | G27 | ACC Virtual (Order Native); DiRT Rally 2.0 Virtual (Order Logitech), H-pattern from the HGP (R, 1-6), handbrake | Mode Shim |
 | RGT | GRID Virtual and Shim, both PEDAL SETs, Game file; Game Mode; kill | ACC (the RGT has no ACC preset) |
-| TMX + TH8A + TSS | ACC Virtual, Xbox button, PEDAL MODE at start (`--pedals`) and while running; Game Mode | TH8A, TSS in a game: `linux-thrustmaster-test-plan.md` |
+| TMX + TH8A + TSS | ACC Virtual, Xbox button, PEDAL MODE at start (`--pedals`) and while running; DiRT Rally 2.0 Virtual, TH8A (R, 1-6) and TSS lever; Game Mode | TH8A gear 7 while driving; Mode Shim |
 
 Added since sweep 1 (1.0.1), never run on Linux, every Target:
 
