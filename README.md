@@ -51,6 +51,17 @@ Two Modes:
 | Button orders | from public sources; **not yet checked on real wheels** (the RGT's rim buttons: not known) |
 | G25 sequential mode (SHIFTER, Mode switch) | **works** in Race Driver: GRID (Windows 11); in the tests (emulated rig, both orders) |
 
+## What's new in 1.0.6
+
+- **Thrustmaster TMX** Target, with the TH8A shifter and TSS Handbrake; works in DiRT Rally 2.0, GRID (2019), ACC and
+  NFS Heat.
+- **Steam Deck**: tried with every Target. In Desktop Mode the app opens as you left it; in Game Mode the launch option
+  sets the Target and its settings itself ([docs/linux.md](docs/linux.md)).
+- **G25 sequential mode**, with a mapped button to switch between it and the H-pattern.
+- **Rig**: up to 16 devices (was 4).
+- **While you play**: more of the mapping changes at once; buttons are grouped as they sit on the wheel.
+- **Safer force feedback**: a WheelBri that crashed no longer leaves its last force on the wheel (Windows).
+
 ## What's new in 1.0.5
 
 - **Thrustmaster RGT** Target, with its levers and pedal set; works in Race Driver: GRID (Mode Virtual).

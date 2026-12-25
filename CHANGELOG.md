@@ -20,6 +20,8 @@
 - Linux: `wheelbri.sh --log-level` sets how much one game's run logs.
 - Linux: controls you map in the app reach a game started by `wheelbri.sh` while it runs, also with another button order
   (it ran on a copy of the mapping then).
+- G25: sequential mode. A mapped Mode switch button changes between H-pattern and Sequential, as the real G25's dial; two
+  mapped buttons shift up and down. The mode is kept for the next session.
 - TrueForce set in a mapping for a wheel without it, or without Logitech's files on the PC, is off, and the log says why.
 - Force feedback: a WheelBri closed by force or crashed no longer leaves its last force on the wheel (a Moza R3 held
   it until switched off): on Windows every effect now ends on the wheel within 0.4 s (a slow vibration: 1.2 s)
